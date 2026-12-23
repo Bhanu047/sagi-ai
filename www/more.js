@@ -132,11 +132,12 @@ const More=(()=>{
   x.onclick=()=>{set.fastNo=true;saveSet();n.hidden=true};y.onclick=async()=>{n.textContent='Starting the download...';try{const r=await fetch(API+'/api/pull',{method:'POST',body:JSON.stringify({model:FAST})}),rd=r.body.getReader(),dc=new TextDecoder;let b='',ok=false;for(;;){const{done,value}=await rd.read();b+=dc.decode(value||new Uint8Array,{stream:!done});const L=b.split('\n');if(!done)b=L.pop();for(const l of L){if(!l.trim())continue;const o=JSON.parse(l);if(o.error)throw Error(o.error);if(o.status==='success')ok=true;if(o.total>1e6)n.textContent='Downloading the faster AI: '+Math.round((o.completed||0)/o.total*100)+'%'}if(done)break}if(!ok)throw Error('it stopped');set.model=FAST;saveSet();n.hidden=true;toast('Faster answers are on. You can switch back in settings.');check()}catch(e){n.textContent='The download did not finish: '+e.message+'. Sagi still works as before.';setTimeout(()=>{n.hidden=true},8000)}}}
 
  // ---- updates. Each new release on GitHub has a number. A newer one shows an Update button.
- let mine=0,newest=0;
+ // Inside, version 2.03 is the number 203, so that newer is always a bigger number.
+ let mine=0,newest=0;const ver=n=>n<200?String(n):Math.floor(n/100)+'.'+String(n%100).padStart(2,'0');
  async function version(asked){try{mine=+(await(await fetch('/version.txt')).text())||0;const r=await fetch('https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest');if(r.status!==404&&!r.ok)throw 0;newest=r.ok?+(String((await r.json()).tag_name).match(/^v(\d+)$/)||[])[1]||0:0;
-   $('ver').textContent=(mine?'You have version '+mine+'. ':'')+(newest>mine?'Version '+newest+' is ready.':'This is the newest version.');if(newest>mine)ready();else if(asked)toast('You have the newest version')}
-  catch{$('ver').textContent=mine?'You have version '+mine+'.':'';if(asked)toast('Could not check now. Try again later.')}}
- function ready(){const f=$('fresh'),[s,b]=f.children;f.hidden=false;s.textContent='A new version of Sagi is ready. Your chats stay safe.';b.hidden=false;b.textContent='Update';b.onclick=async()=>{if(job||conv)return toast('Wait for Sagi to finish first.');b.hidden=true;s.textContent='Downloading the new version...';
+   $('ver').textContent=(mine?'You have version '+ver(mine)+'. ':'')+(newest>mine?'Version '+ver(newest)+' is ready.':'This is the newest version.');if(newest>mine)ready();else if(asked)toast('You have the newest version')}
+  catch{$('ver').textContent=mine?'You have version '+ver(mine)+'.':'';if(asked)toast('Could not check now. Try again later.')}}
+ function ready(){const f=$('fresh'),[s,b]=f.children;f.hidden=false;s.textContent='Sagi '+ver(newest)+' is ready. Your chats stay safe.';b.hidden=false;b.textContent='Update';b.onclick=async()=>{if(job||conv)return toast('Wait for Sagi to finish first.');b.hidden=true;s.textContent='Downloading the new version...';
    try{const r=await post('/act?op=update','{}');if(!r.ok)throw Error(await r.text());s.textContent='Installing. Sagi will close and open again by itself in about a minute.'}catch(e){b.hidden=false;b.textContent='Try again';s.textContent='The update did not work: '+(e.message||'no connection')}}}
 
  // ---- look
@@ -162,6 +163,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{when,dayList,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
+ return{when,dayList,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
 })();
 Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

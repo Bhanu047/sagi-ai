@@ -130,19 +130,24 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    outputs: { n: "${{ steps.pack.outputs.n }}" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v4
         with: { name: SagiWindow, path: mac }
       - name: Pack and publish
-        env: { GH_TOKEN: "${{ github.token }}", N: "${{ github.run_number }}" }
+        id: pack
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          # Versions count 2.03, 2.04, 2.05... Inside they are 203, 204, 205.
+          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | tr -dc 0-9); N=$(( L < 203 ? 203 : L + 1 )); V="$((N / 100)).$(printf %02d $((N % 100)))"
+          echo "n=$N" >> "$GITHUB_OUTPUT"
           chmod +x mac/SagiWindow; echo "$N" > www/version.txt
           zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
           tar czf Sagi-Mac.tar.gz www mac speak/espeak-ng-data speak/*.txt install.sh Sagi.modelfile LICENSE README.md
           { echo "$(git log -1 --format=%s)"; echo; echo 'If you already have Sagi, open it and press **Update**.'; echo; echo '**Windows:** paste this in PowerShell:'; echo '```powershell'; echo 'irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex'; echo '```'; echo '**Mac:** paste this in Terminal:'; echo '```bash'; echo 'curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash'; echo '```'; } > notes.md
-          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz --target "$GITHUB_SHA" --title "Sagi $N" --notes-file notes.md --latest
+          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz --target "$GITHUB_SHA" --title "Sagi $V" --notes-file notes.md --latest
 
   # Updates an older Sagi with the Update button's own code.
   update:
@@ -152,7 +157,7 @@ jobs:
       matrix: { os: [windows-latest, macos-15-intel] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    env: { SAGI_NO_OPEN: "1", N: "${{ github.run_number }}" }
+    env: { SAGI_NO_OPEN: "1", N: "${{ needs.release.outputs.n }}" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
