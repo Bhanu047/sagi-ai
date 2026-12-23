@@ -68,11 +68,6 @@ test('ordinary messages go to the AI', () => {
   for (const t of ['Write a list of birds', 'remind me what we said about Python?', 'add 5 and 6']) assert.equal(More.local(t), null, t);
 });
 
-const goodbye = vm.runInNewContext(read('app.js').match(/text\.replace\((\/\^\(good \?\)\?.*?\/i),/)[1]);
-test('misheard goodbyes still end a conversation', () => {
-  for (const t of ['Bye Sagi.', 'by Saag', 'Baisagi', 'Bye, Saaghee']) assert.match(t, goodbye, t);
-  for (const t of ['Buy sugar', 'Buy Sagar a gift']) assert.doesNotMatch(t, goodbye, t);
-});
 
 // Email arrives in many shapes. These are read without a browser.
 const Act = vm.runInNewContext(read('act.js') + ';Act', { console, MAC: false, TextDecoder, atob, Uint8Array });
@@ -98,6 +93,10 @@ test('"Hey Sagi" is recognized in the ways the speech engine writes it', () => {
   assert.equal(Wake.called('Hey soggy, what is the weather today?'), 'what is the weather today?');
   assert.equal(Wake.called('Hey, Saagyi, what is the weather today?'), 'what is the weather today?');
   assert.equal(Wake.called('He saw the', ['he saw the']), '');
+});
+test('misheard goodbyes still end a conversation', () => {
+  for (const t of ['Bye Sagi.', 'by Saag', 'Baisagi', 'Bye, Saaghee', 'Bye bye, soggy.', 'Okay, by Sagi.', 'Okay, bye, soggy.', 'Bye, Saudi.', 'Bye bye, Saugie.', 'Okay, my soggy.', 'Bhaisagi', 'By Sadi', 'Bye, Sargi.', 'Paisaag', 'Thank you, bye Sagi', 'That is all for today, bye soggy']) assert.ok(Wake.bye(t), t);
+  for (const t of ['Buy sugar', 'Buy Sagar a gift', 'Buy soda', 'My sister called', 'By Sunday', 'My sofa is old', 'Okay', 'What does soggy mean?', 'So good', 'Buy socks']) assert.ok(!Wake.bye(t), t);
 });
 test('ordinary talk does not wake Sagi', () => {
   for (const t of ['Hey Sally, come here.', 'Hey Siri.', 'Say it again.', 'The socks are soggy.', 'Hey, sorry about that.', 'Hey Sandy.', 'He said he is sorry.', 'Okay, thank you.', 'He saw the dog', 'Hi, so good to see you', 'I saw you.', 'Hello, some guy called']) assert.equal(Wake.called(t), null, t);

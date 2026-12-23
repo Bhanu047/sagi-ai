@@ -231,7 +231,7 @@ async function listen(){
   text=text.replace(/\b(sagy|sagee|sahgi|sahgee|sahghee|sargi|sagie)\b/gi,'Sagi').replace(/^((?:hello|hey|hi|ok|okay|namaste)[ ,]+)(saggy|soggy|saki|sagging)\b/i,'$1Sagi');
   if(me.off)return'off';
   if(conv&&(!text||(loud<6&&/^(thank you|thanks|thanks for watching|you|bye)[.! ]*$/i.test(text))))return'quiet';
-  text=text.replace(/^(good ?)?(?:bye|by|buy|bi|bai|bhai|vai)[ ,.-]*(?:sa+g\w*|sa+h?[- ]?g?h?(?:i+|ee)|saki|sargi|sergi|soggy|saggy)[.! ]*$/i,'$1Bye Sagi');
+  if(conv&&Wake.bye(text))text='Bye Sagi';
   if(!text)throw Error('I could not understand that. Please try again.');
   const typed=$('box').value.trim();$('box').value='';grow();if(conv){$('cvYou').textContent=text;$('cvSagi').textContent='';if(BYE.test(text))return'bye'}send((typed?typed+' ':'')+text,true);return'sent';
  }catch(e){toast(e.name==='NotAllowedError'?'Please allow the microphone for Sagi, then try again.':e.name==='NotFoundError'?'No microphone found. Plug one in and try again.':e.message);return'error'}

@@ -13,6 +13,10 @@ const Wake = (() => {
     const m = text.match(CALL); if (m) return text.slice(m[0].length).trim();
     return NEAR.test(text) || learned.includes(norm(text)) ? '' : null;
   }
+  // "Bye Sagi", also when the engine writes "Bye bye, soggy", "Okay, by Saag", "Baisagi" or "Bye, Saudi".
+  const LEAD = '(?:(?:ok|okay|alright|all right|thank you|thanks|no|well|so|good) )*';
+  const BYES = [new RegExp('^' + LEAD + '(?:(?:bye|by|bi|bai|bhai|vai|pai|my) ?)+s[ao][a-z]{0,3}[gdk][a-z]{0,3}$'), new RegExp('^' + LEAD + 'buy s[ao][a-z]{0,2}g(?:i|ie|y|ee|h?i)?$'), /^(?:bye|by|bai) (?:sod|sony|some|saad|sobby)$/, /\b(?:bye|goodbye) s[ao][a-z]{0,3}g[a-z]{0,3}$/];
+  const bye = text => { const t = norm(text); return t.split(' ').length <= 12 && !/ soda$| socks$/.test(t) && BYES.some(r => r.test(t)); };
   const RATE = 16000;
   let on = null, teach = null, state = '';
   const free = () => on && !conv && !rec && !job && !busy();
@@ -71,5 +75,5 @@ const Wake = (() => {
     $('wake').onchange = e => { set.wake = e.target.checked; saveSet(); state = ''; if (set.wake) { Life.tray(true); toast(set.tray ? 'Say "Hey Sagi" any time, also after you close the window' : 'Say "Hey Sagi" any time Sagi is open'); start(); } else stop(); show(); };
     $('teachB').onclick = lesson; show(); if (set.wake) start();
   }
-  return { called, begin, show, get on() { return !!on; } };
+  return { called, bye, begin, show, get on() { return !!on; } };
 })();
