@@ -3,7 +3,7 @@ import Speech
 
 /// Listening and speaking, with what iOS already has.
 @MainActor final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
-  @Published var words = "", level: Float = 0, listening = false, speaking = false
+  @Published var words = ""; @Published var level: Float = 0; @Published var listening = false; @Published var speaking = false
   private let engine = AVAudioEngine(), mouth = AVSpeechSynthesizer(); private var task: SFSpeechRecognitionTask?, request: SFSpeechAudioBufferRecognitionRequest?, after: (() -> Void)?, wait: Task<Void, Never>?
   override init() { super.init(); mouth.delegate = self }
   enum Trouble: LocalizedError { case off, language; var errorDescription: String? { self == .off ? "Please allow the microphone and speech for Sagi in the iPhone settings." : "This language cannot be heard on this phone right now." } }

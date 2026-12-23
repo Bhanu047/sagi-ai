@@ -14,7 +14,7 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
 
 /// Everything the owner has on this phone: chats, to-do list, notes and settings. Kept in one folder, only on the phone.
 @MainActor final class Store: ObservableObject {
-  @Published var chats: [Chat] = [], todos: [Todo] = [], settings = Settings()
+  @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings()
   nonisolated static let folder: URL = { let f = URL.applicationSupportDirectory.appending(path: "Sagi"); try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }()
   init() { chats = load("chats") ?? []; todos = load("todos") ?? []; settings = load("settings") ?? Settings() }
   private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }

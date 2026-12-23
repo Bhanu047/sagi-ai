@@ -57,7 +57,7 @@ import Foundation
     case "add_reminder": let t = a("text"); if t.isEmpty { return ("Missing: text.", "") }; let w = a("when"), d = w.isEmpty ? nil : When.find(w)?.date; if !w.isEmpty, d == nil { return ("The time is not clear. Ask the owner.", "") }; if let d, d <= Date() { return ("That time has passed. Ask for a new time.", "") }
       store.add(When.tidy(t), d); return ("Saved" + (d.map { ", the reminder comes " + nice($0) } ?? " on the list, without a time") + ".", d.map { "Reminder " + nice($0) } ?? "Added to your list")
     case "show_list": return (store.listText, "Looked at your list")
-    case "finish_task": let w = a("text").lowercased().split(separator: " ").filter { $0.count > 2 }; guard let t = store.open.max(by: { x, y in w.filter { x.text.lowercased().contains($0) }.count < w.filter { y.text.lowercased().contains($0) }.count }), w.contains(where: { t.text.lowercased().contains($0) }) else { return ("That is not on the list.", "") }; store.toggle(t); return ("Checked off: " + t.text, "Done: " + t.text)
+    case "finish_task": let w = a("text").lowercased().split(separator: " ").filter { $0.count > 2 }; func hits(_ t: Todo) -> Int { let l = t.text.lowercased(); return w.filter { l.contains($0) }.count }; guard let t = store.open.max(by: { hits($0) < hits($1) }), hits(t) > 0 else { return ("That is not on the list.", "") }; store.toggle(t); return ("Checked off: " + t.text, "Done: " + t.text)
     case "remember": let f = String(a("fact").prefix(300)); if f.isEmpty { return ("Missing: fact.", "") }; if !store.settings.notes.contains(f) { store.settings.notes.append(f); store.save() }; return ("Saved.", "Saved to memory")
     default: return ("There is no tool called " + c.name + ".", "") }
   }

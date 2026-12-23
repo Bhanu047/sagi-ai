@@ -16,7 +16,8 @@ extension Color { static let gold = Color(red: 0.86, green: 0.70, blue: 0.33), n
 @MainActor final class Me: ObservableObject {
   static var talkSoon = false
   let store = Store(), voice = Voice(), download = Download(), link: Link, agent: Agent
-  @Published var chat = Chat(id: newId(), title: "", t: 0, m: []), busy = false, note = "", talking = false, talkState = "", text = ""
+  @Published var chat = Chat(id: newId(), title: "", t: 0, m: [])
+  @Published var busy = false; @Published var note = ""; @Published var talking = false; @Published var talkState = ""; @Published var text = ""
   private var work: Task<Void, Never>?, loading: Task<Void, Error>?
   init() { link = Link(store); agent = Agent(store); NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in Task { @MainActor in if !self.busy { self.agent.brain.unload(); self.loading = nil } } } }
   func wake() { if download.ready { _ = load() }; store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }

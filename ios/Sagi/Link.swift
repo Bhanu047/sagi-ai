@@ -2,7 +2,7 @@ import Foundation
 
 /// The connection to Sagi on the computer. It uses the same code as the phone page: an address and a secret key.
 @MainActor final class Link: ObservableObject {
-  @Published var state = "", online = false; let store: Store; private var busy = false; init(_ s: Store) { store = s }
+  @Published var state = ""; @Published var online = false; let store: Store; private var busy = false; init(_ s: Store) { store = s }
   var paired: Bool { !store.settings.pcKey.isEmpty }
   struct Question: Decodable, Equatable { var q: String; var rows: [[String]]; var yes: String }
   struct Answer: Decodable { var n: Int; var text: String; var did: String; var done: Bool; var chat: String?; var ask: Question? }

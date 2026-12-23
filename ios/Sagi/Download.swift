@@ -5,7 +5,7 @@ import Foundation
 @MainActor final class Download: NSObject, ObservableObject, URLSessionDownloadDelegate {
   static let url = URL(string: "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf")!, size: Int64 = 1_280_835_840, sum = "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
   static var file: URL { ProcessInfo.processInfo.environment["SAGI_MODEL"].map { URL(filePath: $0) } ?? Store.folder.appending(path: "qwen3.5-2b.gguf") }
-  @Published var part = 0.0, state = "", busy = false, ready = FileManager.default.fileExists(atPath: Download.file.path)
+  @Published var part = 0.0; @Published var state = ""; @Published var busy = false; @Published var ready = FileManager.default.fileExists(atPath: Download.file.path)
   private var session: URLSession!, task: URLSessionDownloadTask?, resume: Data?
   override init() { super.init(); let c = URLSessionConfiguration.default; c.waitsForConnectivity = true; c.timeoutIntervalForResource = 86400; session = URLSession(configuration: c, delegate: self, delegateQueue: nil) }
   func start() { if busy || ready { return }; let v = try? Store.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]); if let f = v?.volumeAvailableCapacityForImportantUsage, f < Self.size + 500_000_000 { state = "There is not enough free space. Sagi needs 2 GB."; return }

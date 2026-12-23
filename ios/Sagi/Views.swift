@@ -72,9 +72,13 @@ struct GetAI: View {
 
 struct Talk: View {
   @EnvironmentObject var me: Me; @EnvironmentObject var voice: Voice
+  func ring(_ i: Int) -> some View {
+    let n = CGFloat(i), size: CGFloat = 1.08 + n * 0.07, grow: CGFloat = 0.15 + n * 0.16, seen: Double = 0.35 - Double(i) * 0.1
+    return Circle().stroke(Color.gold.opacity(seen), lineWidth: 2).frame(width: 210, height: 210).scaleEffect(size + CGFloat(voice.level) * grow)
+  }
   var last: String { me.chat.m.last?.r == "assistant" ? me.chat.m.last!.c : "" }
   var body: some View { VStack(spacing: 18) { Spacer()
-    ZStack { ForEach(0..<3) { i in Circle().stroke(Color.gold.opacity(0.35 - Double(i) * 0.1), lineWidth: 2).frame(width: 210, height: 210).scaleEffect(1.08 + CGFloat(voice.level) * (0.15 + CGFloat(i) * 0.16) + CGFloat(i) * 0.07) }; Image("Lotus").resizable().frame(width: 200, height: 200).clipShape(Circle()) }.animation(.easeOut(duration: 0.15), value: voice.level).accessibilityHidden(true)
+    ZStack { ForEach(0..<3, id: \.self) { i in ring(i) }; Image("Lotus").resizable().frame(width: 200, height: 200).clipShape(Circle()) }.animation(.easeOut(duration: 0.15), value: voice.level).accessibilityHidden(true)
     Text(me.talkState).foregroundStyle(Color.gold).padding(.top, 26); Text(voice.listening ? voice.words : me.chat.m.last(where: { $0.r == "user" })?.c ?? "").foregroundStyle(Color.soft).multilineTextAlignment(.center).lineLimit(3)
     ScrollView { Text(Bubble.rich(voice.listening ? "" : last)).font(.system(size: 24, design: .serif)).multilineTextAlignment(.center).frame(maxWidth: .infinity) }.frame(maxHeight: 210); Spacer()
     HStack(spacing: 12) { Button { voice.listening ? voice.stop() : voice.hush() } label: { Text(voice.listening ? "Done talking" : "Interrupt").fontWeight(.semibold).frame(maxWidth: .infinity).padding(15).background(Color.gold, in: Capsule()).foregroundStyle(Color.ink) }; Button { me.endTalk() } label: { Text("End").fontWeight(.semibold).frame(maxWidth: .infinity).padding(15).overlay(Capsule().stroke(Color.white.opacity(0.4))) } }
@@ -89,26 +93,37 @@ struct Chats: View {
 }
 
 struct Todos: View {
-  @EnvironmentObject var store: Store; @Environment(\.dismiss) var close; @State private var text = "", timed = false, date = Date().addingTimeInterval(3600)
+  @EnvironmentObject var store: Store; @Environment(\.dismiss) var close; @State private var text = ""; @State private var timed = false; @State private var date = Date().addingTimeInterval(3600)
+  func row(_ t: Todo) -> some View { HStack(alignment: .top, spacing: 12) { Image(systemName: t.done ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.gold).font(.title3); VStack(alignment: .leading) { Text(t.text).strikethrough(t.done).foregroundStyle(t.done ? .secondary : .primary); if let d = t.date { Text(nice(d)).font(.subheadline).foregroundStyle(!t.done && d < Date() ? Color.red : .secondary) } } } }
   func add() { let t = text.trimmingCharacters(in: .whitespaces); if t.isEmpty { return }; store.add(t, timed ? date : nil); text = ""; timed = false }
   var body: some View { NavigationStack { List {
     Section { TextField("What do you need to do?", text: $text).onSubmit(add); Toggle("Remind me", isOn: $timed); if timed { DatePicker("When", selection: $date, in: Date()...) }; Button("Add", action: add).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty) }
-    Section { ForEach(store.open + store.todos.filter(\.done).suffix(10).reversed()) { t in Button { store.toggle(t) } label: { HStack(alignment: .top, spacing: 12) { Image(systemName: t.done ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.gold).font(.title3); VStack(alignment: .leading) { Text(t.text).strikethrough(t.done).foregroundStyle(t.done ? .secondary : .primary); if let d = t.date { Text(nice(d)).font(.subheadline).foregroundStyle(!t.done && d < Date() ? Color.red : .secondary) } } } }.accessibilityLabel((t.done ? "Done: " : "Not done: ") + t.text).swipeActions { Button("Delete", role: .destructive) { store.delete(t) } } } } footer: { Text("You can also say \"Remind me at 5 to call Mom\".") }
+    Section { ForEach(store.open + store.todos.filter(\.done).suffix(10).reversed()) { t in Button { store.toggle(t) } label: { row(t) }.accessibilityLabel((t.done ? "Done: " : "Not done: ") + t.text).swipeActions { Button("Delete", role: .destructive) { store.delete(t) } } } } footer: { Text("You can also say \"Remind me at 5 to call Mom\".") }
   }.navigationTitle("To-do and reminders").toolbar { Button("Done") { close() } } } }
 }
 
 struct Prefs: View {
-  @EnvironmentObject var me: Me; @EnvironmentObject var store: Store; @EnvironmentObject var download: Download; @EnvironmentObject var link: Link; @Environment(\.dismiss) var close; @State private var scan = false, note = "", typed = ""
-  var body: some View { NavigationStack { Form {
+  @EnvironmentObject var me: Me; @EnvironmentObject var store: Store; @EnvironmentObject var download: Download; @EnvironmentObject var link: Link; @Environment(\.dismiss) var close; @State private var scan = false; @State private var note = ""; @State private var typed = ""
+  var body: some View { NavigationStack { Form { you; notes; speech; computer; ai
+  }.navigationTitle("Settings").toolbar { Button("Done") { store.save(); close() } }.sheet(isPresented: $scan) { Scanner { s in scan = false; got(s) }.ignoresSafeArea() } }.onDisappear { store.save() } }
+  var you: some View {
     Section { TextField("What should Sagi call you?", text: $store.settings.name); TextField("Your town, for the weather", text: $store.settings.town) } header: { Text("You") }
+  }
+  var notes: some View {
     Section { ForEach(store.settings.notes, id: \.self) { Text($0) }.onDelete { store.settings.notes.remove(atOffsets: $0) }; HStack { TextField("Example: I like short answers", text: $note); Button("Add") { let n = note.trimmingCharacters(in: .whitespaces); if !n.isEmpty, !store.settings.notes.contains(n) { store.settings.notes.append(n) }; note = "" }.disabled(note.isEmpty) } } header: { Text("What Sagi remembers") } footer: { Text("Swipe to delete. Do not save passwords here.") }
+  }
+  var speech: some View {
     Section { Picker("Language you speak", selection: $store.settings.language) { Text("English (US)").tag("en-US"); Text("English (India)").tag("en-IN"); Text("Telugu").tag("te-IN"); Text("Hindi").tag("hi-IN"); Text("Tamil").tag("ta-IN"); Text("Spanish").tag("es-US") }
       Picker("Voice", selection: $store.settings.voice) { Text("Best on this phone").tag(""); ForEach(AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }.sorted { $0.quality.rawValue > $1.quality.rawValue }, id: \.identifier) { Text($0.name + ($0.quality == .default ? "" : " (better)")).tag($0.identifier) } }
       Toggle("Read every answer aloud", isOn: $store.settings.speak) } header: { Text("Voice") } footer: { Text("For nicer voices: iPhone Settings, Accessibility, Read & Speak, Voices. You can also say \"Hey Siri, talk to Sagi\".") }
+  }
+  var computer: some View {
     Section { if link.paired { LabeledContent("Computer", value: link.online ? "Connected" : "Not reachable now"); if !link.state.isEmpty { Text(link.state).font(.subheadline).foregroundStyle(.secondary) }; Button("Sync now") { Task { await link.sync() } }; Button("Disconnect", role: .destructive) { link.forget() } }
       else { Button { scan = true } label: { Label("Scan the code on my computer", systemImage: "qrcode.viewfinder") }; TextField("Or paste the address here", text: $typed).textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit { got(typed) } } } header: { Text("Sagi on my computer") } footer: { Text(link.paired ? "Chats, to-do list and reminders are the same on both. They sync when both are on." : "On your computer, open Sagi, then \"Sagi on my phone\", and press Turn on.") }
+  }
+  var ai: some View {
     Section { if download.ready { LabeledContent("AI on this phone", value: "Qwen 3.5, ready") } else { GetAI() } } header: { Text("AI") } footer: { Text("Sagi AI was created by Bhanu Vejendla. Free and open source.") }
-  }.navigationTitle("Settings").toolbar { Button("Done") { store.save(); close() } }.sheet(isPresented: $scan) { Scanner { s in scan = false; got(s) }.ignoresSafeArea() } }.onDisappear { store.save() } }
+  }
   func got(_ s: String) { if link.pair(s) { typed = ""; link.state = "Connecting..."; Task { await link.sync() } } else { me.note = "That is not a code from Sagi."; link.state = "" } }
 }
 
