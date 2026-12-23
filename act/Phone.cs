@@ -14,7 +14,8 @@ using System.Threading;
 using System.Web.Script.Serialization;
 
 public static class SagiPhone {
-  const int Port = 8766;
+  static readonly int[] Ports = { 8766, 18766, 28766, 38766 }; // Windows sometimes keeps a port for itself
+  static int port;
   static readonly object Lock = new object();
   static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
   static JavaScriptSerializer Json { get { return new JavaScriptSerializer { MaxJsonLength = 8000000 }; } }
@@ -41,13 +42,14 @@ public static class SagiPhone {
       lock (Lock) {
         key = S(a, "key"); www = folder; awake = S(a, "awake") == "True"; stirred = DateTime.MinValue;
         if (listener == null) {
-          TcpListener l = new TcpListener(IPAddress.Any, Port);
-          try { l.Start(20); } catch (SocketException) { throw new Exception("Another program uses the same door (port 8766)."); }
+          TcpListener l = null; string why = "";
+          foreach (int p in Ports) { try { l = new TcpListener(IPAddress.Any, p); l.Start(20); port = p; break; } catch (SocketException e) { l = null; why = e.Message; } }
+          if (l == null) throw new Exception("Windows did not open the door for the phone. " + why);
           listener = l;
           Thread t = new Thread(delegate() { Accept(l); }); t.IsBackground = true; t.Start();
         }
       }
-      return Json.Serialize(new { on = true, addresses = Addresses(false), away = Addresses(true) });
+      return Json.Serialize(new { on = true, port, addresses = Addresses(false), away = Addresses(true) });
     }
     if (path == "/phone/next" && awake && DateTime.UtcNow - stirred > TimeSpan.FromSeconds(40)) { stirred = DateTime.UtcNow; SetThreadExecutionState(1); }
     if (path == "/phone/next") lock (Lock) return questions.Count == 0 ? "{}" : Json.Serialize(questions.Dequeue());

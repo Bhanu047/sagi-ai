@@ -16,12 +16,12 @@ const Phone = (() => {
   }
   function picture(s) { const m = qr(s), c = document.createElement('canvas'), k = 7, q = 4; c.width = c.height = (33 + 2 * q) * k; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#10132e'; m.forEach((r, y) => r.forEach((v, x) => { if (v) g.fillRect((x + q) * k, (y + q) * k, k, k); })); return c; }
   const post = (p, b) => fetch(p, { method: 'POST', body: JSON.stringify(b || {}) }), key = () => { const b = crypto.getRandomValues(new Uint8Array(16)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); };
-  let timer = null, busy1 = false, where = [], away = []; const line = [];
+  let timer = null, busy1 = false, where = [], away = [], port = 8766; const line = [];
   async function turn(on) {
-    const r = await post('/phone', on ? { on: true, key: set.phone, awake: !!set.phoneAwake } : { on: false }); if (!r.ok) throw Error(await r.text()); const o = await r.json(); where = o.addresses || []; away = o.away || []; clearInterval(timer); timer = on ? setInterval(next, 700) : null; if (on) Life.tray(true); show();
+    const r = await post('/phone', on ? { on: true, key: set.phone, awake: !!set.phoneAwake } : { on: false }); if (!r.ok) throw Error(await r.text()); const o = await r.json(); where = o.addresses || []; port = o.port || 8766; away = o.away || []; clearInterval(timer); timer = on ? setInterval(next, 700) : null; if (on) Life.tray(true); show();
   }
   function show() {
-    const on = !!timer; $('phoneOff').hidden = on; $('phoneOn').hidden = !on; if (!on) return; const code = a => { const c = picture('http://' + a + ':8766/#k=' + set.phone); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Code to scan with your phone'); return c; };
+    const on = !!timer; $('phoneOff').hidden = on; $('phoneOn').hidden = !on; if (!on) return; const code = a => { const c = picture('http://' + a + ':' + port + '/#k=' + set.phone); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Code to scan with your phone'); return c; };
     $('awayQr').replaceChildren(...(away.length ? [code(away[0])] : [])); $('awayYes').hidden = !away.length; $('awayNo').hidden = !!away.length; const b = $('phoneQr'); b.textContent = ''; if (!where.length) { b.append(el('p', 'err', 'This computer is not on Wi-Fi or a home network now.')); return; }
     b.append(code(where[0]));
   }

@@ -41,10 +41,10 @@ await step('all documents of a folder are listed, also in folders inside it', as
 });
 if (process.platform !== 'linux') await step('the sound can be changed', async () => { await ok('control', { kind: 'set_volume', count: 31 }); await ok('control', { kind: 'volume_up' }); await no('control', { kind: 'format' }, /does not know/); });
 await step('the phone needs the right code, and gets answers', async () => {
-  const key = 'test_key_1234567890-abc', local = async (p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { Origin: B }, body: JSON.stringify(b || {}) }); assert.equal(r.status, 200, p); return r.json(); };
+  const key = 'test_key_1234567890-abc', local = async (p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { Origin: B }, body: JSON.stringify(b || {}) }), t = await r.text(); assert.equal(r.status, 200, p + ' ' + t); return JSON.parse(t); };
   assert.equal((await fetch(B + '/phone', { method: 'POST', headers: { Origin: 'https://evil.example' }, body: '{"on":true}' })).status, 403);
   const on = await local('/phone', { on: true, key, awake: true }); console.log('     addresses: ' + JSON.stringify(on)); assert.ok(Array.isArray(on.addresses) && Array.isArray(on.away));
-  const ip = on.addresses[0] || '127.0.0.1', H = `http://${ip}:8766`, ask = (p, b, k = key, o = H) => fetch(H + p, { method: 'POST', headers: { Origin: o, 'X-Sagi-Key': k }, body: JSON.stringify(b) });
+  const ip = on.addresses[0] || '127.0.0.1', H = `http://${ip}:${on.port}`, ask = (p, b, k = key, o = H) => fetch(H + p, { method: 'POST', headers: { Origin: o, 'X-Sagi-Key': k }, body: JSON.stringify(b) });
   const page = await fetch(H + '/'); assert.equal(page.status, 200); assert.match(await page.text(), /Message Sagi/); for (const p of ['/app.js', '/../start.ps1', '/act?op=find', '/phone']) assert.notEqual((await fetch(H + p)).status, 200, p);
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa1', text: 'x' }, 'wrong')).status, 403); assert.equal((await ask('/p/send', { id: 'aaaaaaaa1', text: 'x' }, key, 'http://evil.example')).status, 403);
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa2', text: 'hello నమస్తే' })).status, 200); const q = await local('/phone/next'); assert.equal(q.text, 'hello నమస్తే'); assert.equal(q.id, 'aaaaaaaa2'); assert.deepEqual(await local('/phone/next'), {});

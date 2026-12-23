@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -20,7 +21,7 @@ import (
 // Sagi on the phone. This small server is the only part that other devices at home can reach, and only while the owner
 // has turned it on. It passes on questions and answers, nothing else. act/Phone.cs does the same on Windows.
 
-const phonePort = "8766"
+var phonePorts = []int{8766, 18766, 28766, 38766}
 
 type question struct {
 	ID    string `json:"id"`
@@ -42,6 +43,7 @@ var (
 	phoneMu   sync.Mutex
 	phoneSrv  *http.Server
 	phoneKey  string
+	phonePort int
 	awake     bool // keep the Mac from sleeping while the phone may ask
 	stirred   time.Time
 	questions []question
@@ -101,9 +103,16 @@ func phoneOn(key string) error {
 	if phoneSrv != nil {
 		return nil
 	}
-	l, err := net.Listen("tcp", ":"+phonePort)
+	var l net.Listener
+	var err error
+	for _, p := range phonePorts {
+		if l, err = net.Listen("tcp", fmt.Sprintf(":%d", p)); err == nil {
+			phonePort = p
+			break
+		}
+	}
 	if err != nil {
-		return errors.New("Another program uses the same door (port 8766).")
+		return errors.New("Your Mac did not open the door for the phone. " + err.Error())
 	}
 	phoneSrv = &http.Server{Handler: http.HandlerFunc(servePhone), ReadTimeout: 15 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	go phoneSrv.Serve(l)
@@ -252,7 +261,7 @@ func phoneLocal(path string, b []byte) (any, error) {
 		awake, stirred = a.Awake, time.Time{}
 		phoneMu.Unlock()
 		home, away := homeAddresses()
-		return map[string]any{"on": true, "addresses": home, "away": away}, nil
+		return map[string]any{"on": true, "port": phonePort, "addresses": home, "away": away}, nil
 	case "/phone/next":
 		phoneMu.Lock()
 		defer phoneMu.Unlock()
