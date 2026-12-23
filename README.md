@@ -2,7 +2,6 @@
 
 A free, private AI assistant that runs on your own Windows PC. Talk to it, ask about your files, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too.
 
-The name comes from Sri + Yasaswi + Geeta + Vani, and is said "SAH-ghee".
 
 ![Sagi home screen](docs/home.png)
 
