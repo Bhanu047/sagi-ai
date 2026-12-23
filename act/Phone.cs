@@ -84,9 +84,15 @@ public static class SagiPhone {
       TcpClient c;
       try { c = l.AcceptTcpClient(); } catch { return; }
       if (Interlocked.Increment(ref open) > 40) { Interlocked.Decrement(ref open); c.Close(); continue; }
-      Thread t = new Thread(delegate() { try { using (c) Serve(c); } catch { } finally { Interlocked.Decrement(ref open); } }, 262144);
+      Thread t = new Thread(delegate() { try { using (c) { Serve(c); Finish(c); } } catch { } finally { Interlocked.Decrement(ref open); } }, 262144);
       t.IsBackground = true; t.Start();
     }
+  }
+
+  // Closing while the phone still sends would throw the answer away, so read the rest first, but not for long.
+  static void Finish(TcpClient c) {
+    c.Client.Shutdown(SocketShutdown.Send); c.ReceiveTimeout = 1000;
+    byte[] b = new byte[16384]; for (int i = 0; i < 60; i++) if (c.Client.Receive(b) <= 0) break;
   }
 
   static void Reply(Stream s, int code, string type, byte[] b) {

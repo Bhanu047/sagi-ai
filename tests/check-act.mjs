@@ -11,7 +11,7 @@ const ok = async (op, body) => { const r = await act(op, body); assert.equal(r.s
 const no = async (op, body, why) => { const r = await act(op, body); assert.equal(r.s, 400, op + ' ' + JSON.stringify(body) + ' was allowed: ' + r.t.slice(0, 200)); if (why) assert.match(r.t, why); };
 const b64 = s => Buffer.from(s).toString('base64');
 const home = os.homedir(), docs = path.join(home, 'Documents'), t = 'Sagi test ' + Date.now();
-let n = 0; const step = async (name, f) => { try { await f(); console.log('ok   ' + name); n++; } catch (e) { console.log('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; } };
+let n = 0; const step = async (name, f) => { try { await f(); console.log('ok   ' + name); n++; } catch (e) { console.log('FAIL ' + name + '\n     ' + e.message + (e.cause ? ' (' + e.cause.message + ')' : '') + '\n     ' + String(e.stack).split('\n').filter(l => /check-act/.test(l)).slice(0, 2).join(' ')); process.exitCode = 1; } };
 
 for (let i = 0; i < 60; i++) { try { if ((await fetch(B + '/ping')).ok) break; } catch { } await new Promise(r => setTimeout(r, 500)); }
 await step('other websites are refused', async () => { assert.equal((await act('look', { path: 'Documents' }, 'https://evil.example')).s, 403); assert.equal((await fetch(B + '/act?op=look', { method: 'POST', body: '{}' })).status, 403); });
