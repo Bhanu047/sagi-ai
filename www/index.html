@@ -26,6 +26,7 @@
   <button id="menu" data-i="menu" aria-label="Show chats"></button>
   <div id="notice" role="status" hidden></div>
   <div id="fresh" role="status" hidden><span></span><button></button></div>
+  <div id="better" role="status" hidden><span></span><button></button><button class="quiet">Not now</button></div>
   <div id="ring" role="alert" hidden></div>
   <div id="scroll">
     <section id="welcome">
@@ -75,6 +76,7 @@
     <h3>Voice</h3>
     <label class="f">Sagi's voice<select id="voice"></select></label>
     <label class="f">Language you speak<select id="lang"><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option><option value="">Detect it for me</option></select></label>
+    <div id="extras"></div>
     <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
     <div id="teachRow" class="res" hidden><span id="teachT" class="hint" role="status">If Sagi does not hear you, teach it how you say it.</span><button id="teachB" class="quiet">Teach Sagi my voice</button></div>
     <label class="sw"><span>Read every answer aloud<small>Spoken questions always get a spoken answer</small></span><input type="checkbox" id="aloud"></label>
@@ -176,6 +178,7 @@
 <script src="/cal.js"></script>
 <script src="/act.js"></script>
 <script src="/life.js"></script>
+<script src="/voices.js"></script>
 <script src="/wake.js"></script>
 <script src="/more.js"></script>
 </body>

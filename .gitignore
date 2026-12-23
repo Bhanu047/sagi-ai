@@ -19,3 +19,7 @@ mail.json
 sagi-new-*
 calendar.json
 calendar.on
+voice/*-tokens.txt
+speak/te.onnx
+voice/*.part
+speak/*.part

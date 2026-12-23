@@ -1,0 +1,36 @@
+name: Extra voices
+on:
+  push: { branches: [accents] }
+permissions: { contents: read }
+jobs:
+  try:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-15-intel] } }
+    runs-on: "${{ matrix.os }}"
+    timeout-minutes: 40
+    env: { SAGI_NO_OPEN: "1" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Sound list of the Telugu voice
+        shell: bash
+        run: |
+          [ -f speak/te-tokens.txt ] || node -e "
+          fetch('https://huggingface.co/rhasspy/piper-voices/resolve/97f2183611472245675bc257b5849a85ad0e853e/te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx.json').then(r=>r.json()).then(j=>{const t=Object.entries(j.phoneme_id_map).filter(([k])=>[...k].length===1).map(([k,v])=>k+' '+v[0]+'\n').join('');require('fs').writeFileSync('speak/te-tokens.txt',t);console.log('SHA',require('crypto').createHash('sha256').update(t).digest('hex'),t.length);console.log('B64',Buffer.from(t).toString('base64'))})"
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          New-Item "$env:LOCALAPPDATA\Sagi" -ItemType Directory -Force | Out-Null
+          Copy-Item .\* "$env:LOCALAPPDATA\Sagi" -Recurse -Force
+          powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Sagi\install.ps1"
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper.log 2>&1 &
+          node tests/check-voices.mjs || { cat helper.log; exit 1; }
+      - if: runner.os == 'macOS'
+        run: |
+          ./install.sh
+          "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
+          node tests/check-voices.mjs || { cat helper.log; exit 1; }

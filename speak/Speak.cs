@@ -1,8 +1,12 @@
 // Small bridge to the sherpa-onnx speech engine. Keeps the voice in memory so answers start quickly.
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 public static class SagiSpeak {
   [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr LoadLibraryW(string path);
@@ -18,7 +22,7 @@ public static class SagiSpeak {
   [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void PairFn(IntPtr a, IntPtr b);
 
   static readonly bool Win = Path.DirectorySeparatorChar == '\\';
-  static IntPtr tts;
+  static readonly Dictionary<string, IntPtr> mouths = new Dictionary<string, IntPtr>();
   static GenerateFn generate;
   static FreeFn free;
 
@@ -50,52 +54,99 @@ public static class SagiSpeak {
     return engine;
   }
 
-  // Listening. The model stays in memory, so your words appear quickly.
-  static IntPtr ears;
-  static string earsLang;
+  // Listening. Up to two listeners stay in memory: one for "Hey Sagi" and one for another language.
+  static readonly Dictionary<string, IntPtr> ears = new Dictionary<string, IntPtr>();
+  static readonly List<string> used = new List<string>();
+  static string kind = "";
+  static string Listener(string voice, string lang) {
+    if ((lang == "en" || lang == "es") && Have("en")) return "parakeet";
+    if ((lang == "te" || lang == "hi" || lang == "ta") && Have("te")) return "omni";
+    return "whisper " + lang;
+  }
   public static void StartListening(string dir, string voice, string lang, int threads) {
-    if (ears != IntPtr.Zero && earsLang == lang) return;
+    Folder(dir, voice);
+    kind = Listener(voice, lang);
+    if (ears.ContainsKey(kind)) { used.Remove(kind); used.Add(kind); return; }
     IntPtr lib = Engine(dir);
     // Offsets are those of SherpaOnnxOfflineRecognizerConfig in sherpa-onnx v1.13.0, 64-bit.
     const int size = 608;
     IntPtr c = Marshal.AllocHGlobal(size);
     Marshal.Copy(new byte[size], 0, c, size);
     Marshal.WriteInt32(c, 0, 16000); Marshal.WriteInt32(c, 4, 80);
-    Marshal.WriteIntPtr(c, 48, Utf8(Path.Combine(voice, "small-encoder.int8.onnx")));
-    Marshal.WriteIntPtr(c, 56, Utf8(Path.Combine(voice, "small-decoder.int8.onnx")));
-    Marshal.WriteIntPtr(c, 64, Utf8(lang));
-    Marshal.WriteIntPtr(c, 72, Utf8("transcribe"));
-    Marshal.WriteInt32(c, 80, 300);
-    Marshal.WriteIntPtr(c, 104, Utf8(Path.Combine(voice, "small-tokens.txt")));
     Marshal.WriteInt32(c, 112, threads);
     Marshal.WriteIntPtr(c, 120, Utf8("cpu"));
     Marshal.WriteIntPtr(c, 528, Utf8("greedy_search"));
-    IntPtr old = ears;
+    if (kind == "parakeet") {
+      Marshal.WriteIntPtr(c, 8, Utf8(Path.Combine(voice, "en-encoder.int8.onnx")));
+      Marshal.WriteIntPtr(c, 16, Utf8(Path.Combine(voice, "en-decoder.int8.onnx")));
+      Marshal.WriteIntPtr(c, 24, Utf8(Path.Combine(voice, "en-joiner.int8.onnx")));
+      Marshal.WriteIntPtr(c, 104, Utf8(Path.Combine(voice, "en-tokens.txt")));
+      Marshal.WriteIntPtr(c, 128, Utf8("nemo_transducer"));
+    } else if (kind == "omni") {
+      Marshal.WriteIntPtr(c, 304, Utf8(Path.Combine(voice, "te-model.int8.onnx")));
+      Marshal.WriteIntPtr(c, 104, Utf8(Path.Combine(voice, "te-tokens.txt")));
+    } else {
+      Marshal.WriteIntPtr(c, 48, Utf8(Path.Combine(voice, "small-encoder.int8.onnx")));
+      Marshal.WriteIntPtr(c, 56, Utf8(Path.Combine(voice, "small-decoder.int8.onnx")));
+      Marshal.WriteIntPtr(c, 64, Utf8(lang));
+      Marshal.WriteIntPtr(c, 72, Utf8("transcribe"));
+      Marshal.WriteInt32(c, 80, 300);
+      Marshal.WriteIntPtr(c, 104, Utf8(SafeTokens(voice)));
+    }
     IntPtr made = Fn<CreateFn>(lib, "SherpaOnnxCreateOfflineRecognizer")(c);
     if (made == IntPtr.Zero) throw new Exception("Listening could not start.");
-    ears = made; earsLang = lang;
-    if (old != IntPtr.Zero) Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineRecognizer")(old);
+    if (used.Count > 1) { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineRecognizer")(ears[used[0]]); ears.Remove(used[0]); used.RemoveAt(0); }
+    ears[kind] = made; used.Add(kind);
   }
+  // Whisper cuts letters of other languages into pieces, and the engine drops the pieces. In this copy of the list each
+  // piece is written as %XX, and Plain puts the letters together again.
+  static string SafeTokens(string voice) {
+    string to = Path.Combine(voice, "safe-tokens.txt");
+    if (File.Exists(to)) return to;
+    StringBuilder o = new StringBuilder();
+    foreach (string l in File.ReadAllLines(Path.Combine(voice, "small-tokens.txt"))) {
+      int i = l.LastIndexOf(' '); if (i < 0) continue;
+      if (i % 4 != 0) { o.Append(l).Append('\n'); continue; } // the end mark is a plain "="
+      StringBuilder t = new StringBuilder();
+      foreach (byte x in Convert.FromBase64String(l.Substring(0, i))) { if (x < 128 && x != 37) t.Append((char)x); else t.Append('%').Append(x.ToString("X2")); }
+      o.Append(Convert.ToBase64String(Encoding.ASCII.GetBytes(t.ToString()))).Append(l.Substring(i)).Append('\n');
+    }
+    File.WriteAllText(to + ".part", o.ToString(), new UTF8Encoding(false));
+    File.Move(to + ".part", to);
+    return to;
+  }
+  static byte[] Plain(byte[] b) {
+    MemoryStream m = new MemoryStream();
+    for (int i = 0; i < b.Length; i++) {
+      byte v;
+      if (b[i] == 37 && i + 2 < b.Length && byte.TryParse(Encoding.ASCII.GetString(b, i + 1, 2), System.Globalization.NumberStyles.AllowHexSpecifier, null, out v)) { m.WriteByte(v); i += 2; }
+      else m.WriteByte(b[i]);
+    }
+    return m.ToArray();
+  }
+
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
   public static string Hear(byte[] wav) {
-    int n = (wav.Length - 44) / 2;
-    float[] f = new float[n];
+    int n = (wav.Length - 44) / 2, room = 29 * 16000 - n;
+    bool whisper = kind.StartsWith("whisper");
+    // Whisper writes long sentences in other languages only when it has time for them.
+    float[] f = new float[whisper && kind != "whisper en" && room > 0 ? n + Math.Min(room, 14 * 16000) : n];
     for (int i = 0; i < n; i++) f[i] = BitConverter.ToInt16(wav, 44 + i * 2) / 32768f;
-    IntPtr s = Fn<PtrFn>(engine, "SherpaOnnxCreateOfflineStream")(ears);
+    IntPtr s = Fn<PtrFn>(engine, "SherpaOnnxCreateOfflineStream")(ears[kind]);
     try {
-      Fn<AcceptFn>(engine, "SherpaOnnxAcceptWaveformOffline")(s, 16000, f, n);
-      Fn<PairFn>(engine, "SherpaOnnxDecodeOfflineStream")(ears, s);
+      Fn<AcceptFn>(engine, "SherpaOnnxAcceptWaveformOffline")(s, 16000, f, f.Length);
+      Fn<PairFn>(engine, "SherpaOnnxDecodeOfflineStream")(ears[kind], s);
       IntPtr j = Fn<PtrFn>(engine, "SherpaOnnxGetOfflineStreamResultAsJson")(s);
       if (j == IntPtr.Zero) throw new Exception("No result.");
       int len = 0; while (Marshal.ReadByte(j, len) != 0) len++;
       byte[] b = new byte[len]; Marshal.Copy(j, b, 0, len);
       Fn<FreeFn>(engine, "SherpaOnnxDestroyOfflineStreamResultJson")(j);
-      return Encoding.UTF8.GetString(b);
+      return Encoding.UTF8.GetString(whisper ? Plain(b) : b).Replace("\uFFFD", "");
     } finally { Fn<FreeFn>(engine, "SherpaOnnxDestroyOfflineStream")(s); }
   }
 
-  public static void Start(string dir, int threads) {
-    if (tts != IntPtr.Zero) return;
+  static IntPtr Mouth(string dir, string lang, int threads) {
+    if (mouths.ContainsKey(lang)) return mouths[lang];
     IntPtr lib = Engine(dir);
     generate = Fn<GenerateFn>(lib, "SherpaOnnxOfflineTtsGenerate");
     free = Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineTtsGeneratedAudio");
@@ -103,22 +154,34 @@ public static class SagiSpeak {
     const int size = 448;
     IntPtr c = Marshal.AllocHGlobal(size);
     Marshal.Copy(new byte[size], 0, c, size);
-    Marshal.WriteIntPtr(c, 128, Utf8(Path.Combine(dir, "model.onnx")));
-    Marshal.WriteIntPtr(c, 136, Utf8(Path.Combine(dir, "voices.bin")));
-    Marshal.WriteIntPtr(c, 144, Utf8(Path.Combine(dir, "tokens.txt")));
-    Marshal.WriteIntPtr(c, 152, Utf8(Path.Combine(dir, "espeak-ng-data")));
-    PutFloat(c, 160, 1f);
-    Marshal.WriteIntPtr(c, 176, Utf8(Path.Combine(dir, "lexicon-us-en.txt") + "," + Path.Combine(dir, "lexicon-zh.txt")));
+    if (lang == "te") {
+      Marshal.WriteIntPtr(c, 0, Utf8(Path.Combine(dir, "te.onnx")));
+      Marshal.WriteIntPtr(c, 16, Utf8(Path.Combine(dir, "te-tokens.txt")));
+      Marshal.WriteIntPtr(c, 24, Utf8(Path.Combine(dir, "espeak-ng-data")));
+      PutFloat(c, 32, 0.667f); PutFloat(c, 36, 0.8f); PutFloat(c, 40, 1f);
+    } else {
+      Marshal.WriteIntPtr(c, 128, Utf8(Path.Combine(dir, "model.onnx")));
+      Marshal.WriteIntPtr(c, 136, Utf8(Path.Combine(dir, "voices.bin")));
+      Marshal.WriteIntPtr(c, 144, Utf8(Path.Combine(dir, "tokens.txt")));
+      Marshal.WriteIntPtr(c, 152, Utf8(Path.Combine(dir, "espeak-ng-data")));
+      PutFloat(c, 160, 1f);
+      if (lang == "hi") Marshal.WriteIntPtr(c, 184, Utf8("hi"));
+      else Marshal.WriteIntPtr(c, 176, Utf8(Path.Combine(dir, "lexicon-us-en.txt") + "," + Path.Combine(dir, "lexicon-zh.txt")));
+    }
     Marshal.WriteInt32(c, 56, threads);
     Marshal.WriteIntPtr(c, 64, Utf8("cpu"));
     Marshal.WriteInt32(c, 424, 1);
     PutFloat(c, 440, 0.2f);
-    tts = Fn<CreateFn>(lib, "SherpaOnnxCreateOfflineTts")(c);
-    if (tts == IntPtr.Zero) throw new Exception("The voice could not start.");
+    IntPtr made = Fn<CreateFn>(lib, "SherpaOnnxCreateOfflineTts")(c);
+    if (made == IntPtr.Zero) throw new Exception("The voice could not start.");
+    mouths[lang] = made;
+    return made;
   }
 
   // Returns a complete WAV file.
-  public static byte[] Say(string text, int sid, float speed) {
+  public static byte[] Say(string dir, string voice, string text, int sid, float speed, string lang, int threads) {
+    Folder(dir, voice);
+    IntPtr tts = Mouth(dir, lang == "hi" || lang == "te" && Have("te") ? lang : "en", threads);
     IntPtr t = Utf8(text);
     IntPtr a = IntPtr.Zero;
     try {
@@ -136,5 +199,95 @@ public static class SagiSpeak {
       w.Flush();
       return m.ToArray();
     } finally { Marshal.FreeHGlobal(t); if (a != IntPtr.Zero) free(a); }
+  }
+
+  // Better listening and more voices. They are large, so Sagi downloads them only when the owner presses Download.
+  // Every file has a fixed version and is checked before it is used. helper/extra.go does the same on Mac.
+  class Part { public string Dir, Name, Url, Sum; public long Size; public Part(string d, string n, string u, long s, string h) { Dir = d; Name = n; Url = "https://huggingface.co/" + u; Size = s; Sum = h; } }
+  const string P = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/";
+  const string O = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/";
+  static readonly Dictionary<string, Part[]> extras = new Dictionary<string, Part[]> {
+    { "en", new[] {
+      new Part("voice", "en-tokens.txt", P + "tokens.txt", 93939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+      new Part("voice", "en-joiner.int8.onnx", P + "joiner.int8.onnx", 6355277, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"),
+      new Part("voice", "en-decoder.int8.onnx", P + "decoder.int8.onnx", 11845274, "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"),
+      new Part("voice", "en-encoder.int8.onnx", P + "encoder.int8.onnx", 653312901, "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8") } },
+    { "te", new[] {
+      new Part("speak", "te.onnx", "rhasspy/piper-voices/resolve/97f2183611472245675bc257b5849a85ad0e853e/te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx", 63516050, "414aa5960d91ceb6e45bbdf8c27fdc71af09f205130d7be4e99470f3c2cfa57d"),
+      new Part("voice", "te-tokens.txt", O + "tokens.txt", 86423, "a7a044c52cb29cbe8b0dc1953e92cefd4ca16b0ed968177b6beab21f9a7d0b31"),
+      new Part("voice", "te-model.int8.onnx", O + "model.int8.onnx", 365352120, "e7c4e54ee4c4c47829cc6667d5d00ed8ea7bef1dcfeef0fce766f77752a2726c") } }
+  };
+  static string speakDir, voiceDir;
+  static readonly Dictionary<string, string> now = new Dictionary<string, string>();
+  static readonly List<string> busy = new List<string>();
+  static void Folder(string speak, string voice) { speakDir = speak; voiceDir = voice; }
+  static string Where(Part p) { return Path.Combine(p.Dir == "speak" ? speakDir : voiceDir, p.Name); }
+  static bool Have(string k) { if (!extras.ContainsKey(k)) return false; foreach (Part p in extras[k]) if (!File.Exists(Where(p))) return false; return true; }
+  // "ready", "missing", a number while downloading, or "error: ..."
+  public static string Extra(string speak, string voice, string k, bool start) {
+    Folder(speak, voice);
+    if (!extras.ContainsKey(k)) throw new Exception("Sagi does not know that voice.");
+    if (Have(k)) return "ready";
+    lock (now) {
+      if (start && !busy.Contains(k)) { busy.Add(k); now[k] = "0"; Thread t = new Thread(delegate() { Get(k); }); t.IsBackground = true; t.Start(); }
+      return now.ContainsKey(k) ? now[k] : "missing";
+    }
+  }
+  public static bool Busy { get { lock (now) return busy.Count > 0; } }
+  static void Get(string k) {
+    long all = 0, before = 0; string bad = null;
+    foreach (Part p in extras[k]) all += p.Size;
+    try {
+      foreach (Part p in extras[k]) {
+        long b = before;
+        if (!File.Exists(Where(p))) Fetch(p, delegate(long n) { lock (now) now[k] = ((b + n) * 100 / all).ToString(); });
+        before += p.Size;
+      }
+    } catch (Exception e) { bad = e.Message; }
+    lock (now) { busy.Remove(k); if (bad == null) now.Remove(k); else now[k] = "error: " + bad; }
+  }
+  // Downloads one file. A lost connection continues where it stopped.
+  static void Fetch(Part p, Action<long> tell) {
+    string to = Where(p), tmp = to + ".part";
+    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+    for (int t = 0; t < 6; t++) {
+      if (t > 0) Thread.Sleep(t * 2000);
+      bool full = false;
+      using (FileStream f = new FileStream(tmp, FileMode.OpenOrCreate, FileAccess.ReadWrite)) {
+        long at = f.Seek(0, SeekOrigin.End);
+        if (at < p.Size) {
+          try {
+            HttpWebRequest r = (HttpWebRequest)WebRequest.Create(p.Url);
+            r.UserAgent = "Sagi"; r.Timeout = 30000; r.ReadWriteTimeout = 30000; if (at > 0) r.AddRange(at);
+            using (HttpWebResponse a = (HttpWebResponse)r.GetResponse()) using (Stream s = a.GetResponseStream()) {
+              if (a.StatusCode == HttpStatusCode.OK && at > 0) { f.SetLength(0); at = 0; }
+              byte[] b = new byte[1 << 18]; int n;
+              while (at <= p.Size && (n = s.Read(b, 0, b.Length)) > 0) {
+                try { f.Write(b, 0, n); f.Flush(); } catch (IOException) { throw new InvalidOperationException("There is not enough free space on this computer."); }
+                at += n; tell(at);
+              }
+            }
+          } catch (WebException) { } catch (IOException) { }
+        }
+        if (at < p.Size) continue;
+        f.Seek(0, SeekOrigin.Begin);
+        using (SHA256 h = SHA256.Create()) full = BitConverter.ToString(h.ComputeHash(f)).Replace("-", "").ToLowerInvariant() == p.Sum;
+        if (full && p.Name == "te.onnx") { byte[] n = Notes(); f.Seek(0, SeekOrigin.End); f.Write(n, 0, n.Length); }
+      }
+      if (full) { File.Move(tmp, to); return; }
+      File.Delete(tmp);
+    }
+    throw new Exception("The download stopped. Check your internet connection and try again.");
+  }
+  // The speech engine reads these notes from the end of the voice file. The voice itself does not have them.
+  static byte[] Notes() {
+    MemoryStream o = new MemoryStream();
+    foreach (string x in new[] { "model_type=vits", "comment=piper", "language=Telugu", "voice=te", "has_espeak=1", "n_speakers=1", "sample_rate=22050" }) {
+      string[] kv = x.Split('=');
+      o.WriteByte(114); o.WriteByte((byte)(kv[0].Length + kv[1].Length + 4));
+      o.WriteByte(10); o.WriteByte((byte)kv[0].Length); o.Write(Encoding.ASCII.GetBytes(kv[0]), 0, kv[0].Length);
+      o.WriteByte(18); o.WriteByte((byte)kv[1].Length); o.Write(Encoding.ASCII.GetBytes(kv[1]), 0, kv[1].Length);
+    }
+    return o.ToArray();
   }
 }

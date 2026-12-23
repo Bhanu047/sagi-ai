@@ -94,6 +94,13 @@ test('"Hey Sagi" is recognized in the ways the speech engine writes it', () => {
   assert.equal(Wake.called('Hey, Saagyi, what is the weather today?'), 'what is the weather today?');
   assert.equal(Wake.called('He saw the', ['he saw the']), '');
 });
+test('the better listener and strong accents', () => {
+  for (const t of ['Hey Sagi.', 'A hey Sagi.', 'A Sagi.', 'Хейсаги.', 'Хей саги.', 'Окей, саги.', 'Oke sagi.', 'Hey, Songie', 'Ahei Saagi.', 'Rei Sogue.']) assert.equal(Wake.called(Wake.latin(t)), '', t);
+  assert.equal(Wake.called('A Sagi what is the weather today?'), 'what is the weather today?');
+  for (const t of ['Байсаги.', 'Бисаги.', 'Окей, байсаги.', 'Bisoggy.', 'Paisague.', 'OK by Sage.', 'By Sarge.']) assert.ok(Wake.bye(Wake.latin(t)), t);
+  assert.equal(Wake.latin('Стоп.'), 'Stop.'); assert.equal(Wake.latin('Hello, Résumé'), 'Hello, Résumé');
+  for (const t of ['A soggy day.', 'A song I like.', 'He is a sage.', 'Yes.', 'Thank you.', 'It is not.']) assert.equal(Wake.called(t), null, t);
+});
 test('misheard goodbyes still end a conversation', () => {
   for (const t of ['Bye Sagi.', 'by Saag', 'Baisagi', 'Bye, Saaghee', 'Bye bye, soggy.', 'Okay, by Sagi.', 'Okay, bye, soggy.', 'Bye, Saudi.', 'Bye bye, Saugie.', 'Okay, my soggy.', 'Bhaisagi', 'By Sadi', 'Bye, Sargi.', 'Paisaag', 'Thank you, bye Sagi', 'That is all for today, bye soggy']) assert.ok(Wake.bye(t), t);
   for (const t of ['Buy sugar', 'Buy Sagar a gift', 'Buy soda', 'My sister called', 'By Sunday', 'My sofa is old', 'Okay', 'What does soggy mean?', 'So good', 'Buy socks']) assert.ok(!Wake.bye(t), t);

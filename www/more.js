@@ -164,4 +164,4 @@ const More=(()=>{
   tick();sync();setInterval(tick,3000);edge()}
  return{when,dayList,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
 })();
-Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

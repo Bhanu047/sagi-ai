@@ -178,15 +178,17 @@ const plain=t=>t.replace(/\$\s?(\d[\d,]*(?:\.\d+)?)/g,'$1 dollars').replace(/\u2
 const KOKORO=[[3,'Heart'],[2,'Bella'],[9,'Sarah'],[7,'Nova'],[6,'Nicole'],[21,'Emma, British'],[22,'Isabella, British'],[31,'Alpha, Indian'],[32,'Beta, Indian']];
 let natural=false,queue=[],snd=null,chain=Promise.resolve();
 const isK=()=>natural&&/^k:\d+$/.test(set.voice);
-const tts=(t,voice=set.voice)=>fetch('/tts?sid='+voice.slice(2)+'&speed='+set.speed,{method:'POST',body:named(t)}).then(async r=>{if(!r.ok)throw Error(await r.text()||'error '+r.status);return r.blob()});
+// Telugu and Hindi have their own natural voices. Anything else uses the voice the owner picked.
+const tongue=t=>/[\u0C00-\u0C7F]/.test(t)?Extra.ready('te')?'te':'x':/[\u0900-\u097F]/.test(t)?'hi':/[\u0980-\u0D7F]/.test(t)||set.lang==='es'?'x':'en';
+const tts=(t,l='en')=>fetch('/tts?sid='+(l==='hi'&&!/^k:3[1-4]$/.test(set.voice)?31:set.voice.slice(2))+'&lang='+l+'&speed='+set.speed,{method:'POST',body:named(t)}).then(async r=>{if(!r.ok)throw Error(await r.text()||'error '+r.status);return r.blob()});
 async function warm(){fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{});try{natural=(await(await fetch('/speak')).text())==='ready'}catch{}if(isK())tts('Hi').catch(()=>{})}
 function pick(t){const l=/[\u0C00-\u0C7F]/.test(t)?'te':/[\u0900-\u097F]/.test(t)?'hi':/[\u0B80-\u0BFF]/.test(t)?'ta':set.lang==='es'?'es':'en',v=local(),c=v.find(x=>x.voiceURI===set.voice);
  return c&&c.lang.startsWith(l)?c:v.find(x=>x.lang.startsWith(l))}
 // Join very short bits so the speech flows, and keep each piece short enough to start quickly.
-function chunks(t){const out=[];let c='';for(const p of t.match(/[^.!?\n]+[.!?\n]*|[.!?\n]+/g)||[t]){for(let w of p.match(/[\s\S]{1,300}(?:\s|$)|[\s\S]{1,300}/g)||[]){if(c&&(c.length>=30||c.length+w.length>300)){out.push(c);c=''}c+=w.replace(/\s+/g,' ')}}if(/[\p{L}\p{N}]/u.test(c))out.push(c);return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
+function chunks(t){const out=[];let c='';for(const p of t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?\n\u0964]+/g)||[t]){for(let w of p.match(/[\s\S]{1,300}(?:\s|$)|[\s\S]{1,300}/g)||[]){if(c&&(c.length>=30||c.length+w.length>300)){out.push(c);c=''}c+=w.replace(/\s+/g,' ')}}if(/[\p{L}\p{N}]/u.test(c))out.push(c);return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
 async function player(){if(player.on)return;player.on=true;let it;while(it=queue.shift()){try{const b=await it.p;if(it.id===talk&&b){const u=URL.createObjectURL(b);await new Promise((ok,no)=>{snd=new Audio(u);if(conv)$('cvSagi').textContent=it.t;snd.stopNow=ok;snd.onended=ok;snd.onerror=()=>no(Error('sound'));snd.play().catch(no)}).finally(()=>{URL.revokeObjectURL(u);snd=null})}}catch(e){if(it.id===talk){toast('The natural voice did not work: '+e.message);natural=false;const rest=[it,...queue.filter(x=>x.id===talk)];queue=[];player.on=false;return windows(rest.map(x=>x.t).join(' '),rest.at(-1).fin)}}if(it.id===talk)it.fin?.()}player.on=false}
 function say(t,done){t=plain(t);if(done)after=done;const fin=()=>{if(after===done&&done){after=null;done()}};if(!t)return fin();
- if(isK()&&set.lang!=='es'&&!/[\u0900-\u0D7F]/.test(t)){const id=talk,cs=chunks(t);if(!cs.length)return fin();cs.forEach((c,i)=>{const it={t:c,id,fin:i===cs.length-1?fin:null};it.p=chain=chain.catch(()=>{}).then(()=>id===talk?tts(c):null);it.p.catch(()=>{});queue.push(it)});return void player()}
+ const l=tongue(t);if(isK()&&l!=='x'){const id=talk,cs=chunks(t);if(!cs.length)return fin();cs.forEach((c,i)=>{const it={t:c,id,fin:i===cs.length-1?fin:null};it.p=chain=chain.catch(()=>{}).then(()=>id===talk?tts(c,l):null);it.p.catch(()=>{});queue.push(it)});return void player()}
  windows(t,fin)}
 function windows(t,fin){if(conv)$('cvSagi').textContent=t;const v=synth&&pick(t);if(!v){fin?.();return toast('There is no voice for this language on this computer. You can add one in '+OS.speech+'.')}
  const id=talk,parts=t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?]+/g)||[t];let lastU=null;parts.forEach(p=>{if(!p.trim())return;const u=new SpeechSynthesisUtterance(named(p.trim()));u.voice=v;u.lang=v.lang;u.rate=set.speed/100;lastU=u;synth.speak(u)});if(lastU)lastU.onend=lastU.onerror=()=>{if(id===talk)fin?.()};else fin?.()}
@@ -194,7 +196,7 @@ function voices(){const s=$('voice'),v=local();s.textContent='';const g=(l,o)=>{
  if(natural)g('Natural voices',KOKORO.map(([i,n])=>new Option(n,'k:'+i)));g(OS.name+' voices',v.map(x=>new Option(x.name.replace(/^Microsoft /,'').replace(/ Desktop/,'')+(isF(x)?' (female)':''),x.voiceURI)));
  if(!s.options.length)s.append(new Option('No voices found on this PC',''));s.value=set.voice;if(s.selectedIndex<0)s.value=pick('')?.voiceURI||''}
 if(synth)synth.onvoiceschanged=()=>{if($('mem').open)voices()};
-$('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};$('lang').onchange=e=>{set.lang=e.target.value;saveSet();fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{})};
+$('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};$('lang').onchange=e=>{set.lang=e.target.value;saveSet();Extra.show();fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{})};
 $('aloud').checked=set.aloud;$('aloud').onchange=e=>{set.aloud=e.target.checked;saveSet();if(!set.aloud)hush()};
 
 // ---- Voice: listening. The recording goes only to Sagi's own helper on this PC.
@@ -228,7 +230,7 @@ async function listen(){
   const a=await ctx.decodeAudioData(await new Blob(bits,{type:mr.mimeType}).arrayBuffer());
   const oc=new OfflineAudioContext(1,Math.ceil(a.duration*RATE),RATE),src=oc.createBufferSource();src.buffer=a;src.connect(oc.destination);src.start();
   const f=(await oc.startRendering()).getChannelData(0);let text='';
-  for(const p of pieces(f)){if(p.length<RATE*.3)continue;const r=await fetch('/stt?lang='+set.lang,{method:'POST',body:wav(p)});const t=await r.text();if(!r.ok)throw Error('Voice did not work: '+(t||r.status));text+=' '+t.trim()}
+  for(const p of pieces(f)){if(p.length<RATE*.3)continue;const r=await fetch('/stt?lang='+set.lang,{method:'POST',body:wav(p)});const t=await r.text();if(!r.ok)throw Error('Voice did not work: '+(t||r.status));text+=' '+(set.lang==='en'?Wake.latin(t):t).trim()}
   text=text.replace(/\[[^\]]*\]|\([^)]*\)/g,'').trim();
   text=text.replace(/\b(sagy|sagee|sahgi|sahgee|sahghee|sargi|sagie)\b/gi,'Sagi').replace(/^((?:hello|hey|hi|ok|okay|namaste)[ ,]+)(saggy|soggy|saki|sagging)\b/i,'$1Sagi');
   if(me.off)return'off';

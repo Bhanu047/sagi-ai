@@ -212,6 +212,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		plain(w, 200, ready(canHear()))
 	case path == "/speak":
 		plain(w, 200, ready(canSpeak()))
+	case path == "/extra" && !post:
+		plain(w, 200, extraState(language(r)))
+	case path == "/extra":
+		if _, ok := body(w, r, 100); ok {
+			if err := getExtra(language(r)); err != nil {
+				plain(w, 500, err.Error())
+			} else {
+				plain(w, 200, extraState(language(r)))
+			}
+		}
 	case path == "/startup" && !post:
 		s := "off"
 		if exists(agentFile()) {
@@ -263,7 +273,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		serveAct(w, r)
 	case path == "/tts" && post:
 		if b, ok := body(w, r, 4<<10); ok {
-			wav, err := say(string(b), number(r, "sid", 2, 0, 52), float32(number(r, "speed", 90, 50, 150))/100)
+			wav, err := say(string(b), number(r, "sid", 2, 0, 52), float32(number(r, "speed", 90, 50, 150))/100, language(r))
 			if err != nil {
 				plain(w, 500, err.Error())
 				return

@@ -57,19 +57,14 @@ function Convert-Speech($request, [string]$lang) {
 
 # Speaks text with the natural voice in the speak folder.
 $speak = Join-Path $PSScriptRoot 'speak'
-$speakOn = $false
 function Test-Speak { (Test-Path (Join-Path $speak 'model.onnx')) -and (Test-Path (Join-Path $speak 'voices.bin')) }
 function Convert-Text($request) {
   $r = New-Object IO.StreamReader($request.InputStream, [Text.Encoding]::UTF8)
   $text = $r.ReadToEnd()
-  if (-not $script:speakOn) {
-    if (-not ('SagiSpeak' -as [type])) { Add-Type -Path (Join-Path $speak 'Speak.cs') }
-    [SagiSpeak]::Start($speak, $threads)
-    $script:speakOn = $true
-  }
+  if (-not ('SagiSpeak' -as [type])) { Add-Type -Path (Join-Path $speak 'Speak.cs') }
   $sid = 2; $null = [int]::TryParse($request.QueryString['sid'], [ref]$sid)
   $pct = 90; $null = [int]::TryParse($request.QueryString['speed'], [ref]$pct)
-  return ,[SagiSpeak]::Say($text, [Math]::Max(0, [Math]::Min(52, $sid)), [Math]::Max(50, [Math]::Min(150, $pct)) / 100)
+  return ,[SagiSpeak]::Say($speak, $voice, $text, [Math]::Max(0, [Math]::Min(52, $sid)), [Math]::Max(50, [Math]::Min(150, $pct)) / 100, [string]$request.QueryString['lang'], $threads)
 }
 
 # Reminders. The page sends the list; Windows shows the message even when the Sagi window is closed.
@@ -168,7 +163,7 @@ Open-Sagi
 Start-Ollama
 
 # Serve the app's own files. Stop after a while with no open window, unless reminders are waiting or Sagi starts with Windows.
-function Test-Stay { $Background -or $script:reminders.Count -gt 0 -or (Test-Path (Get-StartupLink)) }
+function Test-Stay { $Background -or ('SagiSpeak' -as [type]) -and [SagiSpeak]::Busy -or $script:reminders.Count -gt 0 -or (Test-Path (Get-StartupLink)) }
 $idle = 0
 $next = $server.GetContextAsync()
 while ($idle -lt $IdleSeconds -or (Test-Stay)) {
@@ -208,6 +203,15 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
     } elseif ($path -eq '/speak') {
       $c.Response.ContentType = 'text/plain'
       $bytes = [Text.Encoding]::UTF8.GetBytes($(if (Test-Speak) { 'ready' } else { 'missing' }))
+    } elseif ($path -eq '/extra') {
+      # Better listening and more voices, downloaded in the background after the owner presses Download.
+      $c.Response.ContentType = 'text/plain; charset=utf-8'
+      $go = $c.Request.HttpMethod -eq 'POST'
+      if ($go -and $c.Request.Headers['Origin'] -ne $url.TrimEnd('/')) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      else {
+        try { if (-not ('SagiSpeak' -as [type])) { Add-Type -Path (Join-Path $speak 'Speak.cs') }; $bytes = [Text.Encoding]::UTF8.GetBytes([SagiSpeak]::Extra($speak, $voice, [string]$c.Request.QueryString['lang'], $go)) }
+        catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
+      }
     } elseif ($path -eq '/act' -and $c.Request.HttpMethod -eq 'POST') {
       if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -le 0 -or $c.Request.ContentLength64 -gt 25MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
       else {

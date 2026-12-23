@@ -26,9 +26,9 @@ var (
 	loadErr  error
 	hearMu   sync.Mutex
 	sayMu    sync.Mutex
-	ears     uintptr
-	earsLang string
-	mouth    uintptr
+	ears     = map[string]uintptr{} // up to two listeners: one for "Hey Sagi" and one for another language
+	earsUsed []string
+	mouths   = map[string]uintptr{}
 
 	newEars    func(unsafe.Pointer) uintptr
 	freeEars   func(uintptr)
@@ -110,9 +110,24 @@ func startHearing(lang string) error {
 	return hearing(lang)
 }
 
+// Which listener is best for a language, from what is on this computer.
+func listener(lang string) string {
+	if (lang == "en" || lang == "es") && have("en") {
+		return "parakeet"
+	}
+	if (lang == "te" || lang == "hi" || lang == "ta") && have("te") {
+		return "omni"
+	}
+	return "whisper " + lang
+}
+
 func hearing(lang string) error {
-	if ears != 0 && earsLang == lang {
-		return nil
+	kind := listener(lang)
+	for i, k := range earsUsed {
+		if k == kind {
+			earsUsed = append(append(earsUsed[:i:i], earsUsed[i+1:]...), k)
+			return nil
+		}
 	}
 	if err := load(); err != nil {
 		return err
@@ -121,23 +136,41 @@ func hearing(lang string) error {
 	defer c.pin.Unpin()
 	c.num(0, 16000)
 	c.num(4, 80)
-	c.text(48, sub("voice", "small-encoder.int8.onnx"))
-	c.text(56, sub("voice", "small-decoder.int8.onnx"))
-	c.text(64, lang)
-	c.text(72, "transcribe")
-	c.num(80, 300)
-	c.text(104, sub("voice", "small-tokens.txt"))
 	c.num(112, threads())
 	c.text(120, "cpu")
 	c.text(528, "greedy_search")
+	switch kind {
+	case "parakeet":
+		c.text(8, sub("voice", "en-encoder.int8.onnx"))
+		c.text(16, sub("voice", "en-decoder.int8.onnx"))
+		c.text(24, sub("voice", "en-joiner.int8.onnx"))
+		c.text(104, sub("voice", "en-tokens.txt"))
+		c.text(128, "nemo_transducer")
+	case "omni":
+		c.text(304, sub("voice", "te-model.int8.onnx"))
+		c.text(104, sub("voice", "te-tokens.txt"))
+	default:
+		tokens, err := safeTokens()
+		if err != nil {
+			return err
+		}
+		c.text(48, sub("voice", "small-encoder.int8.onnx"))
+		c.text(56, sub("voice", "small-decoder.int8.onnx"))
+		c.text(64, lang)
+		c.text(72, "transcribe")
+		c.num(80, 300)
+		c.text(104, tokens)
+	}
 	made := newEars(c.at(0))
 	if made == 0 {
 		return errors.New("Listening could not start.")
 	}
-	if ears != 0 {
-		freeEars(ears)
+	if len(earsUsed) > 1 {
+		freeEars(ears[earsUsed[0]])
+		delete(ears, earsUsed[0])
+		earsUsed = earsUsed[1:]
 	}
-	ears, earsLang = made, lang
+	ears[kind], earsUsed = made, append(earsUsed, kind)
 	return nil
 }
 
@@ -159,10 +192,15 @@ func hear(wav []byte, lang string) (string, error) {
 	for i := range f {
 		f[i] = float32(int16(binary.LittleEndian.Uint16(data[i*2:]))) / 32768
 	}
-	s := newStream(ears)
+	kind := listener(lang)
+	if room := 29*16000 - len(f); lang != "en" && strings.HasPrefix(kind, "whisper") && room > 0 {
+		f = append(f, make([]float32, min(room, 14*16000))...) // Whisper writes long sentences only when it has time for them
+	}
+	who := ears[kind]
+	s := newStream(who)
 	defer freeStream(s)
 	accept(s, 16000, &f[0], int32(len(f)))
-	decode(ears, s)
+	decode(who, s)
 	p := resultJSON(s)
 	if p == nil {
 		return "", errors.New("no result")
@@ -176,28 +214,48 @@ func hear(wav []byte, lang string) (string, error) {
 	if err := json.Unmarshal(unsafe.Slice((*byte)(p), n), &out); err != nil {
 		return "", err
 	}
+	if strings.HasPrefix(kind, "whisper") {
+		return plainText(out.Text), nil
+	}
 	return out.Text, nil
 }
 
 // Speaks the text and returns a complete WAV file.
-func say(text string, voice int, speed float32) ([]byte, error) {
+func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	if !canSpeak() {
 		return nil, errors.New("the voice files are missing")
 	}
 	sayMu.Lock()
 	defer sayMu.Unlock()
+	if lang != "hi" && (lang != "te" || !have("te")) {
+		lang = "en"
+	}
+	mouth := mouths[lang]
 	if mouth == 0 {
 		if err := load(); err != nil {
 			return nil, err
 		}
 		c := newBlock(448)
 		defer c.pin.Unpin()
-		c.text(128, sub("speak", "model.onnx"))
-		c.text(136, sub("speak", "voices.bin"))
-		c.text(144, sub("speak", "tokens.txt"))
-		c.text(152, sub("speak", "espeak-ng-data"))
-		c.real(160, 1)
-		c.text(176, sub("speak", "lexicon-us-en.txt")+","+sub("speak", "lexicon-zh.txt"))
+		if lang == "te" {
+			c.text(0, sub("speak", "te.onnx"))
+			c.text(16, sub("speak", "te-tokens.txt"))
+			c.text(24, sub("speak", "espeak-ng-data"))
+			c.real(32, 0.667)
+			c.real(36, 0.8)
+			c.real(40, 1)
+		} else {
+			c.text(128, sub("speak", "model.onnx"))
+			c.text(136, sub("speak", "voices.bin"))
+			c.text(144, sub("speak", "tokens.txt"))
+			c.text(152, sub("speak", "espeak-ng-data"))
+			c.real(160, 1)
+			if lang == "hi" {
+				c.text(184, "hi")
+			} else {
+				c.text(176, sub("speak", "lexicon-us-en.txt")+","+sub("speak", "lexicon-zh.txt"))
+			}
+		}
 		c.num(56, threads())
 		c.text(64, "cpu")
 		c.num(424, 1)
@@ -205,6 +263,7 @@ func say(text string, voice int, speed float32) ([]byte, error) {
 		if mouth = newMouth(c.at(0)); mouth == 0 {
 			return nil, errors.New("The voice could not start.")
 		}
+		mouths[lang] = mouth
 	}
 	a := generate(mouth, strings.ReplaceAll(text, "\x00", ""), int32(voice), speed)
 	if a == nil {
