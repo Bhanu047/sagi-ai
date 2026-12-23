@@ -34,6 +34,12 @@ await step('a link does not lead into a protected place', async () => {
   if (!fs.existsSync(to)) fs.mkdirSync(to); fs.symlinkSync(to, l, 'junction'); await no('look', { path: l + '/x.txt' }, /protected/); await no('write', { path: l + '/x.txt', data: b64('x') }, /protected/); fs.unlinkSync(l);
 });
 await step('main folders cannot be deleted or moved', async () => { for (const p of ['Documents', '~', 'Desktop']) await no('trash', { path: p }, /main folders/); await no('move', { path: 'Documents', to: 'Documents2' }, /main folders/); });
+await step('all documents of a folder are listed, also in folders inside it', async () => {
+  await ok('write', { path: `Documents/${t}/papers/deep/Lease.txt`, data: b64('ends in May') }); await ok('write', { path: `Documents/${t}/papers/Plan.docx`, data: b64('x') }); fs.writeFileSync(path.join(docs, t, 'papers', 'photo.jpg'), 'x');
+  const r = (await ok('tree', { path: `Documents/${t}/papers` })).j; assert.deepEqual(r.items.map(i => i.path.split('/').pop()).sort(), ['Lease.txt', 'Plan.docx']); assert.equal(r.more, false); assert.ok(r.items[0].time > 1e12);
+  await no('tree', { path: WIN ? 'C:/Windows' : '/etc' }, /protected/);
+});
+if (process.platform !== 'linux') await step('the sound can be changed', async () => { await ok('control', { kind: 'set_volume', count: 31 }); await ok('control', { kind: 'volume_up' }); await no('control', { kind: 'format' }, /does not know/); });
 await step('only real website addresses are opened', async () => { for (const u of ['file:///C:/Windows/win.ini', 'javascript:alert(1)', 'calculator:', 'C:\\Windows']) await no('web', { url: u }, /not a website/); });
 if (WIN) for (const [b, exe] of [['Firefox', 'firefox.exe'], ['Chrome', 'chrome.exe'], ['Edge', 'msedge.exe']]) await step('a website opens in ' + b, async () => {
   assert.equal((await ok('web', { url: 'https://example.com/?sagi=' + b, browser: b })).j.name.toLowerCase(), exe);

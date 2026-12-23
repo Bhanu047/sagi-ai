@@ -3,7 +3,7 @@
 const Library = (() => {
   const { call, json, str, need, OUTSIDE } = Act.kit, P = 'lib:', state = { n: 0, bad: 0, busy: '', late: false };
   const words = s => s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{2,}/gu) || [], STOP = new Set('the and for are was what which who how why when where does did can you your this that with from file files document documents about tell give show please is it in on of to me my an be do or as at by i we he she they his her their our has have had not no'.split(' '));
-  const stem = w => w.length > 4 ? w.replace(/(?:ing|ed|es|s)$/, '') : w, terms = q => [...new Set(words(q).filter(w => !STOP.has(w)).map(stem))].slice(0, 24);
+  const stem = w => w.replace(/(?<=^.{3,})(?:ing|ed|es|s)$/, '').replace(/(?<=^.{3,})e$/, ''), terms = q => [...new Set(words(q).filter(w => !STOP.has(w)).map(stem))].slice(0, 24);
   function split(t) { const out = []; let c = ''; for (const l of t.split('\n')) for (const p of l.match(/[\s\S]{1,900}/g) || ['']) { if (c.length + p.length > 900) { out.push(c); c = ''; } c += p + '\n'; } if (c.trim()) out.push(c); return out; }
   // docs: [{ path, text }] -> the best parts for the question
   function rank(docs, q, max = 9) {
@@ -44,7 +44,7 @@ const Library = (() => {
       docs = null;
     } catch (e) { toast('Sagi could not read the folder: ' + e.message); } finally { state.busy = ''; show(); if (again) { again = false; update(); } }
   }
-  async function folders() { const l = ['Documents', 'Desktop', 'Downloads']; for (const f of ['Documents', 'Desktop']) try { for (const i of (await json('find', { folder: f })).items) if (i.kind === 'folder') l.push(i.path); } catch { } $('libPick').replaceChildren(new Option('Choose a folder...', ''), ...l.map(f => new Option(f, f)), new Option('Another folder...', '?')); }
+  async function folders() { const l = ['Documents', 'Desktop', 'Downloads']; for (const f of ['Documents', 'Desktop']) try { for (const i of (await json('find', { folder: f })).items) if (i.kind === 'folder') l.push(i.path); } catch { } $('libPick').replaceChildren(new Option('Choose a folder...', ''), ...l.map(f => new Option(f.includes('/') ? f.split('/').slice(-2).join(' / ') : f, f)), new Option('Another folder...', '?')); }
   async function add(f) { try { const i = await json('look', { path: f }); if (i.kind !== 'folder') throw Error('I could not find that folder.'); if ((set.lib || []).includes(i.path)) return; set.lib = [...(set.lib || []), i.path]; saveSet(); show(); update(); } catch (e) { toast(e.message); } }
   function begin() {
     if (!Array.isArray(set.lib)) set.lib = []; const old = $('openPc').onclick; $('openPc').onclick = async e => { await old?.(e); show(); folders(); };

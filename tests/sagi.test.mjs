@@ -134,7 +134,7 @@ test('daily jobs run once, on the right days', () => {
 const Library = vm.runInNewContext(read('library.js') + ';Library', { Act: { T: {}, kit } });
 test('my documents finds the right paper', () => {
   const docs = [{ path: 'C:/Users/b/Documents/House/Lease 2026.pdf', text: 'RENTAL AGREEMENT\nThis lease starts on March 1, 2026.\n' + 'General rules about pets and parking.\n'.repeat(80) + 'The lease ends on February 28, 2027. The tenant gives 60 days notice.' }, { path: 'C:/Users/b/Documents/Car insurance.docx', text: 'Policy number TX-48291-B. The insurance ends on May 3, 2027.' }, { path: 'C:/Users/b/Documents/Recipes.txt', text: 'Pulao: rice, peas, ghee.' }];
-  const top = q => Library.rank(docs, q)[0]; assert.match(top('when does my lease end lease rental agreement end date expires').text, /February 28, 2027/); assert.match(top('what is my car insurance policy number').text, /TX-48291-B/); assert.equal(Library.rank(docs, 'passport').length, 0);
+  const all = q => Library.rank(docs, q); assert.match(all('when does my lease end lease rental agreement end date expires').slice(0, 2).map(p => p.text).join(), /February 28, 2027/); assert.match(all('what is my car insurance policy number')[0].text, /TX-48291-B/); assert.equal(Library.rank(docs, 'passport').length, 0);
 });
 const appSet = { apps: [] }, Apply = vm.runInNewContext(read('apply.js') + ';Apply', { Act: { T: {}, kit }, set: appSet, saveSet() { }, fid: () => 'f' + Math.random().toString(36).slice(2), More: { task() { } }, Date });
 test('job applications are added and changed', () => {

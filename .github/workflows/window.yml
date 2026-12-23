@@ -50,3 +50,21 @@ jobs:
           Get-Process Sagi | Stop-Process -Force; Start-Sleep 2
           Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe" '/tray'; Start-Sleep 14; State 'started with Windows'
           Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe"; Start-Sleep 3; State 'then opened'; Shot 'opened'
+      - name: The quick key takes the selected text and puts the new text back
+        shell: powershell
+        run: |
+          Get-Process Sagi -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+          $d = "$env:LOCALAPPDATA\Sagi"
+          Set-Content "$d\www\probe.js" 'const s0=Quick.show;setInterval(()=>{const t=document.getElementById("qIn").value;if(document.getElementById("pQuick").open&&!window.did){window.did=1;setTimeout(()=>{chrome.webview.postMessage("paste:GOT "+t)},4000)}},200)'
+          (Get-Content "$d\www\index.html" -Raw).Replace('</body>','<script src="/probe.js"></script></body>') | Set-Content "$d\www\index.html"
+          Set-Content box.ps1 'Add-Type -AssemblyName System.Windows.Forms;$f=New-Object Windows.Forms.Form;$f.Text="Box";$b=New-Object Windows.Forms.TextBox;$b.Multiline=$true;$b.Dock="Fill";$b.Text="i am go to office tomorow";$f.Controls.Add($b);$f.Add_Shown({$f.Activate();$b.Focus();$b.SelectAll()});$t=New-Object Windows.Forms.Timer;$t.Interval=400;$t.Add_Tick({Set-Content "$env:TEMP\box.txt" $b.Text});$t.Start();[Windows.Forms.Application]::Run($f)'
+          Add-Type 'using System;using System.Runtime.InteropServices;public class K{[DllImport("user32")]public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);public static void Key(){foreach(byte k in new byte[]{0x11,0x12,0x53})keybd_event(k,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(80);foreach(byte k in new byte[]{0x53,0x12,0x11})keybd_event(k,0,2,UIntPtr.Zero);}}'
+          Start-Process "$d\Sagi.exe" '/tray'; Start-Sleep 14
+          Set-Clipboard 'old clipboard'
+          Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File box.ps1' -WindowStyle Hidden; Start-Sleep 6
+          [K]::Key(); Start-Sleep 3
+          $env:SHOT = 'quick'; Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $m=New-Object IO.MemoryStream; $i.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg); $s=[Convert]::ToBase64String($m.ToArray()); Write-Host "IMG-BEGIN quick"; for($k=0;$k -lt $s.Length;$k+=2000){Write-Host ('IMG:'+$s.Substring($k,[Math]::Min(2000,$s.Length-$k)))}; Write-Host 'IMG-END'
+          "after the key, clipboard: $(Get-Clipboard)"
+          Start-Sleep 5; $x = Get-Content "$env:TEMP\box.txt"; "after putting it back: $x"
+          if ($x -ne 'GOT i am go to office tomorow') { throw 'the quick key did not work' }

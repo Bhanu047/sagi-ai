@@ -382,7 +382,7 @@ func act(op string, body []byte) ([]byte, error) {
 	done := func(p string) ([]byte, error) { return json.Marshal(map[string]any{"ok": true, "path": p}) }
 	var p string
 	switch op {
-	case "look", "read", "open", "write", "move", "trash":
+	case "look", "read", "open", "write", "move", "trash", "tree":
 		var err error
 		if p, err = resolve(a.Path); err != nil {
 			return nil, err
