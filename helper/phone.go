@@ -54,6 +54,7 @@ var (
 // The addresses of this computer at home, the one that is used for the internet first.
 func homeAddresses() (home, away []string) {
 	best, l := "", []string{}
+	away = []string{}
 	if c, err := net.Dial("udp4", "192.0.2.1:9"); err == nil { // sends nothing
 		best = c.LocalAddr().(*net.UDPAddr).IP.String()
 		c.Close()
