@@ -1,0 +1,26 @@
+name: Android app
+on:
+  push: { branches: [android] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: tests/android.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Sagi-Android, path: /tmp/apk/Sagi-Android.apk }
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: tests/android.sh test

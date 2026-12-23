@@ -1,0 +1,3 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="talk" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/talk"><intent android:action="com.bhanuvejendla.sagi.TALK" android:targetPackage="com.bhanuvejendla.sagi" android:targetClass="com.bhanuvejendla.sagi.Main" /></shortcut>
+</shortcuts>

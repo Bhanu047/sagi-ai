@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+def key = System.getenv('SAGI_KEY_FILE')
+android {
+    namespace 'com.bhanuvejendla.sagi'
+    compileSdk 36
+    ndkVersion '29.0.13113456'
+    defaultConfig {
+        applicationId 'com.bhanuvejendla.sagi'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '1.00'
+        ndk { abiFilters(*(System.getenv('SAGI_ABI') ?: 'arm64-v8a').split(',')) }
+        externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'; targets 'sagi', 'ggml-cpu-all' } }
+    }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.31.6' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs { if (key) own { storeFile file(key); storePassword System.getenv('SAGI_KEY_PASS'); keyAlias 'sagi'; keyPassword System.getenv('SAGI_KEY_PASS') } }
+    buildTypes { release { minifyEnabled false; signingConfig key ? signingConfigs.own : signingConfigs.debug } }
+    // The engine picks the fastest of its files for this phone, so they must lie in a folder.
+    packagingOptions { jniLibs { useLegacyPackaging true } }
+    lint { checkReleaseBuilds false }
+}
+dependencies { implementation 'com.google.zxing:core:3.5.3' }
