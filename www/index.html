@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sagi AI</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><img src="/icon.png" alt=""><span>Sagi</span></div>
+  <button id="new" class="new" data-i="plus">New chat</button>
+  <button id="openTodo" class="sidebtn" data-i="check">To-do and reminders</button>
+  <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
+  <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
+  <nav id="list" aria-label="Saved chats"></nav>
+  <button id="openMem" class="sidebtn" data-i="gear">Memory and settings</button>
+</aside>
+<main>
+  <button id="menu" data-i="menu" aria-label="Show chats"></button>
+  <div id="notice" role="status" hidden></div>
+  <div id="ring" role="alert" hidden></div>
+  <div id="scroll">
+    <section id="welcome">
+      <img src="/sagi-logo.svg" alt="Sagi" width="344" height="344">
+      <h1 id="hello"></h1>
+      <button id="today" hidden></button>
+      <div class="starts">
+        <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Just speak, like a phone call</span></button>
+        <button id="askFile" data-i="file"><b>Ask about a file</b><span>PDF, Word, Excel or a photo</span></button>
+        <button data-i="sun" data-t="Help me plan my day. Here is what I need to do: "><b>Plan my day</b><span>Turn tasks into a simple plan</span></button>
+        <button data-i="pen" data-t="Fix the English in this message and keep it friendly: "><b>Fix my message</b><span>Clear, friendly English</span></button>
+      </div>
+    </section>
+    <div id="msgs"></div>
+  </div>
+  <div id="bar" hidden><span>Practice interview</span><button id="finish">Finish and get feedback</button></div>
+  <form id="form">
+    <div id="chips"></div>
+    <textarea id="box" rows="1" placeholder="Message Sagi" aria-label="Message Sagi"></textarea>
+    <div class="row">
+      <button id="add" type="button" class="ib" data-i="clip" aria-label="Add file" title="Add file"></button>
+      <label class="pill" title="Look things up online. Only your search words leave this PC."><input type="checkbox" id="web"><span data-i="globe">Web</span></label>
+      <label class="pill" title="Slower, but better for hard questions"><input type="checkbox" id="think"><span data-i="spark">Think</span></label>
+      <i class="gap"></i>
+      <button id="mic" type="button" class="ib" data-i="mic" aria-label="Speak a message" title="Speak a message"></button>
+      <button id="conv" type="button" data-i="wave" title="Talk with Sagi, hands free">Talk</button>
+      <button id="send" type="submit" class="ib" aria-label="Send" title="Send"></button>
+    </div>
+    <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.log,.py,.sql,.js,.html,.xml,.png,.jpg,.jpeg,.webp,.gif,.bmp">
+  </form>
+  <div id="drop">Drop your file here</div>
+</main>
+<dialog id="mem" class="sheet" aria-labelledby="memT">
+  <div class="dhead"><h2 id="memT">Memory and settings</h2><button id="closeMem" class="ib" data-i="x" aria-label="Close"></button></div>
+  <section>
+    <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
+  </section>
+  <section>
+    <h3>What Sagi remembers</h3>
+    <p class="hint">Sagi uses these in every chat. Don't save passwords or bank details here.</p>
+    <ul id="notes"></ul>
+    <form id="addNote"><input id="noteIn" aria-label="New note" placeholder="Example: I like short answers" maxlength="400" autocomplete="off"><button>Add</button></form>
+    <label class="sw"><span>Suggest things to remember<small>Sagi always asks before saving</small></span><input type="checkbox" id="suggest"></label>
+  </section>
+  <section>
+    <h3>Voice</h3>
+    <label class="f">Sagi's voice<select id="voice"></select></label>
+    <label class="f">Language you speak<select id="lang"><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option><option value="">Detect it for me</option></select></label>
+    <label class="sw"><span>Read every answer aloud<small>Spoken questions always get a spoken answer</small></span><input type="checkbox" id="aloud"></label>
+  </section>
+  <section>
+    <h3>Look</h3>
+    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span>Same as Windows</span></label></div>
+  </section>
+  <section>
+    <label class="sw"><span>Start with Windows<small>Reminders keep working after a restart</small></span><input type="checkbox" id="boot"></label>
+    <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
+  </section>
+  <section>
+    <h3>Backup</h3>
+    <p class="hint">Keeps your chats, notes and to-do list, but not the files you added.</p>
+    <div class="bk"><button id="save">Save backup</button><button id="load" class="quiet">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
+  </section>
+</dialog>
+<dialog id="todo" class="sheet" aria-labelledby="todoT">
+  <div class="dhead"><h2 id="todoT">To-do and reminders</h2><button id="closeTodo" class="ib" data-i="x" aria-label="Close"></button></div>
+  <form id="addTask"><input id="taskIn" aria-label="New task" placeholder="What do you need to do?" maxlength="200" autocomplete="off"><input id="taskAt" type="datetime-local" aria-label="Remind me at (optional)"><button>Add</button></form>
+  <p class="hint">The time is optional. You can also tell Sagi "Remind me at 5 to call Mom" or "Add milk to my list".</p>
+  <ul id="tasks"></ul>
+  <p id="noTasks">Nothing here yet. Add your first task above.</p>
+  <button id="clearDone" class="quiet" hidden>Clear finished</button>
+</dialog>
+<dialog id="jobs" class="sheet" aria-labelledby="jobsT">
+  <div class="dhead"><h2 id="jobsT">Job helper</h2><button id="closeJobs" class="ib" data-i="x" aria-label="Close"></button></div>
+  <h3>Your resume</h3>
+  <div class="res"><span id="resName"></span><button id="resPick" class="quiet">Add resume</button><input type="file" id="resFile" hidden accept=".pdf,.docx,.txt"></div>
+  <label class="f">Job post<textarea id="jobText" rows="9" placeholder="Paste the full job post here"></textarea></label>
+  <div class="jb"><button id="jMatch" data-i="case"><b>Compare with my resume</b><span>What matches and what is missing</span></button><button id="jLines" data-i="pen"><b>Improve my resume lines</b><span>Better wording, only true facts</span></button><button id="jVoice" data-i="wave"><b>Practice interview by voice</b><span>Talk, then get feedback</span></button><button id="jType" data-i="chat"><b>Practice interview by typing</b><span>Take your time to answer</span></button></div>
+  <p class="hint">Your resume stays on this PC. Always check Sagi's suggestions before you send an application.</p>
+</dialog>
+<dialog id="cv" aria-label="Conversation with Sagi">
+  <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-logo.svg" alt=""></div>
+  <p id="cvState" role="status">Starting...</p>
+  <p id="cvYou"></p>
+  <p id="cvSagi"></p>
+  <div class="cvb"><button id="cvTap">Done talking</button><button id="cvEnd">End</button></div>
+  <p class="cvh">Say "Bye Sagi" to finish</p>
+</dialog>
+<div id="toast" role="status" popover="manual"></div>
+<script src="/files.js"></script>
+<script src="/app.js"></script>
+<script src="/more.js"></script>
+</body>
+</html>

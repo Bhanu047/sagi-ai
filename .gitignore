@@ -1,0 +1,11 @@
+# Large voice and AI files. install.ps1 downloads them.
+voice/*.onnx
+voice/small-tokens.txt
+speak/model.onnx
+speak/voices.bin
+*.part
+
+# Private data that Sagi makes on your PC
+data/
+reminders.json
+Sagi backup*.json
