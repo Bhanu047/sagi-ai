@@ -1,0 +1,68 @@
+import Foundation
+import UserNotifications
+
+struct Message: Codable, Identifiable, Equatable { var id = UUID(); var r: String; var c: String; var did: String = ""
+  enum CodingKeys: String, CodingKey { case r, c, did }
+  init(r: String, c: String, did: String = "") { self.r = r; self.c = c; self.did = did }
+  init(from d: Decoder) throws { let k = try d.container(keyedBy: CodingKeys.self); r = try k.decode(String.self, forKey: .r); c = try k.decodeIfPresent(String.self, forKey: .c) ?? ""; did = try k.decodeIfPresent(String.self, forKey: .did) ?? "" } }
+struct Chat: Codable, Identifiable, Equatable { var id: String; var title: String; var t: Double; var m: [Message] }
+struct Todo: Codable, Identifiable, Equatable { var id: String; var text: String; var due: Double = 0; var done = false; var date: Date? { due > 0 ? Date(timeIntervalSince1970: due / 1000) : nil } }
+struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-US", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0 }
+
+func newId() -> String { String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 1000...45000), radix: 36) }
+func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date: .omitted, time: .shortened); if c.isDateInToday(d) { return "today at " + t }; if c.isDateInTomorrow(d) { return "tomorrow at " + t }; return d.formatted(.dateTime.weekday(.wide).month().day()) + " at " + t }
+
+/// Everything the owner has on this phone: chats, to-do list, notes and settings. Kept in one folder, only on the phone.
+@MainActor final class Store: ObservableObject {
+  @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings()
+  nonisolated static let folder: URL = { let f = URL.applicationSupportDirectory.appending(path: "Sagi"); try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }()
+  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; settings = load("settings") ?? Settings() }
+  private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }
+  private func write<T: Encodable>(_ v: T, _ n: String) { if let d = try? JSONEncoder().encode(v) { try? d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
+  func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings") }
+  func put(_ c: Chat) { if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i] = c } else { chats.append(c) }; chats.sort { $0.t > $1.t }; write(chats, "chats") }
+  func remove(_ c: Chat) { chats.removeAll { $0.id == c.id }; write(chats, "chats") }
+
+  // ---- to-do list and reminders. iOS shows the reminder, also when Sagi is closed.
+  @discardableResult func add(_ text: String, _ date: Date?) -> Todo { let t = Todo(id: "f" + newId(), text: String(text.prefix(200)), due: date.map { $0.timeIntervalSince1970 * 1000 } ?? 0); todos.append(t); save(); ring(); return t }
+  func toggle(_ t: Todo) { if let i = todos.firstIndex(where: { $0.id == t.id }) { todos[i].done.toggle(); save(); ring() } }
+  func delete(_ t: Todo) { todos.removeAll { $0.id == t.id }; save(); ring() }
+  var open: [Todo] { todos.filter { !$0.done }.sorted { ($0.due > 0 ? $0.due : 9e15) < ($1.due > 0 ? $1.due : 9e15) } }
+  func ring() {
+    let l = open.filter { ($0.date ?? .distantPast) > Date() }.prefix(60), n = UNUserNotificationCenter.current(); n.removeAllPendingNotificationRequests(); if l.isEmpty || ProcessInfo.processInfo.environment["SAGI_QUIET"] != nil { return }
+    n.requestAuthorization(options: [.alert, .sound]) { ok, _ in guard ok else { return }
+      for t in l { let c = UNMutableNotificationContent(); c.title = "Reminder from Sagi"; c.body = t.text; c.sound = .default; let p = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: t.date!); n.add(UNNotificationRequest(identifier: t.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: p, repeats: false))) } }
+  }
+  var listText: String { let l = open; return l.isEmpty ? "Your list is empty." : l.map { "- " + $0.text + ($0.date.map { ", " + nice($0) } ?? "") }.joined(separator: "\n") }
+}
+
+/// Finds a day and time in words like "tomorrow at 5 pm" or "in 20 minutes".
+enum When {
+  static let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45]
+  static func find(_ text: String, now: Date = Date()) -> (date: Date, rest: String)? {
+    if let m = text.range(of: #"\bin half an hour\b"#, options: [.regularExpression, .caseInsensitive]) { return (now + 1800, text.replacingCharacters(in: m, with: " ")) }
+    let rx = try! NSRegularExpression(pattern: #"\bin (\d+|[a-z-]+) (minute|min|hour|hr|day|week)s?\b"#, options: .caseInsensitive), ns = text as NSString
+    if let m = rx.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) { let w = ns.substring(with: m.range(at: 1)).lowercased(), u = ns.substring(with: m.range(at: 2)).lowercased().first!
+      if let n = Int(w) ?? numbers[w] { return (now + Double(n) * (u == "m" ? 60 : u == "h" ? 3600 : u == "d" ? 86400 : 604800), ns.replacingCharacters(in: m.range, with: " ")) } }
+    // "at 5", "at 7:30 tomorrow": the next time that hour comes, in the daytime
+    let at = try! NSRegularExpression(pattern: #"\b(?:at|by) (\d{1,2})(?::(\d\d))?(?! ?(?:am|pm|a\.m|p\.m)|[\d:/])\b(?: (today|tomorrow|tonight))?"#, options: .caseInsensitive)
+    if let m = at.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)), let h = Int(ns.substring(with: m.range(at: 1))), h < 24 {
+      let low = text.lowercased(), other = low.range(of: #"monday|tuesday|wednesday|thursday|friday|saturday|sunday|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d/\d|next|morning|evening|night\b"#, options: .regularExpression) != nil && !low.contains("tonight")
+      if !other { let cal = Calendar.current, min = m.range(at: 2).location == NSNotFound ? 0 : Int(ns.substring(with: m.range(at: 2))) ?? 0, late = low.contains("tomorrow"), hour = h > 0 && h < 7 || low.contains("tonight") && h < 12 ? h + 12 : h
+        let day = late ? cal.date(byAdding: .day, value: 1, to: now)! : now
+        if min < 60, var d = cal.date(bySettingHour: hour, minute: min, second: 0, of: day) {
+          if d <= now, !late, hour < 12, let e = cal.date(byAdding: .hour, value: 12, to: d), e > now { d = e }
+          if d <= now, !late { d = cal.date(byAdding: .day, value: 1, to: d)! }
+          return (d, ns.replacingCharacters(in: m.range, with: " ").replacingOccurrences(of: #"\b(today|tomorrow|tonight)\b"#, with: " ", options: [.regularExpression, .caseInsensitive])) } } }
+    guard let d = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+    let hits = d.matches(in: text, range: NSRange(location: 0, length: ns.length)); guard let h = hits.first, var date = h.date else { return nil }
+    let said = ns.substring(with: h.range).lowercased(), clock = said.range(of: #"\d\s*(am|pm|a\.m|p\.m)|\d:\d\d|noon|midnight|\bat \d"#, options: .regularExpression) != nil, cal = Calendar.current
+    if !clock { let p = said.contains("evening") ? 18 : said.contains("night") ? 20 : said.contains("afternoon") ? 14 : 9; date = cal.date(bySettingHour: p, minute: 0, second: 0, of: date) ?? date }
+    else if said.range(of: #"am|pm|a\.m|p\.m|noon|midnight|morning|evening|night"#, options: .regularExpression) == nil, cal.component(.hour, from: date) < 7 { date += 43200 } // "at 5" means the afternoon
+    let day = said.range(of: #"today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d/\d|next"#, options: .regularExpression) != nil
+    if date <= now, !day { date += 86400 }
+    var r = h.range; let before = ns.substring(to: r.location); if let a = before.range(of: #"\b(at|on|by)\s*$"#, options: [.regularExpression, .caseInsensitive]) { let k = (before[a] as Substring).utf16.count; r = NSRange(location: r.location - k, length: r.length + k) }
+    return (date, ns.replacingCharacters(in: r, with: " "))
+  }
+  static func tidy(_ s: String) -> String { var t = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression); t = t.replacingOccurrences(of: #"^[\s,.]*(?:(?:to|that|about|for|of)\s+)?"#, with: "", options: [.regularExpression, .caseInsensitive]).replacingOccurrences(of: #"[\s,.!?]+$"#, with: "", options: .regularExpression); return t.prefix(1).uppercased() + t.dropFirst() }
+}

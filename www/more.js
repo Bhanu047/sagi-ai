@@ -40,6 +40,7 @@ const More=(()=>{
  function change(fn){fn();saveSet();sync();if($('todo').open)todo();hello()}
  // A reminder that belongs to something else, like a job application. No time means it is removed.
  const task=(id,text,due)=>change(()=>{set.tasks=set.tasks.filter(t=>t.id!==id||t.done);if(due>Date.now())set.tasks.push({id,text,due,done:false})});
+ const tasks=l=>change(()=>{set.tasks=l});
  // A message on the desktop, right now.
  const notify=text=>post('/reminders',JSON.stringify([...set.tasks.filter(t=>!t.done&&!t.fired&&t.due>Date.now()).map(({id,text,due})=>({id,text:text.slice(0,200),due})),{id:'now',text:text.slice(0,200),due:Date.now()}])).catch(()=>{});
  const addT=(text,due)=>{const t={id:fid(),text,due:due||0,done:false};change(()=>set.tasks.push(t));return t};
@@ -169,6 +170,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{ask,when,dayList,task,notify,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
+ return{ask,when,dayList,task,tasks,notify,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
 })();
 Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

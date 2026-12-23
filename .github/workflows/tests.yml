@@ -1,7 +1,8 @@
 name: Tests
 on:
   push:
-    paths-ignore: ["**.md", "docs/**"]
+    branches-ignore: [iphone, ai-test, window-test]
+    paths-ignore: ["**.md", "docs/**", "ios/**", "tests/iphone.sh", ".github/workflows/iphone.yml"]
   pull_request:
   workflow_dispatch:
 permissions:

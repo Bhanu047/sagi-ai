@@ -91,6 +91,10 @@ To use it away from home, install the free app [Tailscale](https://tailscale.com
 
 The phone page is off until you turn it on. Use the home code only on Wi-Fi that you trust.
 
+### Sagi for iPhone (test version)
+
+There is also a real iPhone app with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. [How to install it](docs/iphone.md).
+
 ## Privacy
 
 Chats, notes, files and voice stay on your computer. When Sagi searches the web, only the search words (or the town, for weather) go online. Email goes straight between your computer and your email company. Sagi also asks GitHub if there is a new version.
