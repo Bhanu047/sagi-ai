@@ -40,6 +40,10 @@ await step('all documents of a folder are listed, also in folders inside it', as
   await no('tree', { path: WIN ? 'C:/Windows' : '/etc' }, /protected/);
 });
 if (process.platform !== 'linux') await step('the sound can be changed', async () => { await ok('control', { kind: 'set_volume', count: 31 }); await ok('control', { kind: 'volume_up' }); await no('control', { kind: 'format' }, /does not know/); });
+if (process.platform !== 'linux') await step('YouTube gives the videos for a song', async () => {
+  const l = (await ok('song', { words: 'Krishna maya' })).j.items; console.log('     ' + JSON.stringify(l.slice(0, 3))); assert.ok(l.length > 2); for (const v of l) { assert.match(v.id, /^[\w-]{11}$/); assert.ok(v.title); }
+  if (WIN) { const r = await act('sound', {}); console.log('     sound: ' + r.s + ' ' + r.t); assert.equal((await ok('control', { kind: 'play_video' })).j.ok, false); }
+});
 await step('the phone needs the right code, and gets answers', async () => {
   const key = 'test_key_1234567890-abc', local = async (p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { Origin: B }, body: JSON.stringify(b || {}) }), t = await r.text(); assert.equal(r.status, 200, p + ' ' + t); return JSON.parse(t); };
   assert.equal((await fetch(B + '/phone', { method: 'POST', headers: { Origin: 'https://evil.example' }, body: '{"on":true}' })).status, 403);
