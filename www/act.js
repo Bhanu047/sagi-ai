@@ -146,7 +146,7 @@ const Act = (() => {
       about: 'Open a website for the owner, in one step. It also starts the browser, so do not call open_app first. You know the address of well-known websites.',
       args: { url: str('The full address, starting with https://'), browser: str('Only if the owner named one: Brave, Chrome, Edge, Firefox, Opera, Vivaldi or Safari') }, must: ['url'],
       async plan(a, x) {
-        const u = site(a.url), b = browser(a.browser || '') || browser(x.text), at = b ? ' in ' + b : '';
+        const u = site(a.url), b = browser(x.text) || x.browser || browser(a.browser || ''), at = b ? ' in ' + b : '';
         return { ask: 'Open this website?', rows: [['Address', u.href], b && ['Browser', b]], yes: 'Yes, open it', doing: 'Opening...', done: 'Opened ' + u.hostname + at, run: async () => { await call('web', { url: u.href, browser: b }); return 'Opened' + (at || ' in the browser') + '. Tell the owner in one short sentence. If they want to know what the page says, use read_website.'; } };
       }
     },
@@ -249,10 +249,12 @@ const Act = (() => {
 
   const gaveUp = t => /(?:can(?:no|')t|cannot|unable to|not able to|do(?:n't| not) have|no)\b[^.!?\n]{0,60}\b(?:search|browse|access|look up|check)?\b[^.!?\n]{0,40}\b(?:the (?:live )?(?:internet|web)|real[- ]time|live (?:internet|news|data|websites|information)|current (?:news|events|data)|up[- ]to[- ]date)|training data|knowledge cut[- ]?off/i.test(t);
 
+  // Speech often turns 'Brave' into another word.
+  const heard = t => t.replace(/\b(?:bray|brays|braves|breve|brev|grave|bravo|rave)( browser)\b/gi, 'Brave$1');
   // The browser that the owner named, or ''.
-  const browser = t => ({ brave: 'Brave', chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', opera: 'Opera', vivaldi: 'Vivaldi', safari: 'Safari' })[(/^\W*(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)(?: browser)?\W*$/i.exec(t) || /\b(?:in|on|with|using|use|to)\s+(?:the |my )?(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)\b(?! (?:of|people|music|house|singer|park|trip)\b)/i.exec(t) || /\b(?:open|start|launch)\s+(?:up |the |my )*(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)\b(?! (?:of|people|music|house|singer|park|trip)\b)/i.exec(t) || /\b(brave|chrome|edge|firefox|opera|vivaldi|safari) browser\b/i.exec(t) || [])[1]?.toLowerCase()] || '';
+  const browser = t => (t = heard(t), { brave: 'Brave', chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', opera: 'Opera', vivaldi: 'Vivaldi', safari: 'Safari' })[(/^\W*(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)(?: browser)?\W*$/i.exec(t) || /\b(?:in|on|with|using|use|to)\s+(?:the |my )?(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)\b(?! (?:of|people|music|house|singer|park|trip)\b)/i.exec(t) || /\b(?:open|start|launch)\s+(?:up |the |my )*(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)\b(?! (?:of|people|music|house|singer|park|trip)\b)/i.exec(t) || /\b(brave|chrome|edge|firefox|opera|vivaldi|safari) browser\b/i.exec(t) || [])[1]?.toLowerCase()] || '';
   // "Let me open it, please wait" without doing anything.
-  const promised = t => t.length < 900 && /\b(?:let me|i(?:'|\u2019)?ll|i will|i(?:'|\u2019)?m going to|i am going to)\s+(?:now\s+)?(?:try|open|start|launch|search|look|check|find|read)\b|\bplease wait\b|\b(?:just )?(?:a|one) moment (?:while|please)\b/i.test(t) && !/\?\s*$/.test(t);
+  const promised = t => t.length < 900 && /\b(?:let me|i(?:'|\u2019)?ll|i will|i(?:'|\u2019)?m going to|i am going to)\s+(?:now\s+)?(?:try|open|start|launch|search|look|check|find|read)\b|\bplease wait\b|\b(?:just )?(?:a|one) moment (?:while|please)\b/i.test(t) && !/\?\s*$/.test(t) || t.length < 900 && /\bi can (?:open|start|launch)\b[^.!?]*\bbut\b[^.!?]*\bconfirm\b/i.test(t);
 
   const readable = () => accounts.filter(a => a.kind !== 'outlook');
   // The newest unread emails of one account, for the morning summary.
@@ -362,5 +364,5 @@ const Act = (() => {
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => start(b.dataset.go, true); }); document.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => start(b.dataset.put); });
     document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const t = $('wText').value.trim(); if (!t) { toast('Paste or type your text first.'); return $('wText').focus(); } const k = b.dataset.w; $('wText').value = ''; start((k === 'to' ? 'Translate this text to ' + $('wLang').value + '. Give only the translation' : WRITE[k]) + ':\n\n' + t, true); }; });
   }
-  return { card, kit: { call, json, str, need, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, browser, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
+  return { card, kit: { call, json, str, need, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
 })();

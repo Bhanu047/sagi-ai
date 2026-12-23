@@ -114,7 +114,7 @@ test('an AI that says it cannot go online is noticed', () => {
 });
 
 test('a browser that the owner names is used', () => {
-  for (const [t, b] of [['open brave browser and open cartoon network website', 'Brave'], ['open cartoon network in brave', 'Brave'], ['Open youtube on Google Chrome', 'Chrome'], ['open microsoft edge and go to bbc.com', 'Edge'], ['Brave Browser', 'Brave'], ['firefox', 'Firefox'], ['open youtube', ''], ['open the edge of tomorrow page', ''], ['brave people of India', '']]) assert.equal(Act.browser(t), b, t);
+  for (const [t, b] of [['open brave browser and open cartoon network website', 'Brave'], ['open cartoon network in brave', 'Brave'], ['Open youtube on Google Chrome', 'Chrome'], ['open microsoft edge and go to bbc.com', 'Edge'], ['Brave Browser', 'Brave'], ['Hey Sagi, uh open Bray Browser and open YouTube in that.', 'Brave'], ['firefox', 'Firefox'], ['open youtube', ''], ['open the edge of tomorrow page', ''], ['brave people of India', '']]) assert.equal(Act.browser(t), b, t);
 });
 test('a promise without any action is noticed', () => {
   for (const t of ['Let me try opening it one more time. Please wait a moment while I open https://www.cartoonnetwork.com in your current Brave tab.', "I'll open that for you now.", 'I will search for it.']) assert.ok(Act.promised(t), t);

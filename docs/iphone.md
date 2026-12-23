@@ -8,7 +8,7 @@ You need an iPhone with iOS 17 or newer and 6 GB of memory: iPhone 14, 15, 16 or
 
 1. On the PC, install **iTunes** and **iCloud** from Apple's website, not from the Microsoft Store.
 2. Install **Sideloadly** from [sideloadly.io](https://sideloadly.io).
-3. Download **Sagi-iPhone.ipa** from the [iPhone release](https://github.com/Bhanu047/sagi-ai/releases/tag/ios-1.00).
+3. Download **Sagi-iPhone.ipa** from the [iPhone release](https://github.com/Bhanu047/sagi-ai/releases/tag/ios-1.01).
 4. Connect the iPhone with a cable. Press **Trust** on the iPhone.
 5. Open Sideloadly, drag **Sagi-iPhone.ipa** into it, type your Apple ID, and press **Start**.
 6. On the iPhone, open **Settings, General, VPN & Device Management**, tap your Apple ID, and press **Trust**.
@@ -20,6 +20,10 @@ Sideloadly is made by other people, not by Sagi. It asks for your Apple ID to si
 ## The 7-day rule
 
 With a free Apple ID, Apple lets an app like this run for 7 days. After that, connect the iPhone and press Start in Sideloadly again, or turn on its automatic refresh. Do not delete Sagi first, because that deletes your chats. A paid Apple Developer account (99 dollars a year) makes it last one year.
+
+## Install a newer version
+
+Put the new file on the iPhone the same way, with the same Apple ID, without deleting Sagi first. Your chats and the downloaded AI stay.
 
 ## The same chats on your computer
 

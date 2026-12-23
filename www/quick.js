@@ -7,7 +7,7 @@ const Quick = (() => {
     args: { action: { type: 'string', enum: DO }, percent: { type: 'integer', description: 'For set_volume, 0 to 100' }, music: str('For play_music: the song, singer or kind of music. When none is named, use: top songs. For "play the first one", use the words from before'), pick: { type: 'integer', description: 'For play_music: which result to play. 1 is the first' }, browser: str('Only if the owner named one') }, must: ['action'],
     async plan(a, x) {
       const k = String(a.action || ''); if (!DO.includes(k)) throw Error('Use one of: ' + DO.join(', ') + '.');
-      if (k === 'play_music') { const m = (String(a.music || '').trim() || 'top songs').slice(0, 120), b = Act.browser(a.browser || '') || Act.browser(x.text), n = Math.min(10, Math.max(1, Math.round(+a.pick) || 1)); let line = ''; return { quiet: /\b(play|music|song|video|listen|hear|click)\b/i.test(x.text), ask: 'Look for this music?', rows: [['Music', m]], yes: 'Yes, open it', doing: 'Finding music...', done: () => line, run: async (_, sig) => {
+      if (k === 'play_music') { const m = (String(a.music || '').trim() || 'top songs').slice(0, 120), b = Act.browser(x.text) || x.browser || Act.browser(a.browser || ''), n = Math.min(10, Math.max(1, Math.round(+a.pick) || 1)); let line = ''; return { quiet: /\b(play|music|song|video|listen|hear|click)\b/i.test(x.text), ask: 'Look for this music?', rows: [['Music', m]], yes: 'Yes, open it', doing: 'Finding music...', done: () => line, run: async (_, sig) => {
         const on = b ? ' in ' + b : '';
         let l = []; try { l = (await json('song', { words: m }, sig)).items || []; } catch (e) { if (e.name === 'AbortError') throw e; }
         const v = l[Math.min(n, l.length) - 1];

@@ -20,9 +20,10 @@ extension Color { static let gold = Color(red: 0.86, green: 0.70, blue: 0.33), n
   @Published var busy = false; @Published var note = ""; @Published var talking = false; @Published var talkState = ""; @Published var text = ""
   private var work: Task<Void, Never>?, loading: Task<Void, Error>?
   init() { link = Link(store); agent = Agent(store); NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in Task { @MainActor in if !self.busy { self.agent.brain.unload(); self.loading = nil } } } }
-  func wake() { if download.ready { _ = load() }; store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }
-  func rest() { endTalk(); if !busy { agent.brain.unload(); loading = nil } }
-  @discardableResult func load() -> Task<Void, Error> { if let l = loading { return l }; let b = agent.brain; let t = Task { try await b.load(Download.file.path) }; loading = t; return t }
+  func wake() { agent.brain.paused = false; if download.ready { _ = load() }; store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }
+  /// Sagi keeps its AI ready while the phone has room for it, so coming back is quick. The memory warning above frees it.
+  func rest() { endTalk(); agent.brain.paused = true }
+  @discardableResult func load() -> Task<Void, Error> { if let l = loading { return l }; let b = agent.brain; let s = agent.system(); let t = Task { try await b.load(Download.file.path); await b.warm(s) }; loading = t; return t }
   func fresh() { stop(); chat = Chat(id: newId(), title: "", t: 0, m: []) }
   func open(_ c: Chat) { stop(); chat = c }
   func stop() { agent.brain.stop(); work?.cancel(); voice.hush() }
@@ -40,7 +41,8 @@ extension Color { static let gold = Color(red: 0.86, green: 0.70, blue: 0.33), n
     whole.m.append(Message(r: "assistant", c: out.0, did: out.1)); whole.t = Date().timeIntervalSince1970 * 1000; store.put(whole); if chat.id == mine { chat = whole }; busy = false
     if spoken || store.settings.speak, out.1 != "Stopped" { voice.say(out.0, store.settings.voice) }; if link.paired { Task { await link.sync() } }
   }
-  private func onPhone(_ c: Chat, _ spoken: Bool, _ show: @escaping (String, String) -> Void) async throws -> (String, String) { if !agent.brain.ready { show("", "Waking up...") }; do { try await load().value } catch { loading = nil; throw error }; try Task.checkCancellation(); return try await agent.answer(c, spoken: spoken, show: show) }
+  private func onPhone(_ c: Chat, _ spoken: Bool, _ show: @escaping (String, String) -> Void) async throws -> (String, String) { if !agent.brain.ready { show("", "Waking up...") }; do { try await load().value } catch { loading = nil; throw error }; try Task.checkCancellation(); 
+    do { return try await agent.answer(c, spoken: spoken, show: show) } catch Brain.Trouble.engine { agent.brain.unload(); loading = nil; show("", "One moment..."); try await load().value; return try await agent.answer(c, spoken: spoken, show: show) } }
   private func onPc(_ t: String, _ show: @escaping (String, String) -> Void) async throws -> (String, String) { await link.sync(); let a = try await link.ask(["text": String(t.prefix(8000)), "chat": chat.id, "make": true, "title": chat.title], first: 90) { show($0.text, $0.did) }; return (a.text, a.did) }
   func start(_ t: String) { work = Task { await send(t) } }
 
