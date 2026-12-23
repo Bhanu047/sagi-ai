@@ -32,14 +32,13 @@ static class Program {
       SetCurrentProcessExplicitAppUserModelID("SagiAI");
       Application.EnableVisualStyles();
       Application.SetCompatibleTextRenderingDefault(false);
-      StartHelper();
       SagiWindow w = new SagiWindow();
       ThreadPool.RegisterWaitForSingleObject(show, delegate { try { w.BeginInvoke((Action)w.Front); } catch { } }, null, -1, false);
       Application.Run(w);
     }
   }
 
-  static void StartHelper() {
+  public static void StartHelper() {
     ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell\\v1.0\\powershell.exe"),
       "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"" + Path.Combine(Folder, "start.ps1") + "\" -FromApp");
     i.UseShellExecute = false; i.CreateNoWindow = true;
@@ -58,7 +57,8 @@ static class Program {
 class SagiWindow : Form {
   readonly WebView2 view = new WebView2();
   readonly Caption caption;
-  readonly Label waiting = new Label();
+  readonly Splash waiting;
+  static string LookFile { get { return Path.Combine(Program.Folder, "window-data\\look.txt"); } }
 
   [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
@@ -74,26 +74,31 @@ class SagiWindow : Form {
     Text = "Sagi AI";
     AutoScaleMode = AutoScaleMode.Dpi;
     BackColor = Color.FromArgb(0xf6, 0xf5, 0xee);
+    // Start in the colors Sagi had last time, so a dark Sagi opens dark.
+    Color ink = Color.FromArgb(0x1c, 0x1f, 0x44);
+    try { string[] p = File.ReadAllText(LookFile).Split(','); BackColor = ColorTranslator.FromHtml(p[0]); ink = ColorTranslator.FromHtml(p[1]); } catch { }
     StartPosition = FormStartPosition.CenterScreen;
     float k = DeviceDpi / 96f;
     Rectangle area = Screen.PrimaryScreen.WorkingArea;
     Size = new Size(Math.Min((int)(1200 * k), area.Width - 40), Math.Min((int)(840 * k), area.Height - 40));
     MinimumSize = new Size((int)(420 * k), (int)(520 * k));
     try { Icon = new Icon(Path.Combine(Program.Folder, "sagi.ico")); } catch { }
-    waiting.Text = "Sagi is waking up..."; waiting.Dock = DockStyle.Fill; waiting.TextAlign = ContentAlignment.MiddleCenter;
-    waiting.Font = new Font("Segoe UI", 13f); waiting.ForeColor = Color.FromArgb(0x5f, 0x63, 0x80);
-    view.Visible = false; view.DefaultBackgroundColor = BackColor;
+    waiting = new Splash(BackColor, ink);
+    view.DefaultBackgroundColor = BackColor;
     caption = new Caption(this);
+    caption.Paint(BackColor, ink);
     Controls.Add(caption); Controls.Add(waiting); Controls.Add(view);
     caption.BringToFront();
-    Load += async delegate { await Begin(); };
+    // Draw the window first. Starting everything takes a moment, and an unpainted window looks black.
+    Shown += async delegate { Refresh(); await Task.Delay(30); await Begin(); };
   }
 
   async Task Begin() {
     try {
+      Task start = Task.Run((Action)Program.StartHelper);
       CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
       CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "window-data"), o);
-      Task<bool> helper = Task.Run((Func<bool>)delegate { for (int i = 0; i < 100; i++) { if (Program.HelperReady()) return true; Thread.Sleep(200); } return false; });
+      Task<bool> helper = Task.Run((Func<bool>)delegate { for (int i = 0; i < 250; i++) { if (Program.HelperReady()) return true; Thread.Sleep(80); } return false; });
       await view.EnsureCoreWebView2Async(env);
       CoreWebView2 c = view.CoreWebView2;
       c.Settings.IsStatusBarEnabled = false;
@@ -108,7 +113,8 @@ class SagiWindow : Form {
       c.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; Outside(e.Uri); };
       c.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Mine(e.Uri)) { e.Cancel = true; if (e.IsUserInitiated) Outside(e.Uri); } };
       c.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs e) { if (Mine(e.Source)) Message(e.TryGetWebMessageAsString()); };
-      c.NavigationCompleted += delegate { waiting.Visible = false; view.Visible = true; Fit(); view.Focus(); };
+      // The page says when it is drawn. If that message never comes, show it anyway.
+      c.NavigationCompleted += async delegate { await Task.Delay(2500); Reveal(); };
       if (!await helper) { waiting.Text = "Sagi could not start. Please run the setup again."; return; }
       c.Navigate(Program.Url);
     } catch (Exception e) {
@@ -125,10 +131,13 @@ class SagiWindow : Form {
   }
 
   // The page says which color is behind the window buttons.
+  void Reveal() { if (!waiting.Visible) return; waiting.Visible = false; Fit(); view.Focus(); }
   void Message(string m) {
+    if (m == "ready") { Reveal(); return; }
     if (m == null || !m.StartsWith("bar:")) return;
     string[] p = m.Substring(4).Split(',');
     try { caption.Paint(ColorTranslator.FromHtml(p[0]), ColorTranslator.FromHtml(p[1])); BackColor = caption.BackColor; } catch { return; }
+    if (p.Length == 3) try { File.WriteAllText(LookFile, p[0] + "," + p[1]); } catch { }
     int dark = caption.BackColor.GetBrightness() < 0.5f ? 1 : 0;
     DwmSetWindowAttribute(Handle, 20, ref dark, 4);
   }
@@ -137,7 +146,8 @@ class SagiWindow : Form {
 
   void Fit() {
     Rectangle r = ClientRectangle;
-    view.Bounds = r;
+    view.Bounds = r; waiting.Bounds = r;
+    if (waiting.Visible) waiting.BringToFront();
     float k = DeviceDpi / 96f;
     caption.Bounds = new Rectangle(r.Right - (int)(138 * k), 0, (int)(138 * k), (int)(40 * k));
     caption.BringToFront();
@@ -166,13 +176,32 @@ class SagiWindow : Form {
   }
 }
 
+// What you see while Sagi starts: the logo on Sagi's own background.
+class Splash : Control {
+  readonly Image logo;
+  public Splash(Color back, Color ink) {
+    SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+    BackColor = back; ForeColor = ink; Text = "Waking up...";
+    Font = new Font("Segoe UI", 12f);
+    try { logo = Image.FromFile(Path.Combine(Program.Folder, "www\\icon.png")); } catch { }
+  }
+  protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics;
+    g.Clear(BackColor);
+    int s = (int)(112 * DeviceDpi / 96f), x = (Width - s) / 2, y = Height / 2 - s;
+    if (logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, x, y, s, s); }
+    TextRenderer.DrawText(g, Text, Font, new Rectangle(0, y + s + s / 5, Width, s), Color.FromArgb((ForeColor.R + BackColor.R) / 2, (ForeColor.G + BackColor.G) / 2, (ForeColor.B + BackColor.B) / 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
+  }
+}
+
 // Minimize, maximize and close, drawn in the page's colors.
 class Caption : Control {
-  readonly Form owner;
+  readonly SagiWindow owner;
   int over = -1;
   Color ink = Color.FromArgb(0x1c, 0x1f, 0x44);
 
-  public Caption(Form f) {
+  public Caption(SagiWindow f) {
     owner = f;
     SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
     SetStyle(ControlStyles.Selectable, false);

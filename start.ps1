@@ -118,6 +118,23 @@ function Set-Startup([bool]$on) {
   $s.WorkingDirectory = $PSScriptRoot; $s.IconLocation = Join-Path $PSScriptRoot 'sagi.ico'; $s.WindowStyle = 7
   $s.Save()
 }
+# Files, apps and email for Sagi. The limits are in act\Act.cs.
+function Start-App([string]$json) {
+  $want = ([string]($json | ConvertFrom-Json).name).Trim()
+  if (-not $want) { throw 'That is not the name of an app.' }
+  $apps = @(Get-StartApps)
+  $a = $apps | Where-Object { $_.Name -eq $want } | Select-Object -First 1
+  if (-not $a) { $a = $apps | Where-Object { $_.Name.StartsWith($want, 'OrdinalIgnoreCase') } | Sort-Object { $_.Name.Length } | Select-Object -First 1 }
+  if (-not $a) { $a = $apps | Where-Object { $_.Name.IndexOf($want, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.Name -notmatch 'uninstall' } | Sort-Object { $_.Name.Length } | Select-Object -First 1 }
+  if (-not $a) { throw "I could not find an app called $want." }
+  Start-Process explorer.exe "shell:AppsFolder\$($a.AppID)"
+  return (ConvertTo-Json @{ ok = $true; name = $a.Name } -Compress)
+}
+function Invoke-Act([string]$op, [string]$body) {
+  if ($op -eq 'app') { return ,[Text.Encoding]::UTF8.GetBytes((Start-App $body)) }
+  if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, Microsoft.VisualBasic }
+  return ,[SagiAct]::Do($op, $body, $PSScriptRoot)
+}
 function Read-Body($request) { (New-Object IO.StreamReader($request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() }
 
 function Start-Ollama {
@@ -181,6 +198,12 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
     } elseif ($path -eq '/speak') {
       $c.Response.ContentType = 'text/plain'
       $bytes = [Text.Encoding]::UTF8.GetBytes($(if (Test-Speak) { 'ready' } else { 'missing' }))
+    } elseif ($path -eq '/act' -and $c.Request.HttpMethod -eq 'POST') {
+      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -le 0 -or $c.Request.ContentLength64 -gt 25MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      else {
+        try { $bytes = Invoke-Act $c.Request.QueryString['op'] (Read-Body $c.Request); $c.Response.ContentType = 'application/octet-stream' }
+        catch { $c.Response.StatusCode = 400; $c.Response.ContentType = 'text/plain; charset=utf-8'; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
+      }
     } elseif ($path -eq '/tts' -and $c.Request.HttpMethod -eq 'POST') {
       if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -le 0 -or $c.Request.ContentLength64 -gt 4KB) {
         $c.Response.StatusCode = 403; $bytes = [byte[]]@()

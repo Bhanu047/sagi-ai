@@ -16,7 +16,7 @@ function load() {
     fid: (n => () => 'f' + n++)(0),
   };
   vm.createContext(box);
-  const code = read('more.js').replace(/\nMore\.start\(\)[\s\S]*$/, '\nglobalThis.More = More;');
+  const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
 }
@@ -68,6 +68,24 @@ const goodbye = vm.runInNewContext(read('app.js').match(/text\.replace\((\/\^\(g
 test('misheard goodbyes still end a conversation', () => {
   for (const t of ['Bye Sagi.', 'by Saag', 'Baisagi', 'Bye, Saaghee']) assert.match(t, goodbye, t);
   for (const t of ['Buy sugar', 'Buy Sagar a gift']) assert.doesNotMatch(t, goodbye, t);
+});
+
+// Email arrives in many shapes. These are read without a browser.
+const Act = vm.runInNewContext(read('act.js') + ';Act', { console, MAC: false, TextDecoder, atob, Uint8Array });
+const raw = s => Buffer.from(s.replace(/\n/g, '\r\n')).toString('latin1');
+test('email headers with letters from other languages', () => {
+  const m = Act.parse(raw('From: =?UTF-8?B?4LCX4LGA4LCk?= <geeta@example.com>\nSubject: =?UTF-8?Q?Interview_=E2=80=93?=\n =?UTF-8?Q?_Tuesday?=\nMessage-ID: <a@b>\n\nHello there, see you on Tuesday.'));
+  assert.equal(m.from, 'గీత <geeta@example.com>'); assert.equal(m.subject, 'Interview – Tuesday'); assert.equal(m.id, '<a@b>');
+});
+test('the plain text and attachment names are found in a mixed email', () => {
+  const m = Act.parse(raw('Subject: Hi\nContent-Type: multipart/mixed; boundary="a b"\n\n--a b\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\n' + Buffer.from('నమస్తే Bhanu, the files are attached.').toString('base64') + '\n--a b\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="Offer letter.pdf"\n\nJVBERi0=\n--a b--\nend'));
+  assert.equal(m.text, 'నమస్తే Bhanu, the files are attached.'); assert.deepEqual([...m.files], ['Offer letter.pdf']);
+});
+test('every action that sends, deletes or changes something always asks', () => {
+  for (const [name, t] of Object.entries(Act.T)) assert.ok(t.about && t.args && t.plan, name);
+  const code = read('act.js');
+  for (const name of ['open_website', 'create_file', 'move_file', 'delete_file', 'send_email', 'delete_email']) assert.doesNotMatch(code.slice(code.indexOf(`    ${name}: {`)).split(/\n    \},?\n/)[0], /safe: true/, name);
+  for (const name of ['find_files', 'read_file', 'open_file', 'open_app', 'list_emails', 'read_email']) assert.match(code.slice(code.indexOf(`    ${name}: {`)).split(/\n    \},?\n/)[0], /safe: true/, name);
 });
 
 const Files = vm.runInNewContext(read('files.js') + ';Files', { console });

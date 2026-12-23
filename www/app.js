@@ -1,13 +1,13 @@
 'use strict';
 const API='http://127.0.0.1:11434',$=i=>document.getElementById(i);
-const PERSONA=`You are Sagi AI (Sagi for short), a private personal AI assistant that runs on your owner's own computer. Be warm, friendly and clear. Use simple words and short sentences. Give the answer first. Reply in the language the user writes in. If a message has typos, work out the likely meaning. If you do not know something, say so and never make up facts, links or numbers. You cannot see the internet, email, calendar or files unless the user pastes the text in. For health, legal or money decisions, give general information and suggest checking with a professional.`;
+const PERSONA=`You are Sagi AI (Sagi for short), a private personal AI assistant that runs on your owner's own computer. Be warm, friendly and clear. Use simple words and short sentences. Give the answer first. Reply in the language the user writes in. If a message has typos, work out the likely meaning. If you do not know something, say so and never make up facts, links or numbers. For health, legal or money decisions, give general information and suggest checking with a professional.`;
 // Words that differ between Windows and Mac.
 const MAC=/^Mac/.test(navigator.platform),OS=MAC?{name:'Mac',term:'Terminal',menu:'your Applications folder',speech:'System Settings, under Accessibility, Spoken Content',setup:'ollama create sagi -f "$HOME/Library/Application Support/Sagi/Sagi.modelfile"'}:{name:'Windows',term:'PowerShell',menu:'the Start menu',speech:'Windows Settings, under Speech',setup:'ollama create sagi -f "$env:LOCALAPPDATA\\Sagi\\Sagi.modelfile"'};
 document.querySelectorAll('[data-os]').forEach(e=>{e.textContent=e.dataset.os.replace('@',MAC?'your Mac':'Windows')});
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('sagi.'+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem('sagi.'+k,JSON.stringify(v));return true}catch{toast('Storage is full. Save a backup, then delete some old chats.');return false}};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const IC={'panel':'M4 5h16v14H4zM9.5 5v14','plus':'M12 5v14M5 12h14', 'check':'M4 6.5l1.5 1.5L8 5M4 13l1.5 1.5L8 11.5M4 19.5l1.5 1.5L8 18M12 7h8M12 13.5h8M12 20h8', 'case':'M4 8h16v11H4zM9 8V5h6v3M4 13h16', 'find':'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', 'gear':'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', 'menu':'M4 7h16M4 12h16M4 17h10', 'wave':'M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4', 'file':'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', 'sun':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4', 'pen':'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', 'clip':'M19 11l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L13 4.2a3 3 0 0 1 4.3 4.3l-7.7 7.7a1.5 1.5 0 0 1-2.2-2.2L14 7.5', 'globe':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', 'spark':'M12 3c.7 5.5 3.5 8.3 9 9-5.5.7-8.3 3.5-9 9-.7-5.5-3.5-8.3-9-9 5.5-.7 8.3-3.5 9-9z', 'mic':'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', 'up':'M12 19V5M6 11l6-6 6 6', 'stop':'M7 7h10v10H7z', 'x':'M6 6l12 12M18 6L6 18', 'bin':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', 'copy':'M9 9h11v11H9zM5 15H4V4h11v1', 'say':'M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', 'save':'M12 4v11M7 11l5 5 5-5M5 20h14', 'chat':'M4 5h16v11H10l-5 4v-4H4z'};
+const IC={'panel':'M4 5h16v14H4zM9.5 5v14','plus':'M12 5v14M5 12h14', 'check':'M4 6.5l1.5 1.5L8 5M4 13l1.5 1.5L8 11.5M4 19.5l1.5 1.5L8 18M12 7h8M12 13.5h8M12 20h8', 'case':'M4 8h16v11H4zM9 8V5h6v3M4 13h16', 'find':'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', 'gear':'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', 'menu':'M4 7h16M4 12h16M4 17h10', 'wave':'M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4', 'file':'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', 'sun':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4', 'pen':'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', 'clip':'M19 11l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L13 4.2a3 3 0 0 1 4.3 4.3l-7.7 7.7a1.5 1.5 0 0 1-2.2-2.2L14 7.5', 'globe':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', 'spark':'M12 3c.7 5.5 3.5 8.3 9 9-5.5.7-8.3 3.5-9 9-.7-5.5-3.5-8.3-9-9 5.5-.7 8.3-3.5 9-9z', 'mic':'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', 'up':'M12 19V5M6 11l6-6 6 6', 'stop':'M7 7h10v10H7z', 'x':'M6 6l12 12M18 6L6 18', 'bin':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', 'copy':'M9 9h11v11H9zM5 15H4V4h11v1', 'say':'M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', 'save':'M12 4v11M7 11l5 5 5-5M5 20h14', 'chat':'M4 5h16v11H10l-5 4v-4H4z', 'mail':'M4 6h16v12H4zM4 7l8 6 8-6', 'pc':'M4 5h16v11H4zM9 20h6M12 16v4', 'folder':'M4 6h6l2 2h8v10H4z', 'tick':'M5 12.5l4.5 4.5L19 7.5', 'bulb':'M9 17h6M10 20h4M12 4a5.5 5.5 0 0 0-3 10v3h6v-3a5.5 5.5 0 0 0-3-10z', 'app':'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');p.setAttribute('d',IC[k]);s.append(p);return s};
 document.querySelectorAll('[data-i]').forEach(e=>e.prepend(icon(e.dataset.i)));
 const tool=(k,t,f)=>{const b=el('button','',t);b.prepend(icon(k));b.onclick=()=>f(b);return b};
@@ -46,8 +46,9 @@ function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,m;
 
 function fill(d,m){const open=d.querySelector('details')?.open;d.textContent='';
  if(m.th){const t=el('details','th');t.open=!!open;t.append(el('summary','',m.c?'How Sagi thought about it':'Thinking...'),el('div','',m.th));d.append(t)}
+ Act.view(d,m);
  if(m.c){const x=el('div');x.innerHTML=md(m.c);d.append(...x.childNodes)}
- else if(m.live&&!m.th)d.append(el('div','wait',m.wait||'Sagi is getting ready...'));
+ else if(m.live&&!m.th&&!Act.asking)d.append(el('div','wait',m.wait||'Sagi is getting ready...'));
  if(m.err)d.append(el('p','err',m.err));
  if(m.stop)d.append(el('p','hint','Stopped.'));
  More.sources(d,m);
@@ -85,9 +86,10 @@ function grow(){const b=$('box');b.style.height='auto';b.style.height=Math.min(b
 
 let sys={};const FAST='qwen3.5:4b',KEEP='2h';
 // Load the AI and let it read the fixed instructions before the first message, so answers start sooner.
-async function prime(){if(prime.m===set.model||job)return;prime.m=set.model;try{await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,keep_alive:KEEP,think:false,stream:false,options:{num_ctx:16384,num_predict:1},messages:[{role:'system',content:await system()+More.context({})},{role:'user',content:'Hi'}]})})}catch{prime.m=''}}
+async function prime(){if(prime.m===set.model||job)return;prime.m=set.model;try{await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,keep_alive:KEEP,think:false,stream:false,tools:Act.tools({}),options:{num_ctx:16384,num_predict:1},messages:[{role:'system',content:await system()+More.context({})},{role:'user',content:'Hi'}]})})}catch{prime.m=''}}
 async function sees(){try{const c=(await(await fetch(API+'/api/show',{method:'POST',body:JSON.stringify({model:set.model})})).json()).capabilities;return !c||c.includes('vision')}catch{return true}}
 async function system(){let s=PERSONA;if(/^sagi(:|$)/.test(set.model)){if(!(set.model in sys))try{sys[set.model]=(await(await fetch(API+'/api/show',{method:'POST',body:JSON.stringify({model:set.model})})).json()).system||''}catch{}s=sys[set.model]||PERSONA}
+ s=s.replace(/^[ -]*You cannot see the internet[^\n]*pastes[^\n]*\n?/m,'')+Act.about();
  s+='\n\nToday is '+new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'.\nYou are inside the Sagi app. It keeps old chats in a list, but you only see the current chat and the saved notes below.';
  if(set.name)s+='\nYour owner wants to be called '+set.name+'.';
  if(set.notes.length)s+='\nNotes your owner asked you to remember. You do remember these across chats. Use them when they are relevant:\n'+set.notes.map(n=>'- '+n).join('\n');return s}
@@ -106,20 +108,26 @@ async function send(text,spoken){
  let q=0,messagesOf=null;const paint=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;if(cur!==chat||!j.node)return;const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<120;fill(j.node,a);if(near)s.scrollTop=1e9})};
  try{
   const doc=await fileText(chat,text),messages=[{role:'system',content:await system()+More.context(chat)+(doc.cut?'':doc.s)+(conv?'\n\nThis is a spoken conversation. Your answer is read aloud. Reply in one to three short, natural sentences. Do not use lists, tables, headings, symbols or emoji. Ask a short question back when it helps.':'')}];let pics=0;
-  for(const m of chat.m){if(m===a||!m.c)continue;const o={role:m.r,content:m.c},im=[];for(const f of m.f||[])if(f.pic&&f.id)im.push(...(await Files.get(f.id).catch(()=>null))?.images||[]);if(im.length){o.images=im;pics+=im.length}messages.push(o)}
+  for(const m of chat.m){if(m===a)continue;if(m.acts)messages.push(...Act.history(m));if(!m.c)continue;const o={role:m.r,content:m.c},im=[];for(const f of m.f||[])if(f.pic&&f.id)im.push(...(await Files.get(f.id).catch(()=>null))?.images||[]);if(im.length){o.images=im;pics+=im.length}messages.push(o)}
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
   let tail=doc.cut?doc.s:'';if(set.web&&!chat.mode)tail+=await More.search(messages,text,a,j,paint);if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
-  const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},...o})});
-  messagesOf=messages;let r=await call({think:set.think&&!conv});
-  if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think/i.test(e)){r=await call({});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
+  const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
+  messagesOf=messages;let tools=Act.tools(chat),read=0;
+  for(let round=0;;round++){const calls=[];let part='';let r=await call({think:set.think&&!conv});
+  if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think|support tools/i.test(e)){if(/tools/i.test(e))tools=undefined;r=await call(/think/i.test(e)?{}:{think:set.think&&!conv});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
-  const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);a.c+=o.message?.content||'';a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);paint();speakNew()};
+  const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);const t=o.message?.content||'';if(t){if(!part&&a.c&&!/\n$/.test(a.c))a.c+='\n\n';part+=t;a.c+=t}calls.push(...(o.message?.tool_calls||[]));a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);paint();speakNew()};
   for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(done){eat(buf);break}}
+  if(!calls.length||round>=8)break;
+  // The AI asked to do something. Act shows a card, does it after a Yes, and the result goes back to the AI.
+  speakNew(true);calls.length=Math.min(calls.length,6);messages.push({role:'assistant',content:part,tool_calls:calls});
+  for(const k of calls){let res=await Act.run(k.function?.name,k.function?.arguments,a,{text,signal:j.ctl.signal,paint:()=>{if(cur===chat&&j.node)fill(j.node,a);$('scroll').scrollTop=1e9}});if((read+=res.length)>45000)res=res.slice(0,1500)+'\n[shortened]';messages.push({role:'tool',tool_name:k.function?.name,content:res})}a.wait='Thinking...';paint()}
   speakNew(true);
+  if(!a.c&&a.acts?.length)a.c=a.acts.at(-1).no?'Okay.':'Done.';
   if(!a.c)a.err='Sagi did not give an answer. Please send your message again.';
  }catch(e){if(e.name==='AbortError')a.stop=true;else{a.err=e instanceof TypeError?'Sagi lost its connection to Ollama. Open the Ollama app, then send your message again.':'Something went wrong: '+e.message;check()}}
- delete a.live;delete a.wait;job=null;if(!j.gone)saveChat(chat);
- if(cur===chat){const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<160;if(j.node)fill(j.node,a);if(near)s.scrollTop=1e9}list();button();More.after(chat,a,text,messagesOf)}
+ delete a.live;delete a.wait;job=null;Act.shorten(a);if(!j.gone)saveChat(chat);
+ if(cur===chat){const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<160;if(j.node)fill(j.node,a);if(near)s.scrollTop=1e9}list();button();if(!a.acts)More.after(chat,a,text,messagesOf)}
 
 function notice(t,cmd){const n=$('notice');n.hidden=!t;n.textContent=t||'';if(cmd)n.append(el('br'),el('code','',cmd))}
 async function check(){try{const d=await(await fetch(API+'/api/tags')).json();models=d.models.map(m=>m.name.replace(/:latest$/,''));
@@ -145,7 +153,7 @@ $('hide').onclick=()=>{if(wide()){set.side=false;saveSet();side()}else document.
 function side(){document.body.classList.toggle('noside',set.side===false)}side();
 // In Sagi's own window the page also draws the top edge. Tell the window which colors its buttons sit on.
 const shell=window.chrome?.webview;if(shell)document.documentElement.classList.add('own');
-function edge(){if(!shell)return;const c=getComputedStyle(document.documentElement),v=n=>c.getPropertyValue(n).trim();const p=$('cv').open?['#0f1235','#f5f3ea']:[v('--paper'),v('--ink')];if(edge.was!==p+'')shell.postMessage('bar:'+(edge.was=p+''))}
+function edge(){if(!shell)return;const c=getComputedStyle(document.documentElement),v=n=>c.getPropertyValue(n).trim();const p=$('cv').open?['#0f1235','#f5f3ea']:[v('--paper'),v('--ink')];if(edge.was!==p+'')shell.postMessage('bar:'+(edge.was=p+'')+($('cv').open?'':',keep'))}
 if(shell){new MutationObserver(edge).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});new MutationObserver(edge).observe($('cv'),{attributes:true,attributeFilter:['open']})}
 $('scroll').onclick=()=>document.body.classList.remove('nav');
 $('think').checked=set.think;$('think').onchange=e=>{set.think=e.target.checked;saveSet()};
@@ -241,7 +249,7 @@ async function converse(first){
   if(r==='bye'){cvShow('speak','Goodbye');const t='Bye'+(set.name?' '+set.name:'')+'. Talk to you soon.';$('cvSagi').textContent=t;say(t);await wait(300);while(live()&&busy())await wait(120);break}
   if(r==='quiet'){if(++quiet>=2){toast('Conversation ended because it was quiet.');break}continue}
   if(r!=='sent')continue;quiet=0;
-  cvShow('think','Thinking...');while(live()&&busy()){if(snd||synth?.speaking)cvShow('speak','Speaking');else if(job&&!queue.length)cvShow('think','Thinking...');await wait(120)}
+  cvShow('think','Thinking...');while(live()&&busy()){if(snd||synth?.speaking)cvShow('speak','Speaking');else if(Act.asking){cvShow('think','Please press Yes or No');$('cvSagi').textContent=''}else if(job&&!queue.length)cvShow('think','Thinking...');await wait(120)}
   const last=cur?.m.at(-1);if(live()&&last?.err){toast(last.err);break}
   await wait(120)}
  if(live())cvEnd()}

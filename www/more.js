@@ -3,7 +3,7 @@
 const More=(()=>{
  const post=(p,b)=>fetch(p,{method:'POST',body:b});
  // One short, structured question to the AI on this PC.
- async function ask(base,prompt,schema,signal){const r=await fetch(API+'/api/chat',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,stream:false,think:false,format:schema,keep_alive:KEEP,options:{num_ctx:16384,temperature:0},messages:[...base,{role:'user',content:prompt}]})});if(!r.ok)throw Error('no answer');return JSON.parse((await r.json()).message.content)}
+ async function ask(base,prompt,schema,signal){const r=await fetch(API+'/api/chat',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,stream:false,think:false,format:schema,tools:Act.tools({}),keep_alive:KEEP,options:{num_ctx:16384,temperature:0},messages:[...base,{role:'user',content:prompt}]})});if(!r.ok)throw Error('no answer');return JSON.parse((await r.json()).message.content)}
 
  // ---- understanding times like "tomorrow at 5" or "in 20 minutes"
  const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,forty:40,'forty-five':45};
@@ -152,4 +152,4 @@ const More=(()=>{
   tick();sync();setInterval(tick,3000);edge()}
  return{when,local,search,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
 })();
-More.start();draw();check();warm();sweep();$('box').focus();
+Act.begin().finally(()=>{More.start();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

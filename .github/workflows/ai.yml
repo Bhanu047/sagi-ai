@@ -1,0 +1,22 @@
+name: Real AI
+on:
+  push: { branches: [more-access], paths: ["www/act.js", "tests/ai-tools.mjs", "Sagi.modelfile", ".github/workflows/ai.yml"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  choose:
+    strategy:
+      fail-fast: false
+      matrix: { base: ["qwen3.5:9b", "qwen3.5:4b"] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
+          curl -s --retry 20 --retry-connrefused http://127.0.0.1:11434/api/version; echo
+          sed "s/^FROM .*/FROM ${{ matrix.base }}/" Sagi.modelfile > m; ollama create sagi -f m > /dev/null 2>&1
+          node tests/ai-tools.mjs sagi

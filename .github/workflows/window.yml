@@ -1,6 +1,6 @@
 name: Window
 on:
-  push: { branches: [own-window] }
+  push: { branches: [own-window, more-access] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -10,7 +10,7 @@ jobs:
     env: { SAGI_NO_OPEN: "1" }
     steps:
       - uses: actions/checkout@v5
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 }
       - name: An older Sagi with a saved chat, in the browser window
         shell: powershell
         run: |
@@ -35,7 +35,21 @@ jobs:
           Add-Type 'using System;using System.Runtime.InteropServices;public class U{[DllImport("user32")]public static extern bool SetCursorPos(int x,int y);[DllImport("user32")]public static extern void mouse_event(uint f,int x,int y,uint d,UIntPtr e);[DllImport("user32")]public static extern bool GetWindowRect(IntPtr h,out R r);public struct R{public int L,T,Rt,B;}public static void Click(int x,int y){SetCursorPos(x,y);System.Threading.Thread.Sleep(150);mouse_event(2,0,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(60);mouse_event(4,0,0,0,UIntPtr.Zero);}public static void Drag(int x,int y,int a,int b){SetCursorPos(x,y);System.Threading.Thread.Sleep(150);mouse_event(2,0,0,0,UIntPtr.Zero);for(int i=1;i<=10;i++){SetCursorPos(x+a*i/10,y+b*i/10);System.Threading.Thread.Sleep(40);}mouse_event(4,0,0,0,UIntPtr.Zero);}}'
           function Shot($n) { $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $m=New-Object IO.MemoryStream; $e=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq 'image/jpeg'}; $p=New-Object Drawing.Imaging.EncoderParameters 1; $p.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),70L; $i.Save($m,$e,$p); $s=[Convert]::ToBase64String($m.ToArray()); Write-Host "IMG-BEGIN $n"; for($k=0;$k -lt $s.Length;$k+=2000){Write-Host ('IMG:'+$s.Substring($k,[Math]::Min(2000,$s.Length-$k)))}; Write-Host 'IMG-END' }
           function Rect { $r=New-Object U+R; [void][U]::GetWindowRect((Get-Process Sagi).MainWindowHandle,[ref]$r); $r }
-          Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe"; Start-Sleep 15
+          # What does the middle of the window look like while Sagi starts? First the version before, then this one.
+          function Watch($exe, $label) {
+            Get-Process Sagi -ErrorAction SilentlyContinue | Stop-Process -Force
+            Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*start.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 2
+            $p = New-Object Drawing.Bitmap 1,1; $g = [Drawing.Graphics]::FromImage($p); $t = [Diagnostics.Stopwatch]::StartNew(); $was = ''; $line = @(); $shot = $false
+            Start-Process $exe
+            while ($t.ElapsedMilliseconds -lt 14000) { $g.CopyFromScreen(300,300,0,0,$p.Size); $c = $p.GetPixel(0,0); $s = '{0:x2}{1:x2}{2:x2}' -f $c.R,$c.G,$c.B; if ($s -ne $was) { $line += "$($t.ElapsedMilliseconds)ms $s"; $was = $s; if (-not $shot -and $line.Count -eq 3) { Shot ($label + 'mid'); $shot = $true } }; Start-Sleep -Milliseconds 40 }
+            "window start ${label}: $($line -join ', ')"
+          }
+          $d = "$env:LOCALAPPDATA\Sagi"; $c = New-Object System.CodeDom.Compiler.CompilerParameters; $c.GenerateExecutable = $true; $c.OutputAssembly = "$d\OldSagi\Sagi.exe"
+          New-Item "$d\OldSagi\www" -ItemType Directory -Force | Out-Null; Copy-Item "$d\*.dll","$d\start.ps1","$d\sagi.ico" "$d\OldSagi"; Copy-Item "$d\www\*" "$d\OldSagi\www" -Recurse
+          "$d\Microsoft.Web.WebView2.Core.dll", "$d\Microsoft.Web.WebView2.WinForms.dll", 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll' | ForEach-Object { [void]$c.ReferencedAssemblies.Add($_) }
+          $c.CompilerOptions = '/target:winexe /platform:x64'
+          $r = (New-Object Microsoft.CSharp.CSharpCodeProvider).CompileAssemblyFromSource($c, (git show 97cbb8b:window/Sagi.cs | Out-String)); if ($r.Errors.HasErrors) { $r.Errors | Select-Object -First 3 | Out-String }
+          Watch "$d\OldSagi\Sagi.exe" 'before'; Watch "$d\Sagi.exe" 'after'; Watch "$d\OldSagi\Sagi.exe" 'before'; Watch "$d\Sagi.exe" 'again'
           $r = Rect; "window $($r.L),$($r.T) to $($r.Rt),$($r.B)"; Shot 'home'
           Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe"; Start-Sleep 2; "copies running: $(@(Get-Process Sagi).Count)"
           [U]::Drag($r.L+600,$r.T+18,30,-15); Start-Sleep 1; $q = Rect; "moved by $($q.L-$r.L),$($q.T-$r.T)"

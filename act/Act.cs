@@ -1,0 +1,449 @@
+// What Sagi may do on this Windows PC: find, read, open, create, move and delete files, and use email.
+// The page always decides whether to ask the owner first. This file adds limits that the page cannot remove:
+// system folders, hidden folders and app data are off limits, programs cannot be created or started from a path,
+// and deleting only ever moves things to the Recycle Bin.
+// start.ps1 compiles it with Windows' own C# compiler, so it uses C# 5 only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Mail;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+public static class SagiAct {
+  static string data; // where the email list is kept
+  static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+  static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
+
+  // Kinds of files that are safe to open, and kinds Sagi may create.
+  static readonly HashSet<string> Openable = Set("pdf docx xlsx pptx doc xls ppt odt ods odp rtf txt md csv tsv json log epub png jpg jpeg webp gif bmp heic tif tiff svg mp3 wav m4a flac ogg mp4 mov mkv avi webm zip");
+  static readonly HashSet<string> Creatable = Set("txt md csv docx json");
+  static HashSet<string> Set(string s) { return new HashSet<string>(s.Split(' '), StringComparer.OrdinalIgnoreCase); }
+  static string Ext(string p) { return Path.GetExtension(p).TrimStart('.'); }
+
+  public static byte[] Do(string op, string body, string folder) {
+    data = folder;
+    Dictionary<string, object> a = Json.Deserialize<Dictionary<string, object>>(body) ?? new Dictionary<string, object>();
+    switch (op) {
+      case "look": return Out(Look(Resolve(S(a, "path"))));
+      case "find": return Out(Find(S(a, "words"), S(a, "folder")));
+      case "read": return Read(Resolve(S(a, "path")));
+      case "open": return Open(Resolve(S(a, "path")));
+      case "web": return Web(S(a, "url"));
+      case "write": return Write(Resolve(S(a, "path")), Convert.FromBase64String(S(a, "data")), S(a, "replace") == "True");
+      case "move": return Move(Resolve(S(a, "path")), Resolve(S(a, "to")));
+      case "trash": { string p = Resolve(S(a, "path")); Own(p); Bin(p); return Ok(p); }
+      case "accounts": return Out(Accounts().Select(x => new { n = x.n, email = x.email, kind = x.kind }).ToArray());
+      case "mailadd": return MailAdd(a);
+      case "maildel": return MailDel(S(a, "email"));
+      case "mail": return MailList(a);
+      case "mailread": return MailGet(a, "BODY.PEEK[]<0.3000000>");
+      case "mailhead": return MailGet(a, "BODY.PEEK[HEADER]");
+      case "mailtrash": return MailTrash(a);
+      case "mailsend": return MailSend(a);
+    }
+    throw new Exception("Sagi does not know how to do that.");
+  }
+
+  static string S(Dictionary<string, object> a, string k) { object v; return a.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+  static int N(Dictionary<string, object> a, string k, int def, int max) { int n; return int.TryParse(S(a, k), out n) && n > 0 ? Math.Min(n, max) : def; }
+  static byte[] Out(object o) { return Utf8.GetBytes(Json.Serialize(o)); }
+  static byte[] Ok(string path) { return Out(new { ok = true, path = Show(path) }); }
+  static string Show(string p) { return p.Replace('\\', '/'); }
+
+  // ---- files
+
+  [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sec, uint how, uint flags, IntPtr t);
+  [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern uint GetFinalPathNameByHandleW(IntPtr h, StringBuilder s, uint n, uint flags);
+  [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+
+  static string Home { get { return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } }
+  static string Known(string name) {
+    switch (name.ToLowerInvariant()) {
+      case "desktop": return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+      case "documents": case "my documents": return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+      case "pictures": case "photos": return Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+      case "music": return Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+      case "videos": return Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+      case "downloads": case "download":
+        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders")) {
+          string v = k == null ? null : k.GetValue("{374DE290-123F-4565-9164-39C4925E467B}") as string;
+          return string.IsNullOrEmpty(v) ? Path.Combine(Home, "Downloads") : Environment.ExpandEnvironmentVariables(v);
+        }
+    }
+    return null;
+  }
+  static readonly string[] Main = { "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
+
+  // Follows links and short names to the real place, so a link cannot lead into a protected folder.
+  static string Real(string p) {
+    string rest = "";
+    string at = p;
+    while (!File.Exists(at) && !Directory.Exists(at)) {
+      string up = Path.GetDirectoryName(at);
+      if (string.IsNullOrEmpty(up)) throw new Exception("I could not find that drive or folder.");
+      rest = rest == "" ? Path.GetFileName(at) : Path.Combine(Path.GetFileName(at), rest);
+      at = up;
+    }
+    IntPtr h = CreateFileW(at, 0, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+    if (h == new IntPtr(-1)) throw new Exception("Windows does not let me use that place.");
+    StringBuilder s = new StringBuilder(4096);
+    uint n = GetFinalPathNameByHandleW(h, s, 4096, 0);
+    CloseHandle(h);
+    if (n == 0 || n >= 4096) throw new Exception("Windows does not let me use that place.");
+    string r = s.ToString();
+    if (r.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) throw new Exception("Sagi does not use network folders.");
+    if (r.StartsWith(@"\\?\")) r = r.Substring(4);
+    return rest == "" ? r : Path.Combine(r, rest);
+  }
+
+  static bool Inside(string p, string folder) {
+    if (string.IsNullOrEmpty(folder)) return false;
+    folder = folder.TrimEnd('\\');
+    return p.Equals(folder, StringComparison.OrdinalIgnoreCase) || p.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase);
+  }
+  static bool Protected(string p) {
+    foreach (Environment.SpecialFolder f in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonApplicationData })
+      if (Inside(p, Environment.GetFolderPath(f))) return true;
+    if (Inside(p, data)) return true;
+    foreach (string c in p.Split('\\'))
+      if (c.StartsWith(".") || c.StartsWith("$") || c.Equals("AppData", StringComparison.OrdinalIgnoreCase) || c.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase)) return true;
+    return false;
+  }
+
+  static string Resolve(string p) {
+    p = p.Trim().Trim('"').Replace('/', '\\');
+    if (p == "") throw new Exception("No file or folder was given.");
+    if (p.StartsWith(@"\\")) throw new Exception("Sagi does not use network folders.");
+    if (p == "~" || p.StartsWith(@"~\")) p = p.Substring(1).TrimStart('\\');
+    if (!Regex.IsMatch(p, @"^[A-Za-z]:\\")) {
+      p = p.TrimStart('\\');
+      string first = p.Split('\\')[0], known = Known(first);
+      p = known != null ? known + p.Substring(first.Length) : Path.Combine(Home, p);
+    }
+    if (p.IndexOf(':', 2) >= 0 || p.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || p.IndexOfAny(new[] { '*', '?' }) >= 0) throw new Exception("That file name has a character that is not allowed.");
+    p = Real(Path.GetFullPath(p));
+    if (Protected(p)) throw new Exception("That place is protected. Sagi does not use system folders, hidden folders or app data.");
+    return p;
+  }
+
+  // The owner's main folders and whole drives cannot be moved or deleted.
+  static void Own(string p) {
+    if (!File.Exists(p) && !Directory.Exists(p)) throw new Exception("I could not find " + Show(p) + ".");
+    if (Path.GetPathRoot(p) == p || Inside(Home, p) || Main.Any(m => Inside(Real(Known(m)), p))) throw new Exception("That is one of your main folders, so Sagi will not move or delete it.");
+  }
+  static void Bin(string p) {
+    if (new DriveInfo(Path.GetPathRoot(p)).DriveType != DriveType.Fixed) throw new Exception("That drive has no Recycle Bin, so Sagi will not delete from it.");
+    if (Directory.Exists(p)) Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(p, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+    else Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(p, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+  }
+
+  static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+  class Item { public string path; public string kind; public long size; public long time; }
+  static Item Look(string p) {
+    Item i = new Item { path = Show(p), kind = "none" };
+    if (File.Exists(p)) { FileInfo f = new FileInfo(p); i.kind = "file"; i.size = f.Length; i.time = (long)(f.LastWriteTimeUtc - Epoch).TotalMilliseconds; }
+    else if (Directory.Exists(p)) { i.kind = "folder"; i.time = (long)(Directory.GetLastWriteTimeUtc(p) - Epoch).TotalMilliseconds; }
+    return i;
+  }
+
+  static object Find(string words, string folder) {
+    string[] w = Regex.Split(words.ToLowerInvariant(), @"[^\p{L}\p{M}\p{N}]+").Where(x => x != "").Distinct().ToArray();
+    List<string> roots = new List<string>();
+    if (folder.Trim() != "") { string r = Resolve(folder); if (!Directory.Exists(r)) throw new Exception("I could not find the folder " + Show(r) + "."); roots.Add(r); }
+    else {
+      foreach (string m in Main) { try { roots.Add(Resolve(m)); } catch { } }
+      try { foreach (string d in Directory.GetDirectories(Home, "OneDrive*")) roots.Add(Resolve(d)); } catch { }
+      roots = roots.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+    if (w.Length == 0) {
+      List<Item> all = new List<Item>();
+      foreach (string r in roots) foreach (string e in Entries(r)) all.Add(Look(e));
+      return new { items = all.OrderByDescending(x => x.time).Take(60).ToArray(), more = all.Count > 60 };
+    }
+    DateTime end = DateTime.UtcNow.AddSeconds(8);
+    HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    Queue<KeyValuePair<string, int>> q = new Queue<KeyValuePair<string, int>>();
+    foreach (string r in roots) q.Enqueue(new KeyValuePair<string, int>(r, 0));
+    List<KeyValuePair<int, string>> hits = new List<KeyValuePair<int, string>>();
+    bool late = false;
+    while (q.Count > 0) {
+      if (DateTime.UtcNow > end) { late = true; break; }
+      KeyValuePair<string, int> d = q.Dequeue();
+      if (!seen.Add(d.Key)) continue;
+      foreach (string e in Entries(d.Key)) {
+        string name = Path.GetFileName(e).ToLowerInvariant();
+        int n = w.Count(x => name.Contains(x));
+        if (n > 0) hits.Add(new KeyValuePair<int, string>(n, e));
+        if (d.Value < 9 && name != "node_modules" && Directory.Exists(e) && !Elsewhere(e)) q.Enqueue(new KeyValuePair<string, int>(e, d.Value + 1));
+      }
+    }
+    int best = hits.Count == 0 ? 0 : hits.Max(x => x.Key);
+    Item[] found = hits.Where(x => x.Key == best).Select(x => x.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(2000).Select(Look).OrderByDescending(x => x.time).ToArray();
+    return new { items = found.Take(25).ToArray(), more = found.Length > 25, late = late };
+  }
+  static string[] Entries(string d) {
+    try { return Directory.GetFileSystemEntries(d).Where(e => !Protected(e) && !Path.GetFileName(e).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(e).StartsWith("~$")).ToArray(); } catch { return new string[0]; }
+  }
+  // A folder that is really a link to another place.
+  static bool Elsewhere(string d) {
+    try { return (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0 && !Real(d).Equals(d, StringComparison.OrdinalIgnoreCase); } catch { return true; }
+  }
+
+  static byte[] Read(string p) {
+    if (!File.Exists(p)) throw new Exception("I could not find the file " + Show(p) + ".");
+    if (new FileInfo(p).Length > 25000000) throw new Exception("That file is too big. The limit is 25 MB.");
+    using (FileStream f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { MemoryStream m = new MemoryStream(); f.CopyTo(m); return m.ToArray(); }
+  }
+  static byte[] Open(string p) {
+    if (File.Exists(p)) { if (!Openable.Contains(Ext(p))) throw new Exception("Sagi only opens documents, pictures, music and videos. It does not start programs from a file."); }
+    else if (!Directory.Exists(p)) throw new Exception("I could not find " + Show(p) + ".");
+    if (Directory.Exists(p)) Process.Start("explorer.exe", "\"" + p + "\""); else Process.Start(new ProcessStartInfo(p) { UseShellExecute = true });
+    return Ok(p);
+  }
+  static byte[] Web(string url) {
+    Uri u;
+    if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("That is not a website address.");
+    Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+    return Out(new { ok = true });
+  }
+  static byte[] Write(string p, byte[] b, bool replace) {
+    if (!Creatable.Contains(Ext(p))) throw new Exception("Sagi can make Word (.docx), text (.txt, .md), table (.csv) and .json files.");
+    if (Directory.Exists(p)) throw new Exception("There is already a folder with that name.");
+    if (File.Exists(p)) { if (!replace) throw new Exception("There is already a file with that name."); Bin(p); } // the old one can be brought back
+    Directory.CreateDirectory(Path.GetDirectoryName(p));
+    using (FileStream f = new FileStream(p, FileMode.CreateNew)) f.Write(b, 0, b.Length);
+    return Ok(p);
+  }
+  static byte[] Move(string from, string to) {
+    Own(from);
+    if (Directory.Exists(to)) to = Path.Combine(to, Path.GetFileName(from));
+    if (File.Exists(to) || Directory.Exists(to)) throw new Exception("There is already something at " + Show(to) + ".");
+    if (File.Exists(from) && !Ext(from).Equals(Ext(to), StringComparison.OrdinalIgnoreCase)) throw new Exception("Keep the same ending (." + Ext(from) + ") in the new name.");
+    Directory.CreateDirectory(Path.GetDirectoryName(to));
+    if (File.Exists(from)) File.Move(from, to); else Microsoft.VisualBasic.FileIO.FileSystem.MoveDirectory(from, to);
+    return Ok(to);
+  }
+
+  // ---- email accounts. The password is locked with the owner's Windows account.
+
+  class Account { public int n; public string email; public string kind; public string imap; public string smtp; public string secret; }
+  static string AccountFile { get { return Path.Combine(data, "mail.json"); } }
+  static List<Account> Accounts() { return File.Exists(AccountFile) ? Json.Deserialize<List<Account>>(File.ReadAllText(AccountFile, Utf8)) : new List<Account>(); }
+  static void SaveAccounts(List<Account> l) { File.WriteAllText(AccountFile, Json.Serialize(l), Utf8); }
+  static Account Get(Dictionary<string, object> a) {
+    string e = S(a, "email");
+    Account x = Accounts().FirstOrDefault(k => k.email.Equals(e, StringComparison.OrdinalIgnoreCase));
+    if (x == null) throw new Exception("That email account is not connected.");
+    if (x.kind == "outlook") throw new Exception("Sagi cannot read Outlook email yet. It can only prepare new emails there.");
+    return x;
+  }
+  static string Password(Account x) {
+    try { return Utf8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(x.secret), null, DataProtectionScope.CurrentUser)); }
+    catch { throw new Exception("The saved password for " + x.email + " no longer works on this PC. Remove the account and add it again."); }
+  }
+  static readonly Regex Address = new Regex(@"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$");
+
+  static byte[] MailAdd(Dictionary<string, object> a) {
+    string email = S(a, "email").Trim(), kind = S(a, "kind"), pass = Regex.Replace(S(a, "password"), @"\s", "");
+    if (!Address.IsMatch(email)) throw new Exception("That does not look like an email address.");
+    Account x = new Account { email = email, kind = kind };
+    if (kind == "gmail") { x.imap = "imap.gmail.com:993"; x.smtp = "smtp.gmail.com:587"; }
+    else if (kind == "yahoo") { x.imap = "imap.mail.yahoo.com:993"; x.smtp = "smtp.mail.yahoo.com:587"; }
+    else if (kind == "other") { x.imap = S(a, "imap"); x.smtp = S(a, "smtp"); }
+    else if (kind != "outlook") throw new Exception("Sagi does not know this kind of email.");
+    if (kind != "outlook") {
+      if (pass.Length < 6) throw new Exception("Paste the app password first.");
+      using (Imap m = new Imap(x.imap)) m.Login(email, pass);
+      x.secret = Convert.ToBase64String(ProtectedData.Protect(Utf8.GetBytes(pass), null, DataProtectionScope.CurrentUser));
+    }
+    List<Account> l = Accounts();
+    x.n = l.Count == 0 ? 1 : l.Max(k => k.n) + 1;
+    l.RemoveAll(k => k.email.Equals(email, StringComparison.OrdinalIgnoreCase));
+    l.Add(x); SaveAccounts(l);
+    return Out(new { ok = true });
+  }
+  static byte[] MailDel(string email) {
+    List<Account> l = Accounts();
+    l.RemoveAll(k => k.email.Equals(email, StringComparison.OrdinalIgnoreCase)); SaveAccounts(l);
+    return Out(new { ok = true });
+  }
+
+  // ---- email: reading, over IMAP with TLS
+
+  class Reply { public string Text = ""; public List<byte[]> Data = new List<byte[]>(); }
+
+  class Imap : IDisposable {
+    readonly TcpClient tcp = new TcpClient();
+    readonly SslStream s;
+    readonly byte[] buf = new byte[16384];
+    int have, at, tag;
+
+    public Imap(string server) {
+      string[] p = server.Split(':');
+      try {
+        if (!tcp.ConnectAsync(p[0], int.Parse(p[1])).Wait(12000)) throw new Exception();
+      } catch { throw new Exception("I could not reach " + p[0] + ". Check your internet connection."); }
+      tcp.ReceiveTimeout = tcp.SendTimeout = 30000;
+      s = new SslStream(tcp.GetStream());
+      s.AuthenticateAsClient(p[0], null, SslProtocols.Tls12, false);
+      Line(new Reply());
+    }
+    public void Dispose() { try { Send("Z LOGOUT\r\n"); } catch { } try { s.Dispose(); } catch { } tcp.Close(); }
+
+    int Byte() {
+      if (at == have) { have = s.Read(buf, 0, buf.Length); at = 0; if (have <= 0) throw new Exception("The email server closed the connection."); }
+      return buf[at++];
+    }
+    void Send(string t) { byte[] b = Encoding.UTF8.GetBytes(t); s.Write(b, 0, b.Length); s.Flush(); }
+    // Reads one answer. Long parts come as {size} followed by that many bytes.
+    void Line(Reply r) {
+      for (;;) {
+        StringBuilder l = new StringBuilder();
+        for (int c = Byte(); c != '\n'; c = Byte()) { if (c != '\r') l.Append((char)c); if (l.Length > 20000000) throw new Exception("The email server sent too much."); }
+        string t = l.ToString();
+        Match m = Regex.Match(t, @"\{(\d+)\}$");
+        if (!m.Success) { r.Text += t; return; }
+        int n = int.Parse(m.Groups[1].Value);
+        if (n > 40000000) throw new Exception("That email is too big.");
+        r.Text += t.Substring(0, m.Index) + " ";
+        byte[] d = new byte[n];
+        for (int i = 0; i < n;) { if (at == have) { d[i++] = (byte)Byte(); continue; } int k = Math.Min(n - i, have - at); Buffer.BlockCopy(buf, at, d, i, k); at += k; i += k; }
+        r.Data.Add(d);
+      }
+    }
+    static bool Plain(string v) { return v.All(c => c >= 32 && c < 127); }
+    public static string Q(string v) { return "\"" + v.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
+
+    // Each part is sent as it is, except parts marked with \u0001: text with special letters, which has its own form.
+    public List<Reply> Run(params string[] parts) {
+      string id = "A" + (++tag);
+      StringBuilder line = new StringBuilder(id);
+      foreach (string p in parts) {
+        line.Append(' ');
+        if (!p.StartsWith("\u0001")) { line.Append(p); continue; }
+        string v = Regex.Replace(p.Substring(1), @"[\u0000-\u001f]", " ");
+        if (Plain(v)) { line.Append(Q(v)); continue; }
+        line.Append("{" + Encoding.UTF8.GetByteCount(v) + "}\r\n"); Send(line.ToString()); line.Clear();
+        Reply go = new Reply(); Line(go); if (!go.Text.StartsWith("+")) throw new Exception("The email server did not accept that search.");
+        line.Append(v);
+      }
+      Send(line + "\r\n");
+      List<Reply> all = new List<Reply>();
+      for (;;) {
+        Reply r = new Reply(); Line(r);
+        if (!r.Text.StartsWith(id + " ")) { all.Add(r); continue; }
+        string rest = r.Text.Substring(id.Length + 1);
+        if (rest.StartsWith("OK", StringComparison.OrdinalIgnoreCase)) return all;
+        throw new Exception("The email server said: " + Regex.Replace(rest, @"^\w+\s*(\[[^\]]*\]\s*)?", ""));
+      }
+    }
+    public void Login(string user, string pass) {
+      try { Run("LOGIN", "\u0001" + user, "\u0001" + pass); }
+      catch (IOException) { throw; }
+      catch (Exception e) { throw new Exception("Signing in did not work. Check the email address and the app password. " + e.Message); }
+    }
+    // The real name of a special folder, such as "[Gmail]/Trash".
+    public string Special(string mark, params string[] names) {
+      string byName = null;
+      foreach (Reply r in Run("LIST", "\"\"", "\"*\"")) {
+        Match m = Regex.Match(r.Text, "^\\* LIST \\(([^)]*)\\) (?:\"(?:[^\"\\\\]|\\\\.)*\"|NIL) (\"(?:[^\"\\\\]|\\\\.)*\"|\\S+)?");
+        if (!m.Success) continue;
+        string n = r.Data.Count > 0 ? Encoding.UTF8.GetString(r.Data[0]) : m.Groups[2].Value;
+        if (n.StartsWith("\"")) n = Regex.Replace(n.Substring(1, n.Length - 2), @"\\(.)", "$1");
+        if (Regex.IsMatch(m.Groups[1].Value, "\\\\" + mark + "\\b", RegexOptions.IgnoreCase)) return n;
+        if (names.Contains(n, StringComparer.OrdinalIgnoreCase)) byName = n;
+      }
+      if (byName == null) throw new Exception("I could not find the " + mark + " folder in this email account.");
+      return byName;
+    }
+    public void Folder(string which, bool change) {
+      string n = which == "sent" ? Special("Sent", "Sent", "Sent Mail", "Sent Items") : "INBOX";
+      Run(change ? "SELECT" : "EXAMINE", "\u0001" + n);
+    }
+  }
+
+  static Imap Enter(Account x) { Imap m = new Imap(x.imap); try { m.Login(x.email, Password(x)); return m; } catch { m.Dispose(); throw; } }
+
+  static byte[] MailList(Dictionary<string, object> a) {
+    Account x = Get(a);
+    using (Imap m = Enter(x)) {
+      m.Folder(S(a, "folder"), false);
+      List<string> c = new List<string>();
+      if (S(a, "unread") == "True") c.Add("UNSEEN");
+      if (S(a, "from").Trim() != "") { c.Add("FROM"); c.Add("\u0001" + S(a, "from").Trim()); }
+      foreach (string w in Regex.Split(S(a, "words"), @"[\s,;""]+").Where(k => k.Length > 1).Take(6)) { c.Add("TEXT"); c.Add("\u0001" + w); }
+      int days = N(a, "days", 0, 3650);
+      if (days > 0) { c.Add("SINCE"); c.Add(DateTime.Now.AddDays(-days).ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture)); }
+      if (c.Count == 0) c.Add("ALL");
+      if (c.Any(p => p.Any(k => k > 126))) { c.Insert(0, "UTF-8"); c.Insert(0, "CHARSET"); }
+      c.Insert(0, "UID SEARCH");
+      List<long> ids = new List<long>();
+      foreach (Reply r in m.Run(c.ToArray())) if (r.Text.StartsWith("* SEARCH", StringComparison.OrdinalIgnoreCase)) foreach (Match k in Regex.Matches(r.Text.Substring(8), @"\d+")) ids.Add(long.Parse(k.Value));
+      ids.Sort();
+      int total = ids.Count;
+      ids = ids.Skip(Math.Max(0, total - N(a, "count", 10, 25))).ToList();
+      List<object> items = new List<object>();
+      if (ids.Count > 0)
+        foreach (Reply r in m.Run("UID FETCH", string.Join(",", ids), "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])")) {
+          Match u = Regex.Match(r.Text, @"\bUID (\d+)");
+          if (u.Success && r.Data.Count > 0) items.Add(new { id = long.Parse(u.Groups[1].Value), seen = r.Text.IndexOf("\\Seen", StringComparison.OrdinalIgnoreCase) >= 0, head = Convert.ToBase64String(r.Data[0]) });
+        }
+      return Out(new { total = total, items = items });
+    }
+  }
+  static string Uid(Dictionary<string, object> a) { string u = S(a, "id"); if (!Regex.IsMatch(u, @"^\d{1,10}$")) throw new Exception("That is not an email number."); return u; }
+  static byte[] MailGet(Dictionary<string, object> a, string part) {
+    using (Imap m = Enter(Get(a))) {
+      m.Folder(S(a, "folder"), false);
+      foreach (Reply r in m.Run("UID FETCH", Uid(a), "(" + part + ")")) if (r.Data.Count > 0) return r.Data[0];
+    }
+    throw new Exception("I could not find that email. It may have been moved or deleted.");
+  }
+  static byte[] MailTrash(Dictionary<string, object> a) {
+    using (Imap m = Enter(Get(a))) {
+      string bin = m.Special("Trash", "Trash", "Deleted Items", "Bin");
+      m.Folder(S(a, "folder"), true);
+      m.Run("UID MOVE", Uid(a), "\u0001" + bin);
+    }
+    return Out(new { ok = true });
+  }
+
+  // ---- email: sending, over SMTP with TLS
+
+  static byte[] MailSend(Dictionary<string, object> a) {
+    Account x = Get(a);
+    string[] to = S(a, "to").Split(',', ';').Select(k => k.Trim()).Where(k => k != "").ToArray();
+    if (to.Length == 0) throw new Exception("No email address was given.");
+    if (to.Length > 20) throw new Exception("Sagi sends to 20 people at most.");
+    foreach (string t in to) if (!Address.IsMatch(t)) throw new Exception("\"" + t + "\" is not an email address.");
+    string[] p = x.smtp.Split(':');
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+    using (MailMessage m = new MailMessage())
+    using (SmtpClient c = new SmtpClient(p[0], int.Parse(p[1]))) {
+      m.From = new MailAddress(x.email, Regex.Replace(S(a, "name"), @"[\r\n""<>]", " ").Trim(), Encoding.UTF8);
+      foreach (string t in to) m.To.Add(new MailAddress(t));
+      m.SubjectEncoding = m.BodyEncoding = Encoding.UTF8;
+      m.Subject = Regex.Replace(S(a, "subject"), @"\s+", " ").Trim();
+      m.Body = S(a, "body").Replace("\r\n", "\n").Replace("\n", "\r\n");
+      string reply = S(a, "reply");
+      if (Regex.IsMatch(reply, @"^<[^<>\s]{3,500}>$")) { m.Headers.Add("In-Reply-To", reply); m.Headers.Add("References", reply); }
+      c.EnableSsl = true; c.Timeout = 30000; c.UseDefaultCredentials = false;
+      c.Credentials = new NetworkCredential(x.email, Password(x));
+      try { c.Send(m); } catch (SmtpException e) { throw new Exception("The email was not sent. " + (e.InnerException ?? e).Message); }
+    }
+    return Out(new { ok = true });
+  }
+}

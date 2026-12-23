@@ -12,6 +12,9 @@
   <div class="brand"><img src="/icon.png" alt=""><span>Sagi</span><button id="hide" class="ib" data-i="panel" aria-label="Hide sidebar" title="Hide sidebar"></button></div>
   <button id="new" class="new" data-i="plus">New chat</button>
   <button id="openTodo" class="sidebtn" data-i="check">To-do and reminders</button>
+  <button id="openMail" class="sidebtn" data-i="mail">Email</button>
+  <button id="openPc" class="sidebtn" data-i="folder">Files and apps</button>
+  <button id="openWrite" class="sidebtn" data-i="pen">Writing helper</button>
   <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
   <nav id="list" aria-label="Saved chats"></nav>
@@ -100,17 +103,45 @@
   <div class="jb"><button id="jMatch" data-i="case"><b>Compare with my resume</b><span>What matches and what is missing</span></button><button id="jLines" data-i="pen"><b>Improve my resume lines</b><span>Better wording, only true facts</span></button><button id="jVoice" data-i="wave"><b>Practice interview by voice</b><span>Talk, then get feedback</span></button><button id="jType" data-i="chat"><b>Practice interview by typing</b><span>Take your time to answer</span></button></div>
   <p class="hint">Your resume stays on this PC. Always check Sagi's suggestions before you send an application.</p>
 </dialog>
+<dialog id="pMail" class="sheet" aria-labelledby="mailT">
+  <div class="dhead"><h2 id="mailT">Email</h2><button id="closeMail" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div id="mailDo" class="jb" hidden><button class="reads" data-i="mail" data-go="Check my unread emails from the last 3 days. Tell me which ones are important."><b>What is new?</b><span>Unread emails, important ones first</span></button><button class="reads" data-i="find" data-put="Find the email about "><b>Find an email</b><span>By words or by who sent it</span></button><button data-i="pen" data-put="Write an email to "><b>Write an email</b><span>You check it before it is sent</span></button></div>
+  <section>
+    <h3>Your email</h3>
+    <p id="noMail" class="hint">Nothing is connected yet. Pick one to start.</p>
+    <ul id="mailList" class="rows"></ul>
+    <div class="bk"><button class="quiet" data-mail="gmail">Add Gmail</button><button class="quiet" data-mail="yahoo">Add Yahoo</button><button class="quiet" data-mail="outlook">Add Outlook</button></div>
+    <form id="mailForm" hidden></form>
+  </section>
+  <p class="hint">Sagi always shows you an email before it is sent.</p>
+</dialog>
+<dialog id="pPc" class="sheet" aria-labelledby="pcT">
+  <div class="dhead"><h2 id="pcT">Files and apps</h2><button id="closePc" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div class="jb"><button data-i="find" data-put="Find my file called "><b>Find a file</b><span>Then ask Sagi to open it or read it</span></button><button data-i="file" data-put="Read this file and tell me the main points: "><b>Read a file</b><span>PDF, Word, Excel, PowerPoint or text</span></button><button data-i="folder" data-go="What are the newest files in my Downloads folder?"><b>What is in my Downloads?</b><span>See the newest files</span></button><button data-i="pen" data-put="Make a Word document about "><b>Make a document</b><span>Saved in your Documents folder</span></button><button data-i="app" data-put="Open "><b>Open an app or website</b><span>Word, Chrome, YouTube and more</span></button></div>
+  <section>
+    <label class="f">When should Sagi ask you?<select id="askMode"><option value="all">Every time</option><option value="change">Only before it sends, deletes or changes things</option></select></label>
+    <p class="hint" style="margin-top:12px">Sagi cannot use system folders, hidden folders or app data. Deleted files go to the Recycle Bin (Trash on Mac).</p>
+  </section>
+</dialog>
+<dialog id="pWrite" class="sheet" aria-labelledby="writeT">
+  <div class="dhead"><h2 id="writeT">Writing helper</h2><button id="closeWrite" class="ib" data-i="x" aria-label="Close"></button></div>
+  <label class="f">Your text<textarea id="wText" class="ta" rows="8" placeholder="Paste or type your text here"></textarea></label>
+  <div class="jb"><button data-i="tick" data-w="fix"><b>Fix my English</b><span>Same meaning, no mistakes</span></button><button data-i="case" data-w="polite"><b>Make it professional</b><span>Good for work and job emails</span></button><button data-i="pen" data-w="short"><b>Make it shorter</b><span>Keep only what matters</span></button><button data-i="chat" data-w="reply"><b>Write a reply</b><span>Paste the message you got</span></button></div>
+  <section><label class="f">Translate to<select id="wLang"><option>Telugu</option><option>English</option><option>Hindi</option><option>Tamil</option><option>Spanish</option></select></label><div class="bk" style="margin-top:10px"><button data-w="to">Translate</button></div></section>
+</dialog>
 <dialog id="cv" aria-label="Conversation with Sagi">
   <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-logo.svg" alt=""></div>
   <p id="cvState" role="status">Starting...</p>
   <p id="cvYou"></p>
   <p id="cvSagi"></p>
+  <div id="cvAsk"></div>
   <div class="cvb"><button id="cvTap">Done talking</button><button id="cvEnd">End</button></div>
   <p class="cvh">Say "Bye Sagi" to finish</p>
 </dialog>
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>
 <script src="/app.js"></script>
+<script src="/act.js"></script>
 <script src="/more.js"></script>
 </body>
 </html>
