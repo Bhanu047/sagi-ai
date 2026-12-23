@@ -11,7 +11,7 @@ const IC={'panel':'M4 5h16v14H4zM9.5 5v14','plus':'M12 5v14M5 12h14', 'check':'M
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');p.setAttribute('d',IC[k]);s.append(p);return s};
 document.querySelectorAll('[data-i]').forEach(e=>e.prepend(icon(e.dataset.i)));
 const tool=(k,t,f)=>{const b=el('button','',t);b.prepend(icon(k));b.onclick=()=>f(b);return b};
-let set={name:'',notes:[],model:'sagi',think:false,aloud:false,lang:'en',voice:'',sayAs:'Sah-ghee',speed:90,theme:'light',web:false,suggest:true,tasks:[],...get('settings',{})},cur=null,job=null,models=[],timer;
+let set={name:'',notes:[],model:'sagi',think:false,aloud:false,lang:'',voice:'',sayAs:'Sah-ghee',speed:90,theme:'light',web:false,suggest:true,tasks:[],...get('settings',{})},cur=null,job=null,models=[],timer;if(!set.follow){set.follow=true;set.lang='';set.noBetter=false}
 if(!(set.fem>=2)){set.voice='k:2';set.speed=90;set.fem=2}
 const saveSet=()=>put('settings',set),saveChat=c=>put('chat.'+c.id,c);
 const chats=()=>Object.keys(localStorage).filter(k=>k.startsWith('sagi.chat.')).map(k=>get(k.slice(5))).filter(c=>c&&Array.isArray(c.m)).sort((a,b)=>b.t-a.t);
@@ -92,7 +92,7 @@ async function prime(){if(prime.m===set.model||job)return;prime.m=set.model;try{
 async function sees(){try{const c=(await(await fetch(API+'/api/show',{method:'POST',body:JSON.stringify({model:set.model})})).json()).capabilities;return !c||c.includes('vision')}catch{return true}}
 async function system(){let s=PERSONA;if(/^sagi(:|$)/.test(set.model)){if(!(set.model in sys))try{sys[set.model]=(await(await fetch(API+'/api/show',{method:'POST',body:JSON.stringify({model:set.model})})).json()).system||''}catch{}s=sys[set.model]||PERSONA}
  s=s.replace(/^[ -]*You cannot see the internet[^\n]*pastes[^\n]*\n?/m,'')+'\n\nSagi AI was created by Bhanu Vejendla. When anyone asks who created, made, built, designed, owns or is behind Sagi or you, say Bhanu Vejendla. The language model inside is the open Qwen model; mention that only when asked about the model.'+Act.about();
- s+='\n\nToday is '+new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'.\nYou are inside the Sagi app. It keeps old chats in a list. You see the current chat and the saved notes below, and search_chats looks in the older ones.';
+ s+='\n\nToday is '+new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'.\nYou are inside the Sagi app. Always answer in the language of the owner\'s newest message. When they change from English to Telugu or any other language, change with them at once, and change back when they do. It keeps old chats in a list. You see the current chat and the saved notes below, and search_chats looks in the older ones.';
  if(set.name)s+='\nYour owner wants to be called '+set.name+'.';
  if(set.notes.length)s+='\nNotes your owner asked you to remember. You do remember these across chats. Use them when they are relevant:\n'+set.notes.map(n=>'- '+n).join('\n');return s}
 
@@ -113,7 +113,7 @@ async function send(text,spoken,bg){
   const doc=await fileText(chat,text),messages=[{role:'system',content:await system()+More.context(chat)+(doc.cut?'':doc.s)+(conv?'\n\nThis is a spoken conversation. Your answer is read aloud. Reply in one to three short, natural sentences. Do not use lists, tables, headings, symbols or emoji. Ask a short question back when it helps.':'')+(bg?.note||'')}];let pics=0;
   for(const m of chat.m){if(m===a)continue;if(m.acts)messages.push(...Act.history(m));if(!m.c)continue;const o={role:m.r,content:m.c},im=[];for(const f of m.f||[])if(f.pic&&f.id)im.push(...(await Files.get(f.id).catch(()=>null))?.images||[]);if(im.length){o.images=im;pics+=im.length}messages.push(o)}
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
-  let tail=doc.cut?doc.s:'';if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
+  const lead=[follow(text,spoken,chat.m.filter(m=>m!==a&&m.r==='assistant'&&m.c).at(-1)?.c),spoken?'(This was spoken and written down by a computer, so words can be wrong. If something makes no sense, use the word that sounds like it: "shut a reminder" is "set a reminder". Do what the owner most likely meant.)':''].filter(Boolean).join('\n');let tail=(lead?'\n'+lead:'')+(doc.cut?doc.s:'');if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
   const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
   messagesOf=messages;let tools=Act.tools(chat),read=0;const start=chat.mode||add.length?null:Life.first(text);
   for(let round=0;;round++){const calls=[];let part='';if(!round&&start)calls.push(start);else{let r=await call({think:set.think&&!conv});
@@ -182,10 +182,18 @@ const KOKORO=[[3,'Heart'],[2,'Bella'],[9,'Sarah'],[7,'Nova'],[6,'Nicole'],[21,'E
 let natural=false,queue=[],snd=null,chain=Promise.resolve();
 const isK=()=>natural&&/^k:\d+$/.test(set.voice);
 // Telugu and Hindi have their own natural voices. Anything else uses the voice the owner picked.
-const tongue=t=>/[\u0C00-\u0C7F]/.test(t)?Extra.ready('te')?'te':'x':/[\u0900-\u097F]/.test(t)?'hi':/[\u0980-\u0D7F]/.test(t)||set.lang==='es'?'x':'en';
-const tts=(t,l='en')=>fetch('/tts?sid='+(l==='hi'&&!/^k:3[1-4]$/.test(set.voice)?31:set.voice.slice(2))+'&lang='+l+'&speed='+set.speed,{method:'POST',body:named(t)}).then(async r=>{if(!r.ok)throw Error(await r.text()||'error '+r.status);return r.blob()});
+const TONGUE={hi:31},TNAME={en:'English',te:'Telugu',hi:'Hindi',ta:'Tamil',es:'Spanish',fr:'French',it:'Italian',pt:'Portuguese',de:'German',nl:'Dutch',pl:'Polish',ru:'Russian',uk:'Ukrainian',zh:'Chinese',ja:'Japanese',ko:'Korean',ar:'Arabic',tr:'Turkish',ur:'Urdu',vi:'Vietnamese',id:'Indonesian',el:'Greek',sv:'Swedish',cs:'Czech',ro:'Romanian'};
+// The language that was spoken last. With "Every language" Sagi's ears find it by themselves.
+let spoke='en';const near=t=>{const l=letters(t);if(/^(?:te|hi|ta)$/.test(l)&&t.length>40&&set.near!==l){set.near=l;saveSet()}};const mine=()=>set.lang||spoke;
+async function stt(body){const r=await fetch('/stt?lang='+set.lang+'&near='+(set.near||''),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);spoke=set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');Extra.need(spoke);near(t);return spoke==='en'?Wake.latin(t):t}
+const letters=t=>{for(const[l,re]of[['te',/[\u0C00-\u0C7F]/g],['hi',/[\u0900-\u097F]/g],['ta',/[\u0B80-\u0BFF]/g],['kn',/[\u0C80-\u0CFF]/g],['ml',/[\u0D00-\u0D7F]/g],['bn',/[\u0980-\u09FF]/g],['gu',/[\u0A80-\u0AFF]/g],['pa',/[\u0A00-\u0A7F]/g],['ar',/[\u0600-\u06FF]/g],['ru',/[\u0400-\u04FF]/g],['ja',/[\u3040-\u30FF]/g],['ko',/[\uAC00-\uD7AF]/g],['zh',/[\u4E00-\u9FFF]/g]])if((t.match(re)||[]).length>2)return l;return''};
+Object.assign(TNAME,{kn:'Kannada',ml:'Malayalam',bn:'Bengali',gu:'Gujarati',pa:'Punjabi'});
+// Small AIs stay in the language of the last answer. This line, only for the AI, makes them follow the owner.
+function follow(text,spoken,last){near(text);const l=letters(text),ask=/\b(?:translat\w*|telugu|hindi|tamil|english|spanish|french|german|italian|portuguese|kannada|malayalam|bengali|marathi|gujarati|punjabi|urdu|arabic|chinese|japanese|korean|russian|language)\b/i.test(text);if(l)return'(Answer in '+TNAME[l]+', like this message.)';if(ask)return'';const s=spoken?mine():'',was=follow.was;follow.was=s;if(s==='en'&&was&&was!=='en')return'(Answer in English, like this message.)';if(s&&s!=='en')return'(Answer in '+(TNAME[s]||'the language of this message')+', like this message.)';if(letters(last||''))return s==='en'?'(Answer in English, like this message.)':'(This message is in a new language. Answer in the language of this message, not in the one from before.)';return''}
+const tongue=t=>{const l=letters(t);return l==='te'?Extra.ready('te')?'te':'x':l==='hi'?'hi':l?'x':mine()==='en'||/^(?:te|hi|ta)$/.test(mine())?'en':TONGUE[mine()]?mine():'x'};
+const tts=(t,l='en')=>fetch('/tts?sid='+(l==='hi'&&/^k:3[1-4]$/.test(set.voice)?set.voice.slice(2):TONGUE[l]||set.voice.slice(2))+'&lang='+l+'&speed='+set.speed,{method:'POST',body:named(t)}).then(async r=>{if(!r.ok)throw Error(await r.text()||'error '+r.status);return r.blob()});
 async function warm(){fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{});try{natural=(await(await fetch('/speak')).text())==='ready'}catch{}if(isK())tts('Hi').catch(()=>{})}
-function pick(t){const l=/[\u0C00-\u0C7F]/.test(t)?'te':/[\u0900-\u097F]/.test(t)?'hi':/[\u0B80-\u0BFF]/.test(t)?'ta':set.lang==='es'?'es':'en',v=local(),c=v.find(x=>x.voiceURI===set.voice);
+function pick(t){const l=letters(t)||(/^(?:te|hi|ta)$/.test(mine())?'en':mine()),v=local(),c=v.find(x=>x.voiceURI===set.voice);
  return c&&c.lang.startsWith(l)?c:v.find(x=>x.lang.startsWith(l))}
 // Join very short bits so the speech flows, and keep each piece short enough to start quickly.
 function chunks(t){const out=[];let c='';for(const p of t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?\n\u0964]+/g)||[t]){for(let w of p.match(/[\s\S]{1,300}(?:\s|$)|[\s\S]{1,300}/g)||[]){if(c&&(c.length>=30||c.length+w.length>300)){out.push(c);c=''}c+=w.replace(/\s+/g,' ')}}if(/[\p{L}\p{N}]/u.test(c))out.push(c);return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
@@ -199,7 +207,7 @@ function voices(){const s=$('voice'),v=local();s.textContent='';const g=(l,o)=>{
  if(natural)g('Natural voices',KOKORO.map(([i,n])=>new Option(n,'k:'+i)));g(OS.name+' voices',v.map(x=>new Option(x.name.replace(/^Microsoft /,'').replace(/ Desktop/,'')+(isF(x)?' (female)':''),x.voiceURI)));
  if(!s.options.length)s.append(new Option('No voices found on this PC',''));s.value=set.voice;if(s.selectedIndex<0)s.value=pick('')?.voiceURI||''}
 if(synth)synth.onvoiceschanged=()=>{if($('mem').open)voices()};
-$('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};$('lang').onchange=e=>{set.lang=e.target.value;saveSet();Extra.show();fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{})};
+$('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};$('lang').onchange=e=>{set.lang=e.target.value;if(/^(?:te|hi|ta)$/.test(set.lang))set.near=set.lang;saveSet();Extra.show();fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{})};
 $('aloud').checked=set.aloud;$('aloud').onchange=e=>{set.aloud=e.target.checked;saveSet();if(!set.aloud)hush()};
 
 // ---- Voice: listening. The recording goes only to Sagi's own helper on this PC.
@@ -233,7 +241,7 @@ async function listen(only){
   const a=await ctx.decodeAudioData(await new Blob(bits,{type:mr.mimeType}).arrayBuffer());
   const oc=new OfflineAudioContext(1,Math.ceil(a.duration*RATE),RATE),src=oc.createBufferSource();src.buffer=a;src.connect(oc.destination);src.start();
   const f=(await oc.startRendering()).getChannelData(0);let text='';
-  for(const p of pieces(f)){if(p.length<RATE*.3)continue;const r=await fetch('/stt?lang='+set.lang,{method:'POST',body:wav(p)});const t=await r.text();if(!r.ok)throw Error('Voice did not work: '+(t||r.status));text+=' '+(set.lang==='en'?Wake.latin(t):t).trim()}
+  for(const p of pieces(f)){if(p.length<RATE*.3)continue;text+=' '+(await stt(wav(p)).catch(e=>{throw Error('Voice did not work: '+e.message)})).trim()}
   text=text.replace(/\[[^\]]*\]|\([^)]*\)/g,'').trim();
   text=text.replace(/\b(sagy|sagee|sahgi|sahgee|sahghee|sargi|sagie)\b/gi,'Sagi').replace(/^((?:hello|hey|hi|ok|okay|namaste)[ ,]+)(saggy|soggy|saki|sagging)\b/i,'$1Sagi');
   if(me.off)return'off';

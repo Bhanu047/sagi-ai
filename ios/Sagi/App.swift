@@ -56,7 +56,7 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
   // ---- hands-free: listen, answer, listen again
   func talk(first said: String = "") { if talking { return }; deaf(); stop(); talking = true; voice.calling = true; work = Task { var quiet = 0, first = said
     while talking, !Task.isCancelled { talkState = "Listening"
-      do { let s = first.count > 3 ? first : try await voice.listen(store.settings.language); first = ""; if !talking { break }; if s.isEmpty { quiet += 1; if quiet > 1 { break }; continue }; quiet = 0
+      do { let s = first.count > 3 ? first : try await voice.listen(store.settings.language, also: store.settings.also); first = ""; if !talking { break }; if s.isEmpty { quiet += 1; if quiet > 1 { break }; continue }; quiet = 0
         if s.lowercased().range(of: #"^(ok(ay)?[, ]+|thank(s| you)[, ]+)*(good ?)?(bye|by|buy|stop|goodbye)( bye)?[, ]*(s[ao]\w{0,3}g\w{0,3})?[.! ]*$"#, options: .regularExpression) != nil { talkState = "Goodbye"; await speak("Bye" + (store.settings.name.isEmpty ? "" : " " + store.settings.name) + ". Talk to you soon."); break }
         talkState = "Thinking"; let asker = Task { await askAloud() }; await send(s, spoken: true); asker.cancel(); if !talking { break }; talkState = "Speaking"; while voice.speaking, talking { try await Task.sleep(for: .milliseconds(120)) }
       } catch is CancellationError { break } catch { note = error.localizedDescription; break } }
@@ -66,7 +66,7 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
     while !Task.isCancelled, talking {
       guard let q = link.question else { try? await Task.sleep(for: .milliseconds(200)); continue }
       talkState = "Yes or no?"; await speak(q.q + " " + q.rows.map { $0.joined(separator: ": ").prefix(400) }.joined(separator: ". ") + ". Yes or no?"); var tries = 0
-      while !Task.isCancelled, talking, link.question == q, tries < 5 { tries += 1; guard let s = try? await voice.listen(store.settings.language) else { break }; if let d = Self.decide(s) { if link.question == q { link.reply(d) } } else if !s.isEmpty { await speak("Please say yes or no.") } }
+      while !Task.isCancelled, talking, link.question == q, tries < 5 { tries += 1; guard let s = try? await voice.listen(store.settings.language, also: store.settings.also) else { break }; if let d = Self.decide(s) { if link.question == q { link.reply(d) } } else if !s.isEmpty { await speak("Please say yes or no.") } }
       while !Task.isCancelled, link.question == q { try? await Task.sleep(for: .milliseconds(200)) }; if talking { talkState = "Thinking" }
     }
   }
@@ -79,5 +79,5 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
   /// Speaks an answer. Sagi must not hear itself, so it waits for its name again only afterwards.
   func sayIt(_ s: String) { deaf(); voice.say(s, store.settings.voice) { Task { @MainActor in self.listenForName() } } }
   func endTalk() { if talking { talking = false; voice.stop(); stop() } }
-  func dictate() { if voice.listening, !voice.waiting { voice.stop(); return }; deaf(); work = Task { defer { listenForName() }; do { let s = try await voice.listen(store.settings.language, quiet: 2); if !s.isEmpty { text = (text.isEmpty ? "" : text + " ") + s } } catch is CancellationError {} catch { note = error.localizedDescription } } }
+  func dictate() { if voice.listening, !voice.waiting { voice.stop(); return }; deaf(); work = Task { defer { listenForName() }; do { let s = try await voice.listen(store.settings.language, also: store.settings.also, quiet: 2); if !s.isEmpty { text = (text.isEmpty ? "" : text + " ") + s } } catch is CancellationError {} catch { note = error.localizedDescription } } }
 }

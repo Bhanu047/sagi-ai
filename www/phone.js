@@ -29,7 +29,7 @@ const Phone = (() => {
   async function hear(b64) {
     const s = atob(b64), n = s.length & ~1, b = new Uint8Array(44 + n), v = new DataView(b.buffer), t = (o, x) => { for (let i = 0; i < 4; i++) b[o + i] = x.charCodeAt(i); };
     t(0, 'RIFF'); v.setUint32(4, 36 + n, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) b[44 + i] = s.charCodeAt(i);
-    const r = await fetch('/stt?lang=' + set.lang, { method: 'POST', body: b }), x = (await r.text()).replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); if (!r.ok) throw Error(x); return Act.heard(set.lang === 'en' ? Wake.latin(x) : x).replace(/^(?:hey|hi|ok|okay)[ ,]+sagi[ ,.!]+/i, '');
+    const x = (await stt(b)).replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); return Act.heard(x).replace(/^(?:hey|hi|ok|okay)[ ,]+sagi[ ,.!]+/i, '');
   }
   let chat = null; const waits = new Map();
   // The phone asks for the list of chats, or for one of them, so both show the same.

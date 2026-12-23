@@ -20,6 +20,7 @@ public static class SagiSpeak {
   [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate IntPtr PtrFn(IntPtr a);
   [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void AcceptFn(IntPtr stream, int rate, float[] samples, int n);
   [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void PairFn(IntPtr a, IntPtr b);
+  [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate IntPtr PairPtr(IntPtr a, IntPtr b);
 
   static readonly bool Win = Path.DirectorySeparatorChar == '\\';
   static readonly Dictionary<string, IntPtr> mouths = new Dictionary<string, IntPtr>();
@@ -54,7 +55,7 @@ public static class SagiSpeak {
     return engine;
   }
 
-  // Listening. Up to two listeners stay in memory: one for "Hey Sagi" and one for another language.
+  // Listening. Up to three listeners stay in memory, so changing the language takes no time.
   static readonly Dictionary<string, IntPtr> ears = new Dictionary<string, IntPtr>();
   static readonly List<string> used = new List<string>();
   static string kind = "";
@@ -65,6 +66,14 @@ public static class SagiSpeak {
   }
   public static void StartListening(string dir, string voice, string lang, int threads) {
     Folder(dir, voice);
+    any = lang == ""; home = dir; cores = threads;
+    if (any) { Guess(null); if (Have("te")) Start("te"); lang = "en"; }
+    Start(lang);
+  }
+  static bool any; static string home = ""; static int cores = 2;
+  public static string Lang = "", Near = "";
+  static void Start(string lang) {
+    string dir = home, voice = voiceDir; int threads = cores;
     kind = Listener(voice, lang);
     if (ears.ContainsKey(kind)) { used.Remove(kind); used.Add(kind); return; }
     IntPtr lib = Engine(dir);
@@ -95,7 +104,7 @@ public static class SagiSpeak {
     }
     IntPtr made = Fn<CreateFn>(lib, "SherpaOnnxCreateOfflineRecognizer")(c);
     if (made == IntPtr.Zero) throw new Exception("Listening could not start.");
-    if (used.Count > 1) { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineRecognizer")(ears[used[0]]); ears.Remove(used[0]); used.RemoveAt(0); }
+    if (used.Count > 2) { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineRecognizer")(ears[used[0]]); ears.Remove(used[0]); used.RemoveAt(0); }
     ears[kind] = made; used.Add(kind);
   }
   // Whisper cuts letters of other languages into pieces, and the engine drops the pieces. In this copy of the list each
@@ -127,6 +136,90 @@ public static class SagiSpeak {
 
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
   public static string Hear(byte[] wav) {
+    if (!any) { Lang = ""; return Words(wav); }
+    // Follow the speaker. A quick guess says which language it is. For short sentences that guess is often wrong, so there
+    // the words themselves decide: real English words, or clean letters of an Indian language.
+    int n = (wav.Length - 44) / 2; float sec = n / 16000f; string l = Guess(wav), top;
+    bool indian = Array.IndexOf(Indian, l) >= 0, europe = Array.IndexOf(Europe, l) >= 0, few = sec < 6; double all, pure;
+    if (Have("te") && (indian || few)) {
+      string p = null; bool real = l == "en"; int w = 0; double k = real ? 1 : 0;
+      if (few && Have("en")) {
+        Start("en"); p = Words(wav); k = Known(Text(p), out w); real = k >= 0.75 && w > 0;
+        if (w == 0 && !indian) { p = Words(Quiet(wav)); k = 1; real = true; }
+        if (real && w > 1 && !indian && Near == "") { Lang = l == "en" || !europe ? "en" : l; return p; }
+      }
+      Start("te"); string t = Words(few ? Quiet(wav) : wav); Letters(Text(t), out all, out top, out pure);
+      bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
+      if (yes) {
+        string to = few && Near != "" ? Near : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
+        Lang = to; return Turn(t, to);
+      }
+      if (p != null && (real || !europe)) { Lang = "en"; return p; }
+    }
+    if (l == "" || indian && l != "te" && l != "hi" && l != "ta" || l != "en" && !europe && sec < 2.5f) l = "en"; // too short to be sure, or Indian English that looks like Bengali
+    Start(l == "en" || europe && Have("en") ? "en" : l);
+    Lang = l;
+    return Words(wav);
+  }
+  static readonly string[] Indian = "te kn ml si ta hi ur mr pa ne bn as gu or sd sa".Split(' ');
+  static readonly string[] Europe = "es fr de it pt nl pl ru uk cs sk ro hu bg hr sl da sv fi et lv lt mt el".Split(' ');
+  static readonly string[] Blocks = "hi bn pa gu or ta te kn ml".Split(' '); // in the order of their letters, from U+0900 on
+  static string Text(string json) {
+    System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(json, "\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+    return m.Success ? System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value) : "";
+  }
+  // The same recording with a little silence around it. Short sentences are heard better that way.
+  static byte[] Quiet(byte[] wav) { byte[] b = new byte[wav.Length + 51200]; Array.Copy(wav, 0, b, 0, 44); Array.Copy(wav, 44, b, 44 + 19200, wav.Length - 44); return b; }
+  // How many of the words are real English words.
+  static HashSet<string> english;
+  static double Known(string t, out int words) {
+    if (english == null) {
+      english = new HashSet<string>(); string f = Path.Combine(home, "lexicon-us-en.txt");
+      if (File.Exists(f)) foreach (string x in File.ReadAllLines(f)) { int i = x.IndexOf(' '); if (i > 0) english.Add(x.Substring(0, i).ToLowerInvariant()); }
+    }
+    words = 0; int good = 0;
+    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t.ToLowerInvariant(), "[\\p{L}]+(?:'[a-z]+)?|\\d+")) { words++; if (english.Contains(m.Value) || char.IsDigit(m.Value[0]) || m.Value == "sagi") good++; }
+    return words == 0 ? 0 : (double)good / words;
+  }
+  // all: the share of Indian letters. top: the language with the most letters, and pure: its share.
+  static void Letters(string t, out double all, out string top, out double pure) {
+    int[] c = new int[9]; int n = 0, a = 0, best = 0; top = ""; all = pure = 0;
+    foreach (char x in t) { if (x >= 0x900 && x < 0xD80) { c[(x - 0x900) >> 7]++; a++; n++; } else if (char.IsLetter(x)) n++; }
+    if (n < 2) return;
+    for (int i = 0; i < 9; i++) if (c[i] > best) { best = c[i]; top = Blocks[i]; }
+    all = (double)a / n; pure = (double)best / n;
+  }
+  // The letters of these languages stand in the same order, so a sound written in a neighbour's letters can be written in the right ones.
+  static string Turn(string t, string to) {
+    int b = 0x900 + 0x80 * Array.IndexOf(Blocks, to); if (to == "ta") return t; StringBuilder o = new StringBuilder();
+    foreach (char x in t) { char y = x >= 0x900 && x < 0xD80 && x != 0x964 && x != 0x965 ? (char)(b + (x & 0x7F)) : x; if (y != 0xC3C) o.Append(y); }
+    return o.ToString();
+  }
+  // Which language is spoken, as two letters. Without a recording it only gets ready.
+  static IntPtr ear0;
+  static string Guess(byte[] wav) {
+    IntPtr lib = Engine(home);
+    if (ear0 == IntPtr.Zero) {
+      IntPtr c = Marshal.AllocHGlobal(40); Marshal.Copy(new byte[40], 0, c, 40);
+      Marshal.WriteIntPtr(c, 0, Utf8(Path.Combine(voiceDir, "small-encoder.int8.onnx")));
+      Marshal.WriteIntPtr(c, 8, Utf8(Path.Combine(voiceDir, "small-decoder.int8.onnx")));
+      Marshal.WriteInt32(c, 24, cores); Marshal.WriteIntPtr(c, 32, Utf8("cpu"));
+      ear0 = Fn<CreateFn>(lib, "SherpaOnnxCreateSpokenLanguageIdentification")(c);
+      if (ear0 == IntPtr.Zero) throw new Exception("Listening could not start.");
+    }
+    if (wav == null) return "";
+    IntPtr s = Fn<PtrFn>(lib, "SherpaOnnxSpokenLanguageIdentificationCreateOfflineStream")(ear0);
+    try {
+      float[] f = new float[(wav.Length - 44) / 2]; for (int i = 0; i < f.Length; i++) f[i] = BitConverter.ToInt16(wav, 44 + i * 2) / 32768f;
+      Fn<AcceptFn>(lib, "SherpaOnnxAcceptWaveformOffline")(s, 16000, f, f.Length);
+      IntPtr r = Fn<PairPtr>(lib, "SherpaOnnxSpokenLanguageIdentificationCompute")(ear0, s);
+      if (r == IntPtr.Zero) return "en";
+      string l = Marshal.PtrToStringAnsi(Marshal.ReadIntPtr(r)) ?? "en";
+      Fn<FreeFn>(lib, "SherpaOnnxDestroySpokenLanguageIdentificationResult")(r);
+      return l;
+    } finally { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineStream")(s); }
+  }
+  static string Words(byte[] wav) {
     int n = (wav.Length - 44) / 2, room = 29 * 16000 - n;
     bool whisper = kind.StartsWith("whisper");
     // Whisper writes long sentences in other languages only when it has time for them.

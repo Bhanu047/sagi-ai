@@ -53,6 +53,13 @@ test('a reminder keeps the task words and drops the time words', () => {
   assert.match(box.More.local('Hey Sagi, remind me tomorrow at 5 to call Mom.'), /tomorrow at 5 PM: Call Mom\./);
   assert.equal(box.set.tasks[0].text, 'Call Mom');
 });
+test('a reminder is understood when the first word was misheard', () => {
+  for (const t of ['Shut a reminder in one minute about drink some water.', 'Set a reminder in 1 minute to drink some water', 'sit a remainder after one minute to drink some water', 'I want you to remind me in 1 min to drink some water', 'Can you set a reminder one minute from now to drink some water?', 'a reminder in one minute to drink some water']) {
+    const box = load(); assert.match(box.More.local(t) || '', /^Okay\. I will remind you/, t);
+    assert.equal(box.set.tasks[0].text, 'Drink some water', t); assert.ok(Math.abs(box.set.tasks[0].due - Date.now() - 6e4) < 5000, t);
+  }
+  for (const t of ['a reminder is not working', 'the reminder did not come', 'delete the reminder about water', 'what is a reminder']) assert.equal(load().More.local(t), null, t);
+});
 test('a list item can be added and checked off', () => {
   const box = load();
   box.More.local('Add eggs and bread to my list');
@@ -208,4 +215,10 @@ test('from a long file, the part that answers the question is chosen', () => {
   assert.equal(r.cut, true);
   assert.match(r.text, /April 19/);
   assert.ok(r.text.length < 40000);
+});
+
+test('misheard words are put right', () => {
+  const h = { 'Shut a reminder in one minute': 'Set a reminder in one minute', 'said he reminded in one minute': 'Set a reminder in one minute', 'may krishna maya on you too': 'Play krishna maya on YouTube', 'Can you speak in telugo?': 'Can you speak in Telugu?', 'open bray browser': 'open Brave browser', 'said the weather is nice': 'said the weather is nice', 'Shut the door': 'Shut the door', 'the song I like': 'the song I like' };
+  for (const [a, b] of Object.entries(h)) assert.equal(Act.heard(a), b);
+  assert.equal(Act.decide('Yes, okay, say it.'), true);
 });
