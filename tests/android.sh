@@ -2,7 +2,7 @@
 # Builds the Android app, tries it in a pretend phone with the real Qwen, and makes the install file. Runs on Linux (GitHub).
 set -euo pipefail; cd "$(dirname "$0")/../android"; ENGINE=b12939
 [ -d app/src/main/cpp/llama.cpp ] || git clone -q --depth 1 --branch $ENGINE https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
-sh make-assets.sh; T=$ANDROID_HOME/cmdline-tools/latest/bin; (yes || true) | $T/sdkmanager --licenses > /dev/null 2>&1 || true
+sh make-assets.sh; T=$ANDROID_HOME/cmdline-tools/latest/bin; (yes || true) | $T/sdkmanager --licenses > /dev/null 2>&1 || true; $T/sdkmanager 'cmake;3.31.6' > /dev/null 2>&1; ls $ANDROID_HOME/cmake
 [ -x gradlew ] || (mkdir -p /tmp/w && cd /tmp/w && touch settings.gradle && gradle -q wrapper --gradle-version 8.14.3 && cp -R gradlew gradle "$OLDPWD/")
 g() { ./gradlew -q --console=plain "$@" > /tmp/g.log 2>&1 || { grep -vE "^warning|^\s*$" /tmp/g.log | grep -nE "error|Error|FAILED|What went|> " | sed -n 1,50p; tail -30 /tmp/g.log; exit 1; }; }
 if [ "${1:-}" = test ]; then
