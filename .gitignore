@@ -27,3 +27,9 @@ mac/SagiWindow
 ios/Frameworks/
 ios/Sagi.xcodeproj/
 ios/Sagi/Info.plist
+ios/Extra/
+android/app/src/main/cpp/llama.cpp/
+android/.gradle/
+android/app/build/
+android/app/.cxx/
+glasses/node_modules/

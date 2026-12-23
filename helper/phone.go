@@ -173,6 +173,10 @@ func servePhone(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/":
 			f, t = "phone.html", "text/html; charset=utf-8"
+		case "/g2":
+			f, t = "g2.html", "text/html; charset=utf-8"
+		case "/g2.js":
+			f, t = "g2.js", "text/javascript; charset=utf-8"
 		case "/icon.png":
 			f, t = "icon.png", "image/png"
 		}
@@ -203,7 +207,7 @@ func servePhone(w http.ResponseWriter, r *http.Request) {
 	case "/p/send":
 		phoneMu.Lock()
 		defer phoneMu.Unlock()
-		if q.Text == "" && q.Kind == "" || q.Kind != "sync" && len(q.Text) > 32000 || len(q.Kind) > 10 || len(q.Chat) > 60 || len(questions) > 5 {
+		if q.Text == "" && q.Kind == "" || q.Kind != "sync" && q.Kind != "hear" && len(q.Text) > 32000 || len(q.Kind) > 10 || len(q.Chat) > 60 || len(questions) > 5 {
 			plain(w, 400, "")
 			return
 		}
@@ -290,7 +294,9 @@ func phoneLocal(path string, b []byte) (any, error) {
 		phoneMu.Lock()
 		defer phoneMu.Unlock()
 		if x := answers[a.ID]; x != nil {
-			x.N, x.Text, x.Did, x.Chat, x.Done, x.Ask = x.N+1, a.Text, a.Did, a.Chat, a.Done, a.Ask
+			if !x.Done { // a late piece must not reopen a finished answer
+				x.N, x.Text, x.Did, x.Chat, x.Done, x.Ask = x.N+1, a.Text, a.Did, a.Chat, a.Done, a.Ask
+			}
 		}
 		return map[string]any{"ok": true}, nil
 	}

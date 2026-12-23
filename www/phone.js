@@ -21,13 +21,20 @@ const Phone = (() => {
     const r = await post('/phone', on ? { on: true, key: set.phone, awake: !!set.phoneAwake } : { on: false }); if (!r.ok) throw Error(await r.text()); const o = await r.json(); where = o.addresses || []; port = o.port || 8766; away = o.away || []; clearInterval(timer); timer = on ? setInterval(next, 700) : null; if (on) Life.tray(true); show();
   }
   function show() {
-    const on = !!timer; $('phoneOff').hidden = on; $('phoneOn').hidden = !on; if (!on) return; const code = a => { const c = picture('http://' + a + ':' + port + '/#k=' + set.phone); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Code to scan with your phone'); return c; };
+    const on = !!timer; $('phoneOff').hidden = on; $('phoneOn').hidden = !on; if (!on) return; const code = (a, g2) => { const c = picture('http://' + a + ':' + port + (g2 ? '/g2?k=' : '/#k=') + set.phone); c.setAttribute('role', 'img'); c.setAttribute('aria-label', g2 ? 'Code for your glasses' : 'Code to scan with your phone'); return c; };
     $('awayQr').replaceChildren(...(away.length ? [code(away[0])] : [])); $('awayYes').hidden = !away.length; $('awayNo').hidden = !!away.length; const b = $('phoneQr'); b.textContent = ''; if (!where.length) { b.append(el('p', 'err', 'This computer is not on Wi-Fi or a home network now.')); return; }
-    b.append(code(where[0]));
+    b.append(code(where[0])); $('g2Qr').replaceChildren(code(where[0], true));
+  }
+  // The glasses send sound (16000 numbers a second). Sagi's own ears turn it into words, and the sound is not kept.
+  async function hear(b64) {
+    const s = atob(b64), n = s.length & ~1, b = new Uint8Array(44 + n), v = new DataView(b.buffer), t = (o, x) => { for (let i = 0; i < 4; i++) b[o + i] = x.charCodeAt(i); };
+    t(0, 'RIFF'); v.setUint32(4, 36 + n, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) b[44 + i] = s.charCodeAt(i);
+    const r = await fetch('/stt?lang=' + set.lang, { method: 'POST', body: b }), x = (await r.text()).replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); if (!r.ok) throw Error(x); return Act.heard(set.lang === 'en' ? Wake.latin(x) : x).replace(/^(?:hey|hi|ok|okay)[ ,]+sagi[ ,.!]+/i, '');
   }
   let chat = null; const waits = new Map();
   // The phone asks for the list of chats, or for one of them, so both show the same.
   function look(m) {
+    if (m.kind === 'hear') { hear(m.text).catch(() => '').then(said => post('/phone/out', { id: m.id, text: JSON.stringify({ said }), done: true })).catch(() => {}); return; }
     let o = null; if (m.kind === 'sync') { try { o = share(JSON.parse(m.text)); } catch { } } else if (m.kind === 'chats') o = chats().slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t })); else if (m.kind === 'open') { const c = cur?.id === m.chat ? cur : chats().find(c => c.id === m.chat); if (c) o = { id: c.id, title: c.title, m: c.m.filter(x => x.c && !x.live).slice(-40).map(x => x.r === 'user' ? { u: x.c.slice(0, 6000) } : { a: x.c.slice(0, 12000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n'), done: true }) }; }
     post('/phone/out', { id: m.id, text: JSON.stringify(o), done: true }).catch(() => {});
   }
@@ -50,7 +57,8 @@ const Phone = (() => {
   async function next() {
     let m; if (next.on) return; next.on = true; try { m = await (await post('/phone/next')).json(); } catch { } finally { next.on = false; }
     if (m?.id) { if (m.kind === 'yes' || m.kind === 'no') { waits.get(m.chat)?.(m.kind === 'yes'); post('/phone/out', { id: m.id, text: '{}', done: true }).catch(() => {}); } else if (m.kind) look(m); else line.push(m); } if (busy1 || job || conv || rec || !line.length) return; m = line.shift(); busy1 = true;
-    const out = (o) => post('/phone/out', { id: m.id, chat: chat?.id || '', ...o }).catch(() => {}); let sent = 0, last = '';
+    let order = Promise.resolve(); const out = o => { const b = { id: m.id, chat: chat?.id || '', ...o }; return order = order.then(() => post('/phone/out', b)).catch(() => {}); }; // one after the other, so that the end always comes last
+    let sent = 0, last = '';
     try {
       const old = m.chat && !m.fresh && (cur?.id === m.chat ? cur : chat?.id === m.chat ? chat : chats().find(c => c.id === m.chat)); if (old && !old.mode) { chat = old; if (chat.m.at(-1)?.r === 'user' && chat.m.at(-1).c === m.text) chat.m.pop(); } // the app has already sent this question with the chat
       else if (m.fresh || !chat || chat.m.length > 40 || Date.now() - chat.t > 432e5) chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: m.text.replace(/\s+/g, ' ').slice(0, 60), m: [], t: Date.now() };

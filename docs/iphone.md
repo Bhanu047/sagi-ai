@@ -8,7 +8,7 @@ You need an iPhone with iOS 17 or newer and 6 GB of memory: iPhone 14, 15, 16 or
 
 1. On the PC, install **iTunes** and **iCloud** from Apple's website, not from the Microsoft Store.
 2. Install **Sideloadly** from [sideloadly.io](https://sideloadly.io).
-3. Download **Sagi-iPhone.ipa** from the [iPhone release](https://github.com/Bhanu047/sagi-ai/releases/tag/ios-1.01).
+3. Download **Sagi-iPhone.ipa** from the [iPhone release](https://github.com/Bhanu047/sagi-ai/releases/tag/ios-1.02).
 4. Connect the iPhone with a cable. Press **Trust** on the iPhone.
 5. Open Sideloadly, drag **Sagi-iPhone.ipa** into it, type your Apple ID, and press **Start**.
 6. On the iPhone, open **Settings, General, VPN & Device Management**, tap your Apple ID, and press **Trust**.
@@ -31,9 +31,9 @@ Put the new file on the iPhone the same way, with the same Apple ID, without del
 - **While Sagi is closed:** Apple does not let other apps listen all the time, but the iPhone can do it. On iOS 18 or newer, open iPhone **Settings, Accessibility, Vocal Shortcuts, Set Up**, choose **Talk to Sagi**, type **Hey Sagi** and say it three times.
 - You can also say "Hey Siri, talk to Sagi".
 
-## A better voice
+## Sagi's own voice
 
-iPhone **Settings, Accessibility, Read & Speak, Voices, English**: download a voice marked Premium or Enhanced. Sagi then uses it.
+Press **Download the voice** on the first page or in the settings (142 MB, once). It is the same voice as on the computer. For Telugu and Hindi, Sagi uses the voice of the iPhone.
 
 ## The same chats on your computer
 

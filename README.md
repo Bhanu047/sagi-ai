@@ -91,9 +91,13 @@ To use it away from home, install the free app [Tailscale](https://tailscale.com
 
 The phone page is off until you turn it on. Use the home code only on Wi-Fi that you trust.
 
-### Sagi for iPhone (test version)
+### Sagi for iPhone and Android (test versions)
 
-There is also a real iPhone app with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. [How to install it](docs/iphone.md).
+There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](docs/android.md).
+
+### Sagi in Even G2 glasses
+
+Speak to the glasses and read the answer in them. In the Even Realities app, turn on Developer Mode, open Even Hub and press **Scan QR**. On your computer, open **Sagi on my phone**, then **My smart glasses**, and scan the code. Your computer must be on, and the phone unlocked.
 
 ## Privacy
 
@@ -106,6 +110,7 @@ Chats, notes, files and voice stay on your computer. When Sagi searches the web,
 | `www/` | The app: plain HTML, CSS and JavaScript, with no build step |
 | `start.ps1`, `install.ps1` | Windows: local server, reminders, app window and setup |
 | `act/Act.cs` | Windows: files, apps and email, with the safety limits |
+| `ios/`, `android/`, `glasses/` | The phone apps, and the page for the Even G2 glasses |
 | `act/Phone.cs`, `helper/phone.go` | The small server for your phone |
 | `get.ps1` | Windows: installs or updates Sagi |
 | `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
@@ -144,6 +149,9 @@ It is built with these projects, which keep their own licenses:
 | [Whisper](https://github.com/openai/whisper) | Understanding speech | MIT |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA | Better listening (optional download, converted by the sherpa-onnx project) | CC-BY-4.0 |
 | [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) by Meta | Listening in Telugu, Hindi and Tamil (optional download, converted by the sherpa-onnx project) | Apache-2.0 |
+| [Even Hub SDK](https://www.npmjs.com/package/@evenrealities/even_hub_sdk) 0.0.16 by Even Realities | Talking to the G2 glasses (inside `www/g2.js`) | MIT |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) b12939 | Runs Qwen inside the phone apps | MIT |
+| [ZXing](https://github.com/zxing/zxing) 3.5.3 | Reads the code in the Android app | Apache-2.0 |
 | [Padmavathi](https://huggingface.co/rhasspy/piper-voices/tree/main/te/te_IN/padmavathi) voice for Piper | Telugu voice (optional download, with notes added for the engine) | CC-BY-4.0 |
 | [purego](https://github.com/ebitengine/purego) | Connects the Mac helper to the speech engine | Apache-2.0 |
 | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Sagi's own window on Windows | Microsoft's BSD-style license |

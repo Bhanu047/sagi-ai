@@ -53,6 +53,9 @@ await step('the phone needs the right code, and gets answers', async () => {
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa1', text: 'x' }, 'wrong')).status, 403); assert.equal((await ask('/p/send', { id: 'aaaaaaaa1', text: 'x' }, key, 'http://evil.example')).status, 403);
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa2', text: 'hello నమస్తే' })).status, 200); const q = await local('/phone/next'); assert.equal(q.text, 'hello నమస్తే'); assert.equal(q.id, 'aaaaaaaa2'); assert.deepEqual(await local('/phone/next'), {});
   const wait = ask('/p/read', { id: 'aaaaaaaa2', n: 0 }).then(r => r.json()); await new Promise(r => setTimeout(r, 600)); await local('/phone/out', { id: 'aaaaaaaa2', text: 'Hi బాగున్నారా', did: '', chat: 'c1', done: true }); const a = await wait; assert.equal(a.text, 'Hi బాగున్నారా'); assert.equal(a.done, true); assert.equal(a.chat, 'c1');
+  await local('/phone/out', { id: 'aaaaaaaa2', text: 'late', did: '', chat: 'c1', done: false }); const again = await (await ask('/p/read', { id: 'aaaaaaaa2', n: 0 })).json(); assert.equal(again.done, true); assert.equal(again.text, 'Hi బాగున్నారా'); // a late piece does not reopen a finished answer
+  const g2 = await fetch(H + '/g2?k=abc'); assert.equal(g2.status, 200); assert.match(await g2.text(), /Sagi for glasses/); assert.equal((await fetch(H + '/g2.js')).status, 200);
+  assert.equal((await ask('/p/send', { id: 'aaaaaaaa4', kind: 'hear', text: 'A'.repeat(900000) })).status, 200); const h = await local('/phone/next'); assert.equal(h.kind, 'hear'); assert.equal(h.text.length, 900000);
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa3', text: 'y'.repeat(70000) })).status >= 400, true);
   await local('/phone', { on: false }); await assert.rejects(fetch(H + '/'));
 });

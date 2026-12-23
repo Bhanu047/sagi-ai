@@ -54,7 +54,7 @@ public static class SagiPhone {
     if (path == "/phone/next" && awake && DateTime.UtcNow - stirred > TimeSpan.FromSeconds(40)) { stirred = DateTime.UtcNow; SetThreadExecutionState(1); }
     if (path == "/phone/next") lock (Lock) return questions.Count == 0 ? "{}" : Json.Serialize(questions.Dequeue());
     if (path == "/phone/out") {
-      lock (Lock) { Answer x; if (answers.TryGetValue(S(a, "id"), out x)) { x.n++; x.text = S(a, "text"); x.did = S(a, "did"); x.chat = S(a, "chat"); x.ask = a.ContainsKey("ask") ? a["ask"] : null; x.done = S(a, "done") == "True"; } }
+      lock (Lock) { Answer x; if (answers.TryGetValue(S(a, "id"), out x) && !x.done) { x.n++; x.text = S(a, "text"); x.did = S(a, "did"); x.chat = S(a, "chat"); x.ask = a.ContainsKey("ask") ? a["ask"] : null; x.done = S(a, "done") == "True"; } }
       return "{\"ok\":true}";
     }
     throw new Exception("not found");
@@ -122,9 +122,9 @@ public static class SagiPhone {
     IPAddress ip; int colon = host.LastIndexOf(':');
     if (first.Length < 3 || colon < 1 || !IPAddress.TryParse(host.Substring(0, colon), out ip) || !Home(from)) { No(s, 403); return; }
     if (first[0] == "GET") {
-      string f = first[1] == "/" ? "phone.html" : first[1] == "/icon.png" ? "icon.png" : null;
+      string way = first[1].Split('?')[0], f = way == "/" ? "phone.html" : way == "/g2" ? "g2.html" : way == "/g2.js" ? "g2.js" : way == "/icon.png" ? "icon.png" : null;
       if (f == null) { No(s, 404); return; }
-      Reply(s, 200, f == "phone.html" ? "text/html; charset=utf-8" : "image/png", File.ReadAllBytes(Path.Combine(www, f))); return;
+      Reply(s, 200, f.EndsWith(".html") ? "text/html; charset=utf-8" : f.EndsWith(".js") ? "text/javascript; charset=utf-8" : "image/png", File.ReadAllBytes(Path.Combine(www, f))); return;
     }
     string origin, given, size; int len;
     h.TryGetValue("Origin", out origin); h.TryGetValue("X-Sagi-Key", out given); h.TryGetValue("Content-Length", out size);
@@ -139,7 +139,7 @@ public static class SagiPhone {
     if (first[1] == "/p/send") {
       string text = S(q, "text"), kind = S(q, "kind"), chat = S(q, "chat");
       lock (Lock) {
-        if (text == "" && kind == "" || kind != "sync" && text.Length > 16000 || kind.Length > 10 || chat.Length > 60 || questions.Count > 5) { No(s, 400); return; }
+        if (text == "" && kind == "" || kind != "sync" && kind != "hear" && text.Length > 16000 || kind.Length > 10 || chat.Length > 60 || questions.Count > 5) { No(s, 400); return; }
         foreach (string old in answers.Where(x => DateTime.UtcNow - x.Value.at > TimeSpan.FromHours(1)).Select(x => x.Key).ToArray()) answers.Remove(old);
         if (!answers.ContainsKey(id)) { answers[id] = new Answer(); questions.Enqueue(new Dictionary<string, object> { { "id", id }, { "text", text }, { "fresh", S(q, "fresh") == "True" }, { "kind", kind }, { "chat", chat } }); }
       }

@@ -1,0 +1,48 @@
+name: Android app
+on:
+  push: { branches: [android] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs: { signed: '${{ steps.build.outputs.signed }}' }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      # The owner's own key. Without it the app is only for testing: later versions could not be installed over it.
+      - env: { K: '${{ secrets.ANDROID_KEY }}' }
+        run: |
+          if [ -n "$K" ]; then echo "$K" | base64 -d > "$RUNNER_TEMP/key.p12"; export SAGI_KEY_FILE="$RUNNER_TEMP/key.p12" SAGI_KEY_PASS=sagi-android; echo "signed=yes" >> "$GITHUB_OUTPUT"; fi
+          tests/android.sh; rm -f "$RUNNER_TEMP/key.p12"
+        id: build
+      - uses: actions/upload-artifact@v4
+        with: { name: Sagi-Android, path: /tmp/apk/Sagi-Android.apk }
+  test:
+    if: ${{ !contains(github.event.head_commit.message, 'quick') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: tests/android.sh test
+  # A test version: anyone can download it, but Sagi on the computer does not see it as an update.
+  publish:
+    needs: [apk, test]
+    if: ${{ !cancelled() && needs.apk.outputs.signed == 'yes' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}', V: '1.00' }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v5
+        with: { name: Sagi-Android, path: got }
+      - run: |
+          gh release view android-$V -R $R > /dev/null 2>&1 || gh release create android-$V -R $R --target "$GITHUB_SHA" --prerelease --latest=false --title "Sagi for Android $V (test version)" --notes-file docs/android.md
+          gh release upload android-$V got/Sagi-Android.apk -R $R --clobber

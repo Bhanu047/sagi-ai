@@ -1,0 +1,5 @@
+<resources>
+    <color name="paper">#f6f5ee</color><color name="night">#14173a</color>
+    <string name="talk">Talk to Sagi</string>
+    <style name="Sagi" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/paper</item><item name="android:colorAccent">#cda53a</item><item name="android:statusBarColor">#00000000</item><item name="android:navigationBarColor">#00000000</item></style>
+</resources>
