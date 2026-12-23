@@ -1,12 +1,14 @@
 # Starts the Sagi app: a tiny web server that only this PC can reach, and the app window.
-param([switch]$NoWindow, [switch]$Background, [int]$IdleSeconds = 900)
+param([switch]$NoWindow, [switch]$Background, [switch]$FromApp, [int]$IdleSeconds = 900)
 $ErrorActionPreference = 'Stop'
 $url  = 'http://localhost:8765/'
 $www  = Join-Path $PSScriptRoot 'www'
 $types = @{ '.html'='text/html; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml'; '.woff2'='font/woff2'; '.mjs'='text/javascript; charset=utf-8'; '.wasm'='application/wasm' }
 
 function Open-Sagi {
-  if ($NoWindow -or $Background) { return }
+  if ($NoWindow -or $Background -or $FromApp) { return }
+  $own = Join-Path $PSScriptRoot 'Sagi.exe'
+  if (Test-Path $own) { Start-Process $own; return }
   $browsers = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")
   $b = $browsers | Where-Object { Test-Path $_ } | Select-Object -First 1
   if ($b) {

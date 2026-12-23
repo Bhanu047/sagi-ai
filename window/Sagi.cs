@@ -1,0 +1,216 @@
+// Sagi's own window for Windows. The page fills the whole window, so there is no separate title bar.
+// install.ps1 builds this into Sagi.exe on your computer.
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+[assembly: System.Reflection.AssemblyTitle("Sagi AI")]
+[assembly: System.Reflection.AssemblyProduct("Sagi AI")]
+
+static class Program {
+  public const string Url = "http://localhost:8765/";
+  public static string Folder = AppDomain.CurrentDomain.BaseDirectory;
+
+  [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("shell32")] static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);
+
+  [STAThread]
+  static void Main() {
+    bool first;
+    using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SagiAI.Show", out first)) {
+      if (!first) { show.Set(); return; }
+      try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
+      SetCurrentProcessExplicitAppUserModelID("SagiAI");
+      Application.EnableVisualStyles();
+      Application.SetCompatibleTextRenderingDefault(false);
+      StartHelper();
+      SagiWindow w = new SagiWindow();
+      ThreadPool.RegisterWaitForSingleObject(show, delegate { try { w.BeginInvoke((Action)w.Front); } catch { } }, null, -1, false);
+      Application.Run(w);
+    }
+  }
+
+  static void StartHelper() {
+    ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell\\v1.0\\powershell.exe"),
+      "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"" + Path.Combine(Folder, "start.ps1") + "\" -FromApp");
+    i.UseShellExecute = false; i.CreateNoWindow = true;
+    Process.Start(i);
+  }
+
+  public static bool HelperReady() {
+    try {
+      HttpWebRequest r = (HttpWebRequest)WebRequest.Create(Url + "ping");
+      r.Proxy = null; r.Timeout = 1500;
+      using (StreamReader s = new StreamReader(r.GetResponse().GetResponseStream())) return s.ReadToEnd() == "sagi-ok";
+    } catch { return false; }
+  }
+}
+
+class SagiWindow : Form {
+  readonly WebView2 view = new WebView2();
+  readonly Caption caption;
+  readonly Label waiting = new Label();
+
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
+  [DllImport("user32")] static extern bool ReleaseCapture();
+  [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32")] static extern int GetSystemMetrics(int i);
+  [DllImport("dwmapi")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
+  [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int size);
+
+  public SagiWindow() {
+    Text = "Sagi AI";
+    AutoScaleMode = AutoScaleMode.Dpi;
+    BackColor = Color.FromArgb(0xf6, 0xf5, 0xee);
+    StartPosition = FormStartPosition.CenterScreen;
+    float k = DeviceDpi / 96f;
+    Rectangle area = Screen.PrimaryScreen.WorkingArea;
+    Size = new Size(Math.Min((int)(1200 * k), area.Width - 40), Math.Min((int)(840 * k), area.Height - 40));
+    MinimumSize = new Size((int)(420 * k), (int)(520 * k));
+    try { Icon = new Icon(Path.Combine(Program.Folder, "sagi.ico")); } catch { }
+    waiting.Text = "Sagi is waking up..."; waiting.Dock = DockStyle.Fill; waiting.TextAlign = ContentAlignment.MiddleCenter;
+    waiting.Font = new Font("Segoe UI", 13f); waiting.ForeColor = Color.FromArgb(0x5f, 0x63, 0x80);
+    view.Visible = false; view.DefaultBackgroundColor = BackColor;
+    caption = new Caption(this);
+    Controls.Add(caption); Controls.Add(waiting); Controls.Add(view);
+    caption.BringToFront();
+    Load += async delegate { await Begin(); };
+  }
+
+  async Task Begin() {
+    try {
+      CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+      CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "window-data"), o);
+      Task<bool> helper = Task.Run((Func<bool>)delegate { for (int i = 0; i < 100; i++) { if (Program.HelperReady()) return true; Thread.Sleep(200); } return false; });
+      await view.EnsureCoreWebView2Async(env);
+      CoreWebView2 c = view.CoreWebView2;
+      c.Settings.IsStatusBarEnabled = false;
+      c.Settings.AreDefaultContextMenusEnabled = true;
+      c.Settings.AreDevToolsEnabled = false;
+      c.Settings.IsSwipeNavigationEnabled = false;
+      try { c.Settings.IsNonClientRegionSupportEnabled = true; } catch { }
+      // Only Sagi's own page gets the microphone. Everything else is asked or refused as usual.
+      c.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) {
+        if (Mine(e.Uri) && (e.PermissionKind == CoreWebView2PermissionKind.Microphone || e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead)) e.State = CoreWebView2PermissionState.Allow;
+      };
+      c.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; Outside(e.Uri); };
+      c.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { if (!Mine(e.Uri)) { e.Cancel = true; if (e.IsUserInitiated) Outside(e.Uri); } };
+      c.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs e) { if (Mine(e.Source)) Message(e.TryGetWebMessageAsString()); };
+      c.NavigationCompleted += delegate { waiting.Visible = false; view.Visible = true; Fit(); view.Focus(); };
+      if (!await helper) { waiting.Text = "Sagi could not start. Please run the setup again."; return; }
+      c.Navigate(Program.Url);
+    } catch (Exception e) {
+      // No WebView2 on this computer: use the browser instead.
+      waiting.Text = "Opening Sagi in your browser...\n" + e.Message;
+      Process.Start(new ProcessStartInfo(Program.Url) { UseShellExecute = true });
+    }
+  }
+
+  static bool Mine(string uri) { return uri != null && (uri == Program.Url || uri.StartsWith(Program.Url, StringComparison.Ordinal)); }
+  static void Outside(string uri) {
+    Uri u;
+    if (Uri.TryCreate(uri, UriKind.Absolute, out u) && (u.Scheme == "https" || u.Scheme == "http")) Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+  }
+
+  // The page says which color is behind the window buttons.
+  void Message(string m) {
+    if (m == null || !m.StartsWith("bar:")) return;
+    string[] p = m.Substring(4).Split(',');
+    try { caption.Paint(ColorTranslator.FromHtml(p[0]), ColorTranslator.FromHtml(p[1])); BackColor = caption.BackColor; } catch { return; }
+    int dark = caption.BackColor.GetBrightness() < 0.5f ? 1 : 0;
+    DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+  }
+
+  public void Front() { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); BringToFront(); }
+
+  void Fit() {
+    Rectangle r = ClientRectangle;
+    view.Bounds = r;
+    float k = DeviceDpi / 96f;
+    caption.Bounds = new Rectangle(r.Right - (int)(138 * k), 0, (int)(138 * k), (int)(40 * k));
+    caption.BringToFront();
+    caption.Invalidate();
+  }
+  protected override void OnResize(EventArgs e) { base.OnResize(e); if (caption != null) Fit(); }
+
+  protected override void OnHandleCreated(EventArgs e) {
+    base.OnHandleCreated(e);
+    MARGINS m = new MARGINS(); m.T = 1;
+    DwmExtendFrameIntoClientArea(Handle, ref m);
+    SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x27); // apply the frame change
+  }
+
+  protected override void WndProc(ref Message m) {
+    // Keep Windows' own edges, shadow and snapping, but give the title bar's space to the page.
+    if (m.Msg == 0x83 && m.WParam != IntPtr.Zero) {
+      int top = Marshal.ReadInt32(m.LParam, 4);
+      base.WndProc(ref m);
+      if (IsZoomed(Handle)) top += GetSystemMetrics(33) + GetSystemMetrics(92);
+      Marshal.WriteInt32(m.LParam, 4, top);
+      m.Result = IntPtr.Zero;
+      return;
+    }
+    base.WndProc(ref m);
+  }
+}
+
+// Minimize, maximize and close, drawn in the page's colors.
+class Caption : Control {
+  readonly Form owner;
+  int over = -1;
+  Color ink = Color.FromArgb(0x1c, 0x1f, 0x44);
+
+  public Caption(Form f) {
+    owner = f;
+    SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+    SetStyle(ControlStyles.Selectable, false);
+    BackColor = f.BackColor;
+    AccessibleName = "Window buttons";
+  }
+  public void Paint(Color back, Color fore) { BackColor = back; ink = fore; Invalidate(); }
+
+  int At(int x) { return Math.Min(2, Math.Max(0, x * 3 / Math.Max(1, Width))); }
+  protected override void OnMouseMove(MouseEventArgs e) { int n = At(e.X); if (n != over) { over = n; Invalidate(); } }
+  protected override void OnMouseLeave(EventArgs e) { over = -1; Invalidate(); }
+  protected override void OnMouseUp(MouseEventArgs e) {
+    if (e.Button != MouseButtons.Left || !ClientRectangle.Contains(e.Location)) return;
+    int n = At(e.X); over = -1; Invalidate();
+    if (n == 0) owner.WindowState = FormWindowState.Minimized;
+    else if (n == 1) owner.WindowState = owner.WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+    else owner.Close();
+  }
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics;
+    g.Clear(BackColor);
+    float w = Width / 3f, k = DeviceDpi / 96f, s = 5f * k;
+    for (int i = 0; i < 3; i++) {
+      Color c = ink;
+      if (i == over) {
+        using (SolidBrush b = new SolidBrush(i == 2 ? Color.FromArgb(0xc4, 0x2b, 0x1c) : Color.FromArgb(26, ink))) g.FillRectangle(b, i * w, 0, w, Height);
+        if (i == 2) c = Color.White;
+      }
+      float x = (float)Math.Round(i * w + w / 2), y = (float)Math.Round(Height / 2f);
+      using (Pen p = new Pen(c, Math.Max(1f, k))) {
+        if (i == 0) g.DrawLine(p, x - s, y, x + s, y);
+        else if (i == 1) {
+          if (owner.WindowState == FormWindowState.Maximized) {
+            g.DrawRectangle(p, x - s, y - s + 2 * k, 2 * s - 2 * k, 2 * s - 2 * k);
+            g.DrawLines(p, new PointF[] { new PointF(x - s + 2 * k, y - s + 2 * k), new PointF(x - s + 2 * k, y - s), new PointF(x + s, y - s), new PointF(x + s, y + s - 2 * k), new PointF(x + s - 2 * k, y + s - 2 * k) });
+          } else g.DrawRectangle(p, x - s, y - s, 2 * s, 2 * s);
+        } else { g.SmoothingMode = SmoothingMode.AntiAlias; g.DrawLine(p, x - s, y - s, x + s, y + s); g.DrawLine(p, x - s, y + s, x + s, y - s); g.SmoothingMode = SmoothingMode.None; }
+      }
+    }
+  }
+}

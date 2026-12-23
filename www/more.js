@@ -149,7 +149,7 @@ const More=(()=>{
   $('suggest').checked=set.suggest;$('suggest').onchange=e=>{set.suggest=e.target.checked;saveSet()};
   $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?'on':'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});
-  tick();sync();setInterval(tick,3000)}
+  tick();sync();setInterval(tick,3000);edge()}
  return{when,local,search,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
 })();
 More.start();draw();check();warm();sweep();$('box').focus();

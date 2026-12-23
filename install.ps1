@@ -5,11 +5,37 @@ $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 # Stop an older copy of Sagi's helper so the new one is used.
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*$here\start.ps1*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
+# Close the open Sagi window, so its files can be replaced.
+Get-Process -Name Sagi -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$here\Sagi.exe" } | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like "*$here\data*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 700
+
+# Build Sagi's own window from window\Sagi.cs. If this computer can't, Sagi opens in a browser window instead.
+$exe = "$here\Sagi.exe"
+try {
+  Copy-Item "$here\window\*.dll" $here -Force
+  if (Test-Path $exe) { Remove-Item $exe -Force }
+  $refs = "$here\Microsoft.Web.WebView2.Core.dll", "$here\Microsoft.Web.WebView2.WinForms.dll", 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll'
+  $c = New-Object System.CodeDom.Compiler.CompilerParameters
+  $c.GenerateExecutable = $true; $c.OutputAssembly = $exe
+  $refs | ForEach-Object { $null = $c.ReferencedAssemblies.Add($_) }
+  $c.CompilerOptions = "/target:winexe /optimize /platform:x64 /win32icon:`"$here\sagi.ico`""
+  $r = (New-Object Microsoft.CSharp.CSharpCodeProvider).CompileAssemblyFromFile($c, "$here\window\Sagi.cs")
+  if ($r.Errors.HasErrors) { throw (($r.Errors | Where-Object { -not $_.IsWarning } | Select-Object -First 3) -join "`n") }
+  # Bring the chats from the older browser window along, once.
+  $old = "$here\data\Default"; $new = "$here\window-data\EBWebView\Default"
+  if ((Test-Path "$old\Local Storage") -and -not (Test-Path "$new\Local Storage")) {
+    $null = New-Item $new -ItemType Directory -Force
+    foreach ($d in 'Local Storage', 'IndexedDB') { if (Test-Path "$old\$d") { Copy-Item "$old\$d" $new -Recurse -Force } }
+    Write-Host 'Moved your chats to the new window.'
+  }
+} catch { Write-Host "The new window could not be built, so Sagi will open in a browser window. $($_.Exception.Message)" -ForegroundColor Yellow; Remove-Item $exe -ErrorAction SilentlyContinue }
+
 $shell = New-Object -ComObject WScript.Shell
 foreach ($dir in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
   $s = $shell.CreateShortcut((Join-Path $dir 'Sagi AI.lnk'))
-  $s.TargetPath = $ps
-  $s.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$here\start.ps1`""
+  if (Test-Path $exe) { $s.TargetPath = $exe; $s.Arguments = '' }
+  else { $s.TargetPath = $ps; $s.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$here\start.ps1`"" }
   $s.WorkingDirectory = $here
   $s.IconLocation = "$here\sagi.ico"
   $s.WindowStyle = 7
@@ -50,4 +76,5 @@ if ($bad) { Write-Host 'A voice download did not finish. Sagi still works for ty
 else { Write-Host 'Voice is ready.' }
 if ($env:SAGI_NO_OPEN) { exit 0 }
 Write-Host 'Opening Sagi...'
-Start-Process $ps -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$here\start.ps1`""
+if (Test-Path $exe) { Start-Process $exe }
+else { Start-Process $ps -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$here\start.ps1`"" }

@@ -1,0 +1,44 @@
+name: Window
+on:
+  push: { branches: [own-window] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env: { SAGI_NO_OPEN: "1" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: An older Sagi with a saved chat, in the browser window
+        shell: powershell
+        run: |
+          $d = "$env:LOCALAPPDATA\Sagi"; New-Item $d -ItemType Directory -Force | Out-Null
+          Copy-Item .\* $d -Recurse -Force
+          Set-Content "$d\www\seed.html" '<script>localStorage.setItem("sagi.settings",JSON.stringify({name:"Bhanu",fem:2,voice:"k:2",speed:90,notes:["old note"]}));localStorage.setItem("sagi.chat.old1",JSON.stringify({id:"old1",title:"My older chat",t:Date.now(),m:[{r:"user",c:"hello"},{r:"assistant",c:"Hi Bhanu"}]}))</script>'
+          Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File `"$d\start.ps1`" -NoWindow" -WindowStyle Hidden; Start-Sleep 6
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          Start-Process $edge "--app=http://localhost:8765/seed.html","--user-data-dir=`"$d\data`"","--no-first-run"; Start-Sleep 12
+      - name: Update it
+        shell: powershell
+        run: |
+          # The big voice files are not needed for this check.
+          $f = "$env:LOCALAPPDATA\Sagi\install.ps1"; $t = Get-Content $f -Raw
+          $t = $t -replace '(?s)foreach \(\$f in \$files\) \{.*?\n\}\r?\n', ''; Set-Content $f $t
+          powershell -ExecutionPolicy Bypass -File $f
+          if (-not (Test-Path "$env:LOCALAPPDATA\Sagi\Sagi.exe")) { throw 'no window was built' }
+      - name: Look at the window
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System;using System.Runtime.InteropServices;public class U{[DllImport("user32")]public static extern bool SetCursorPos(int x,int y);[DllImport("user32")]public static extern void mouse_event(uint f,int x,int y,uint d,UIntPtr e);[DllImport("user32")]public static extern bool GetWindowRect(IntPtr h,out R r);public struct R{public int L,T,Rt,B;}public static void Click(int x,int y){SetCursorPos(x,y);System.Threading.Thread.Sleep(150);mouse_event(2,0,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(60);mouse_event(4,0,0,0,UIntPtr.Zero);}public static void Drag(int x,int y,int a,int b){SetCursorPos(x,y);System.Threading.Thread.Sleep(150);mouse_event(2,0,0,0,UIntPtr.Zero);for(int i=1;i<=10;i++){SetCursorPos(x+a*i/10,y+b*i/10);System.Threading.Thread.Sleep(40);}mouse_event(4,0,0,0,UIntPtr.Zero);}}'
+          function Shot($n) { $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $m=New-Object IO.MemoryStream; $e=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq 'image/jpeg'}; $p=New-Object Drawing.Imaging.EncoderParameters 1; $p.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),70L; $i.Save($m,$e,$p); $s=[Convert]::ToBase64String($m.ToArray()); Write-Host "IMG-BEGIN $n"; for($k=0;$k -lt $s.Length;$k+=2000){Write-Host ('IMG:'+$s.Substring($k,[Math]::Min(2000,$s.Length-$k)))}; Write-Host 'IMG-END' }
+          function Rect { $r=New-Object U+R; [void][U]::GetWindowRect((Get-Process Sagi).MainWindowHandle,[ref]$r); $r }
+          Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe"; Start-Sleep 15
+          $r = Rect; "window $($r.L),$($r.T) to $($r.Rt),$($r.B)"; Shot 'home'
+          Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe"; Start-Sleep 2; "copies running: $(@(Get-Process Sagi).Count)"
+          [U]::Drag($r.L+600,$r.T+18,30,-15); Start-Sleep 1; $q = Rect; "moved by $($q.L-$r.L),$($q.T-$r.T)"
+          $hide = $q.L+8+246; [U]::Click($hide,$q.T+44); Start-Sleep 1; Shot 'nosidebar'
+          [U]::Click($q.Rt-8-69,$q.T+20); Start-Sleep 2; "maximized: $((Rect).L),$((Rect).T)"; Shot 'max'
+          $q = Rect; [U]::Click($q.Rt-8-69,$q.T+28); Start-Sleep 1; $q = Rect; [U]::Click($q.Rt-8-23,$q.T+20); Start-Sleep 2; "after close: $(@(Get-Process Sagi -ErrorAction SilentlyContinue).Count)"
