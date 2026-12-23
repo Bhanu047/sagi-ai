@@ -36,6 +36,7 @@ type answer struct {
 	Did  string `json:"did"`
 	Done bool   `json:"done"`
 	Chat string `json:"chat"`
+	Ask  any    `json:"ask"` // a question with Yes and No
 	at   time.Time
 }
 
@@ -281,6 +282,7 @@ func phoneLocal(path string, b []byte) (any, error) {
 		var a struct {
 			ID, Text, Did, Chat string
 			Done                bool
+			Ask                 any
 		}
 		if err := json.Unmarshal(b, &a); err != nil {
 			return nil, err
@@ -288,7 +290,7 @@ func phoneLocal(path string, b []byte) (any, error) {
 		phoneMu.Lock()
 		defer phoneMu.Unlock()
 		if x := answers[a.ID]; x != nil {
-			x.N, x.Text, x.Did, x.Chat, x.Done = x.N+1, a.Text, a.Did, a.Chat, a.Done
+			x.N, x.Text, x.Did, x.Chat, x.Done, x.Ask = x.N+1, a.Text, a.Did, a.Chat, a.Done, a.Ask
 		}
 		return map[string]any{"ok": true}, nil
 	}

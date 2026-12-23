@@ -85,7 +85,7 @@ Web search needs a free Ollama account. Ask Sagi something about today, then pre
 
 ## Your phone
 
-Open **Sagi on my phone** in the sidebar, press **Turn on** and scan the code with your phone. The phone talks straight to your computer over your home Wi-Fi, and needs the secret key inside the code. From the phone, Sagi can read and look things up. Sending, changing and deleting still need your **Yes** at the computer.
+Open **Sagi on my phone** in the sidebar, press **Turn on** and scan the code with your phone. The phone talks straight to your computer over your home Wi-Fi, and needs the secret key inside the code. Simple things, like opening a website, ask for a **Yes** on the phone. Sending, moving and deleting need your **Yes** at the computer.
 
 To use it away from home, install the free app [Tailscale](https://tailscale.com) on both devices. Sagi then shows a second code that works from anywhere, encrypted.
 
