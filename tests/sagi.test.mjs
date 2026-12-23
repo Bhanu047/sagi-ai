@@ -222,3 +222,12 @@ test('misheard words are put right', () => {
   for (const [a, b] of Object.entries(h)) assert.equal(Act.heard(a), b);
   assert.equal(Act.decide('Yes, okay, say it.'), true);
 });
+
+test('questions about the version of Sagi', () => {
+  for (const t of ['What is the current update name?', 'Uh the version of Saghi.', 'What version are you?', 'which version of sagi', 'are you up to date', 'is there a new update?', "what's your version"]) assert.match(More.local(t) || '', /version/, t);
+  for (const t of ['what is the current version of python', 'which version of windows do I have', 'update my resume', 'what is the latest update on the war', 'is there any news']) assert.equal(More.local(t), null, t);
+});
+test('a misheard yes while a question is open', () => {
+  for (const t of ['S Reddit.', 'Yes, read it.', 'yes edit', 'No, I told Yes, read it, not edit.']) assert.equal(Act.decide(Act.reply(t)), true, t);
+  assert.equal(Act.decide(Act.reply('non')), false); assert.equal(Act.decide(Act.reply('look on Reddit for it')), null);
+});

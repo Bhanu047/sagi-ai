@@ -432,6 +432,10 @@ func act(op string, body []byte) ([]byte, error) {
 			return nil, errors.New("Your Mac could not open it.")
 		}
 		return done("")
+	case "page":
+		return readPage(a.URL)
+	case "render":
+		return render(a.URL)
 	case "song":
 		return songs(a.Words)
 	case "tree":

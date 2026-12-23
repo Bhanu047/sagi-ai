@@ -22,9 +22,9 @@ jobs:
         shell: bash
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper.log 2>&1 &
-          node tests/check-voices.mjs || { cat helper.log; exit 1; }
+          node tests/check-page.mjs && node tests/check-voices.mjs || { cat helper.log; exit 1; }
       - if: runner.os == 'macOS'
         run: |
           ./install.sh
           "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
-          node tests/check-voices.mjs || { cat helper.log; exit 1; }
+          node tests/check-page.mjs && node tests/check-voices.mjs || { cat helper.log; exit 1; }

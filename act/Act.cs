@@ -40,6 +40,8 @@ public static class SagiAct {
       case "read": return Read(Resolve(S(a, "path")));
       case "open": return Open(Resolve(S(a, "path")));
       case "web": return Web(S(a, "url"), S(a, "browser"));
+      case "page": return WebPage(S(a, "url"));
+      case "render": return Render(S(a, "url"));
       case "write": return Write(Resolve(S(a, "path")), Convert.FromBase64String(S(a, "data")), S(a, "replace") == "True");
       case "move": return Move(Resolve(S(a, "path")), Resolve(S(a, "to")));
       case "trash": { string p = Resolve(S(a, "path")); Own(p); Bin(p); return Ok(p); }
@@ -286,6 +288,51 @@ public static class SagiAct {
     }
     Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
     return Out(new { ok = true });
+  }
+  // ---- reading a web page. Only the public internet: never this computer, the router or anything else at home.
+  static Uri Public(string url) {
+    Uri u;
+    if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("That is not a website address.");
+    IPAddress[] l; try { l = Dns.GetHostAddresses(u.DnsSafeHost); } catch { throw new Exception("There is no website at " + u.Host + ". The name may be spelled in another way. Search for the right address."); }
+    foreach (IPAddress ip in l) if (AtHome(ip)) throw new Exception("Sagi only reads websites on the public internet.");
+    return u;
+  }
+  static bool AtHome(IPAddress ip) {
+    byte[] b = ip.GetAddressBytes();
+    if (b.Length == 16) { if (b[0] == 0 && b[1] == 0 && b[10] == 255 && b[11] == 255) b = new[] { b[12], b[13], b[14], b[15] }; else return IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.IPv6Any) || (b[0] & 0xFE) == 0xFC || (b[0] == 0xFE && (b[1] & 0xC0) == 0x80); }
+    return b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] == 169 && b[1] == 254 || b[0] == 172 && b[1] >= 16 && b[1] < 32 || b[0] == 192 && b[1] == 168 || b[0] == 100 && b[1] >= 64 && b[1] < 128 || b[0] >= 224;
+  }
+  static byte[] WebPage(string url) {
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+    for (int hop = 0; hop < 6; hop++) {
+      Uri u = Public(url); HttpWebRequest q = (HttpWebRequest)WebRequest.Create(u);
+      q.Timeout = q.ReadWriteTimeout = 15000; q.AllowAutoRedirect = false; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+      q.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Sagi"; q.Accept = "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5"; q.Headers["Accept-Language"] = "en-US,en;q=0.8";
+      HttpWebResponse w;
+      try { w = (HttpWebResponse)q.GetResponse(); } catch (WebException e) { HttpWebResponse r = e.Response as HttpWebResponse; if (r == null) throw new Exception("The website did not answer."); int c = (int)r.StatusCode; r.Close(); throw new Exception(c == 404 ? "That page does not exist." : "The website did not let Sagi in (" + c + ")."); }
+      using (w) {
+        string to = w.Headers["Location"]; if ((int)w.StatusCode >= 300 && (int)w.StatusCode < 400 && to != null) { url = new Uri(u, to).AbsoluteUri; continue; }
+        if (!Regex.IsMatch(w.ContentType ?? "", "text/|html|xml|json", RegexOptions.IgnoreCase)) throw new Exception("That address is a file, not a page.");
+        MemoryStream m = new MemoryStream(); byte[] part = new byte[65536];
+        using (Stream i = w.GetResponseStream()) for (int n; m.Length < 4000000 && (n = i.Read(part, 0, part.Length)) > 0;) m.Write(part, 0, n);
+        byte[] b = m.ToArray(); string head = Encoding.ASCII.GetString(b, 0, Math.Min(b.Length, 2048)), name = Regex.Match(w.ContentType + " " + head, "charset=[\"']?([\\w-]+)", RegexOptions.IgnoreCase).Groups[1].Value; Encoding e = Utf8; try { if (name != "") e = Encoding.GetEncoding(name); } catch { }
+        return Out(new { url = u.AbsoluteUri, html = e.GetString(b) });
+      }
+    }
+    throw new Exception("The website keeps sending Sagi to another address.");
+  }
+  // Some websites are empty until a browser has run them. The computer's own browser does that, without a window and without the owner's sign-ins.
+  static byte[] Render(string url) {
+    Uri u = Public(url); string exe = Browser("edge") ?? Browser("chrome") ?? Browser("brave"); if (exe == null) throw new Exception("No browser was found.");
+    string dir = Path.Combine(Path.GetTempPath(), "sagi-page-" + Guid.NewGuid().ToString("N"));
+    try {
+      ProcessStartInfo i = new ProcessStartInfo(exe, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --mute-audio --user-data-dir=\"" + dir + "\" --virtual-time-budget=9000 --timeout=15000 --dump-dom \"" + u.AbsoluteUri.Replace("\"", "%22") + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+      using (Process p = Process.Start(i)) {
+        System.Threading.Tasks.Task<string> o = p.StandardOutput.ReadToEndAsync(); p.ErrorDataReceived += delegate { }; p.BeginErrorReadLine();
+        if (!o.Wait(28000)) { try { p.Kill(); } catch { } throw new Exception("The page took too long."); }
+        return Out(new { url = u.AbsoluteUri, html = o.Result.Length > 4000000 ? o.Result.Substring(0, 4000000) : o.Result });
+      }
+    } finally { for (int k = 0; k < 5; k++) try { if (Directory.Exists(dir)) Directory.Delete(dir, true); break; } catch { System.Threading.Thread.Sleep(300); } }
   }
   static byte[] Write(string p, byte[] b, bool replace) {
     if (!Creatable.Contains(Ext(p))) throw new Exception("Sagi can make Word (.docx), text (.txt, .md), table (.csv) and .json files.");
