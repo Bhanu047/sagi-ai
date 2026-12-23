@@ -164,8 +164,8 @@ function edge(){if(!shell)return;const c=getComputedStyle(document.documentEleme
 if(shell){new MutationObserver(edge).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});new MutationObserver(edge).observe($('cv'),{attributes:true,attributeFilter:['open']})}
 $('scroll').onclick=()=>document.body.classList.remove('nav');
 $('think').checked=set.think;$('think').onchange=e=>{set.think=e.target.checked;saveSet()};
-$('box').oninput=grow;$('box').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!job)$('form').requestSubmit()}};
-$('form').onsubmit=e=>{e.preventDefault();if(job){hush();return job.ctl.abort()}let v=$('box').value.trim();if(pend.some(f=>f.busy))return toast('Sagi is still reading the file. One moment.');if(!v&&pend.length)v=pend.every(f=>f.pic&&!/\.pdf$/i.test(f.name))?(pend.length>1?'What is in these pictures?':'What is in this picture?'):pend.length>1?'What are these files about? Give me the main points of each.':'What is this file about? Give me the main points.';if(!v)return;$('box').value='';grow();send(v)};
+$('box').oninput=grow;$('box').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!job||Act.asking)$('form').requestSubmit()}};
+$('form').onsubmit=e=>{e.preventDefault();if(Act.asking&&$('box').value.trim()){const t=$('box').value.trim();$('box').value='';grow();const bad=Act.answer(t);if(bad)toast(bad);return}if(job){hush();return job.ctl.abort()}let v=$('box').value.trim();if(pend.some(f=>f.busy))return toast('Sagi is still reading the file. One moment.');if(!v&&pend.length)v=pend.every(f=>f.pic&&!/\.pdf$/i.test(f.name))?(pend.length>1?'What is in these pictures?':'What is in this picture?'):pend.length>1?'What are these files about? Give me the main points of each.':'What is this file about? Give me the main points.';if(!v)return;$('box').value='';grow();send(v)};
 $('startTalk').onclick=()=>converse();
 document.querySelectorAll('.starts button[data-t]').forEach(b=>b.onclick=()=>{$('box').value=b.dataset.t;grow();$('box').focus()});
 addEventListener('pagehide',()=>{if(job&&!job.gone){const c=structuredClone(job.chat),m=c.m.at(-1);delete m.live;m.stop=true;saveChat(c)}});
@@ -208,8 +208,8 @@ function mic(t,on){if(conv)cvShow(on?'listen':'think',on?'Listening':t==='Writin
 function wav(f){const b=new ArrayBuffer(44+f.length*2),d=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');d.setUint32(4,36+f.length*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,RATE,true);d.setUint32(28,RATE*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,f.length*2,true);for(let i=0;i<f.length;i++)d.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);return b}
 // Cut long speech into pieces under 28 seconds, at the quietest moment.
 function pieces(f){const out=[];let s=0;const M=28*RATE,W=RATE/10;while(f.length-s>M){let best=Infinity,at=s+M;for(let p=s+M*.6;p+W<=s+M;p+=W){let e=0;p=Math.floor(p);for(let i=p;i<p+W;i++)e+=f[i]*f[i];if(e<best){best=e;at=p+W/2}}out.push(f.subarray(s,at));s=at}out.push(f.subarray(s));return out}
-async function listen(){
- if(rec)return rec.stop();if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job)return toast('Wait for Sagi to finish, or press Stop.');hush();
+async function listen(only){
+ if(rec)return rec.stop();if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job&&!Act.asking)return toast('Wait for Sagi to finish, or press Stop.');if(Act.asking)only=true;hush();
  mic('Starting...');rec={stop(){this.off=true}};const me=rec,slow=cur?.mode==='interview';let stream,ctx,tick;
  try{
   const st=await fetch('/voice').then(r=>r.ok?r.text():'missing').catch(()=>'off');
@@ -240,10 +240,11 @@ async function listen(){
   if(conv&&(!text||(loud<6&&/^(thank you|thanks|thanks for watching|you|bye)[.! ]*$/i.test(text))))return'quiet';
   if(conv&&Wake.bye(text))text='Bye Sagi';
   if(!text)throw Error('I could not understand that. Please try again.');
+  if(only){if(conv)$('cvYou').textContent=text;const bad=Act.asking?Act.answer(text):null;if(bad&&!conv)toast(bad);return bad?{bad}:'said'}
   const typed=$('box').value.trim();$('box').value='';grow();if(conv){$('cvYou').textContent=text;$('cvSagi').textContent='';if(BYE.test(text))return'bye'}send((typed?typed+' ':'')+text,true);return'sent';
  }catch(e){toast(e.name==='NotAllowedError'?'Please allow the microphone for Sagi, then try again.':e.name==='NotFoundError'?'No microphone found. Plug one in and try again.':e.message);return'error'}
  finally{clearInterval(tick);stream?.getTracks().forEach(t=>t.stop());ctx?.close();rec=null;mic('Speak')}}
-$('mic').onclick=listen;
+$('mic').onclick=()=>listen();
 
 // ---- Conversation mode: listen, answer, listen again.
 const BYE=/^(ok(ay)?[,. ]+|thank(s| you)[,. ]+|no[,. ]+)*(bye|bye[ -]?bye|good ?bye|stop|stop listening|end|end (the )?conversation|that'?s all|good night)([,. ]+(sagi|bye|now|for now|thanks|thank you))*[.! ]*$/i;
@@ -258,10 +259,17 @@ async function converse(first){
   if(r==='bye'){cvShow('speak','Goodbye');const t='Bye'+(set.name?' '+set.name:'')+'. Talk to you soon.';$('cvSagi').textContent=t;say(t);await wait(300);while(live()&&busy())await wait(120);break}
   if(r==='quiet'){if(++quiet>=2){toast('Conversation ended because it was quiet.');break}continue}
   if(r!=='sent')continue;quiet=0;
-  cvShow('think','Thinking...');while(live()&&busy()){if(snd||synth?.speaking)cvShow('speak','Speaking');else if(Act.asking){cvShow('think','Please press Yes or No');$('cvSagi').textContent=''}else if(job&&!queue.length)cvShow('think','Thinking...');await wait(120)}
+  cvShow('think','Thinking...');while(live()&&busy()){if(snd||synth?.speaking)cvShow('speak','Speaking');else if(Act.asking){if(await cvYes(live)===false)return cvEnd()}else if(job&&!queue.length)cvShow('think','Thinking...');await wait(120)}
   const last=cur?.m.at(-1);if(live()&&last?.err){toast(last.err);break}
   await wait(120)}
  if(live())cvEnd()}
+// Sagi asks aloud and listens for the Yes. The buttons work too.
+async function cvYes(live){
+ const c=Act.asking,here=()=>live()&&Act.asking===c;$('cvSagi').textContent='';let ask=c.question;
+ for(let quiet=0;here();){
+  if(ask){cvShow('speak','Yes or no?');say(ask);ask='';while(here()&&(snd||player.on||queue.length||synth?.speaking||synth?.pending))await wait(100);if(!here())return hush()}
+  const r=await listen(true);if(!here())return;
+  if(r==='error'||r===undefined)return false;if(r==='quiet'){if(++quiet===2)ask='Please say yes or no.';if(quiet>4){while(here()){cvShow('think','Say or press Yes or No');await wait(300)}return}}else if(r?.bad){quiet=0;ask=r.bad}}}
 function cvEnd(){if(!conv)return;conv=null;hush();job?.ctl.abort();rec?.cancel?rec.cancel():rec?.stop();if($('cv').open)$('cv').close();$('box').focus();More.finish()}
 $('conv').onclick=()=>converse();$('cvEnd').onclick=cvEnd;$('cv').addEventListener('cancel',e=>{e.preventDefault();cvEnd()});
 $('cvTap').onclick=()=>{if($('cv').dataset.s==='listen')return rec?.stop();hush();job?.ctl.abort()};

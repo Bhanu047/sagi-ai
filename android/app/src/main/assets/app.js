@@ -99,7 +99,7 @@ async function send(said, spoken) {
   question(null); job = null; if (S.set.dropped[c.id]) return; Object.assign(msg, { c: out.c, did: j.stopped ? 'Stopped' : out.did || '' }); c.t = Date.now(); S.put(c); if (chat.id === c.id) { chat = c; draw(); }
   if ((spoken || S.set.speak) && !j.stopped) { const p = say(out.c); if (spoken) await p; } Link.sync();
 }
-const asked = $('ask'); function question(q, id) { asked.hidden = !q; if (!q) return; $('aQ').textContent = q.q; $('aRows').textContent = (q.rows || []).map(r => r.join(': ')).join('\n'); $('aYes').textContent = q.yes || 'Yes'; const r = k => () => { asked.hidden = true; Link.ask({ kind: k, chat: id }).catch(() => {}); }; $('aYes').onclick = r('yes'); $('aNo').onclick = r('no'); }
+const asked = $('ask'); function question(q, id) { asked.hidden = !q; if (!q) return; asked.dataset.q = q.q + ' ' + (q.rows || []).map(r => r.join(': ').slice(0, 400)).join('. '); $('aQ').textContent = q.q; $('aRows').textContent = (q.rows || []).map(r => r.join(': ')).join('\n'); $('aYes').textContent = q.yes || 'Yes'; const r = k => () => { asked.hidden = true; Link.ask({ kind: k, chat: id }).catch(() => {}); }; $('aYes').onclick = r('yes'); $('aNo').onclick = r('no'); }
 
 // ---- voice
 function say(s) { hush(); const k = ++say.n; speaking = k; const t = s.replace(/https?:\/\/\S+|[*_#`>]/g, ''), l = /[\u0c00-\u0c7f]/.test(t) ? 'te-IN' : /[\u0900-\u097f]/.test(t) ? 'hi-IN' : /[\u0b80-\u0bff]/.test(t) ? 'ta-IN' : 'en-US'; return Phone.say(t.replace(/\bSagi\b/g, 'Sah-ghee'), l === 'en-US' ? S.set.voice || l : l).catch(e => note(e.message)).finally(() => { if (speaking === k) speaking = 0; }); } say.n = 0;
@@ -107,12 +107,22 @@ function hush() { if (speaking) { speaking = 0; N.hush(); } }
 Phone.on.words = v => { $('heard').textContent = v; if (talking) $('tMe').textContent = v; }; Phone.on.level = v => $('orb').style.setProperty('--v', v);
 async function dictate() { if (dictating) return N.unlisten(); hush(); dictating = true; $('bMic').classList.add('on'); $('heard').textContent = 'Listening...'; $('heard').hidden = false; try { const s = await Phone.listen(S.set.language, 2000, true); if (s) { $('t').value = ($('t').value ? $('t').value + ' ' : '') + s; size(); } } catch (e) { note(e.message); } dictating = false; $('bMic').classList.remove('on'); $('heard').hidden = true; buttons(); }
 const BYE = /^(ok(ay)?[, ]+|thank(s| you)[, ]+)*(good ?)?(bye|by|buy|stop|goodbye)( bye)?[, ]*(s[ao]\w{0,3}g\w{0,3})?[.! ]*$/i;
+const YES = /^(?:(?:yes|yeah|yep|yup|ya|ok|okay|sure|fine|right|correct|confirm|perfect|alright|go ahead|do it|(?:save|send|add|open|delete|move|read|play|search|look)(?: (?:it|that|this|now))*|please|thank you|thanks|sagi|and|just|now|uh|um|avunu|sare|haan?|\u0c05\u0c35\u0c41\u0c28\u0c41|\u0c38\u0c30\u0c47|\u0939\u093e\u0901|\u0939\u093e\u0902)(?=$|\s) ?)+$/, NO = /^(?:uh |um |oh )*(?:no|nope|nah|don\'?t|do not|cancel|stop|never mind|not now|leave it|vaddu|nahi|nahin|\u0c35\u0c26\u0c4d\u0c26\u0c41|\u0928\u0939\u0940\u0902)\b/;
+const decide = s => { const t = s.toLowerCase().replace(/\u2019/g, "'").replace(/[.,!?;:\u0964-]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!t || t.split(' ').length > 12) return null; if (NO.test(t)) return false; return YES.test(t) && !/^(?:please|thank you|thanks|sagi|and|just|now|uh|um| )+$/.test(t) ? true : null; };
+// The computer wants a Yes while the owner is talking: Sagi asks aloud and listens for the answer.
+async function askAloud(until) {
+  let over = false; until.finally(() => { over = true; }); let last = '';
+  while (talking && !over) {
+    if (asked.hidden || asked.dataset.q === last) { await new Promise(r => setTimeout(r, 200)); continue; } const q = last = asked.dataset.q, here = () => talking && !over && !asked.hidden && asked.dataset.q === q;
+    $('tState').textContent = 'Yes or no?'; await say(q + '. Yes or no?'); for (let i = 0; i < 5 && here(); i++) { let s = ''; try { s = await Phone.listen(S.set.language, 1200, false); } catch { break; } if (!here()) break; const d = decide(s); if (d != null) $(d ? 'aYes' : 'aNo').click(); else if (s) await say('Please say yes or no.'); }
+  }
+}
 async function talk() {
   if (talking) return; stop(); talking = true; $('talk').hidden = false; $('tMe').textContent = ''; $('tSay').textContent = ''; N.awake(true); let quiet = 0; const st = (s, b) => { $('tState').textContent = s; $('tMid').textContent = b; $('tMid').hidden = !b; };
   while (talking) {
     st('Listening', 'Done talking'); let s; try { s = await Phone.listen(S.set.language, 1400, false); } catch (e) { note(e.message); break; } $('orb').style.setProperty('--v', 0); if (!talking) break; if (!s) { if (++quiet > 1) break; continue; } quiet = 0; $('tMe').textContent = s; $('tSay').textContent = '';
     if (BYE.test(s)) { st('Goodbye', ''); await say('Bye' + (S.set.name ? ' ' + S.set.name : '') + '. Talk to you soon.'); break; }
-    st('Thinking', 'Interrupt'); const p = send(s, true), w = setInterval(() => { if (speaking) { $('tState').textContent = 'Speaking'; $('tSay').replaceChildren(rich(chat.m.at(-1)?.c || '')); } }, 200); await p; clearInterval(w);
+    st('Thinking', 'Interrupt'); const p = send(s, true); askAloud(p); const w = setInterval(() => { if (speaking) { $('tState').textContent = 'Speaking'; $('tSay').replaceChildren(rich(chat.m.at(-1)?.c || '')); } }, 200); await p; clearInterval(w);
   } endTalk();
 }
 function endTalk() { if (!talking) return; talking = false; $('talk').hidden = true; N.unlisten(); N.awake(false); stop(); }

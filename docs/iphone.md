@@ -8,7 +8,7 @@ You need an iPhone with iOS 17 or newer and 6 GB of memory: iPhone 14, 15, 16 or
 
 1. On the PC, install **iTunes** and **iCloud** from Apple's website, not from the Microsoft Store.
 2. Install **Sideloadly** from [sideloadly.io](https://sideloadly.io).
-3. Download **Sagi-iPhone.ipa** from the [iPhone release](https://github.com/Bhanu047/sagi-ai/releases/tag/ios-1.02).
+3. Download **Sagi-iPhone.ipa** from the [iPhone release](https://github.com/Bhanu047/sagi-ai/releases/tag/ios-1.03).
 4. Connect the iPhone with a cable. Press **Trust** on the iPhone.
 5. Open Sideloadly, drag **Sagi-iPhone.ipa** into it, type your Apple ID, and press **Start**.
 6. On the iPhone, open **Settings, General, VPN & Device Management**, tap your Apple ID, and press **Trust**.

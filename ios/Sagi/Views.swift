@@ -35,8 +35,8 @@ struct Root: View {
     VStack(spacing: 0) { header; talkArea; if !me.note.isEmpty { Button { me.note = "" } label: { Text(me.note).font(.body(15.5)).foregroundStyle(Color.mute).padding(.horizontal, 20).padding(.vertical, 6).frame(maxWidth: .infinity) } }; bar }
     .background(Paper()).foregroundStyle(Color.text).font(.body()).preferredColorScheme(look)
     .sheet(item: $sheet) { page($0) }
-    .fullScreenCover(isPresented: Binding(get: { me.talking }, set: { if !$0 { me.endTalk() } })) { Talk().environmentObject(me).environmentObject(voice) }
-    .alert(link.question?.q ?? "", isPresented: Binding(get: { link.question != nil }, set: { _ in })) { Button(link.question?.yes ?? "Yes") { link.reply(true) }; Button("No", role: .cancel) { link.reply(false) } } message: { Text((link.question?.rows ?? []).map { $0.joined(separator: ": ") }.joined(separator: "\n")) }
+    .fullScreenCover(isPresented: Binding(get: { me.talking }, set: { if !$0 { me.endTalk() } })) { Talk().environmentObject(me).environmentObject(voice).environmentObject(link) }
+    .alert(link.question?.q ?? "", isPresented: Binding(get: { link.question != nil && !me.talking }, set: { _ in })) { Button(link.question?.yes ?? "Yes") { link.reply(true) }; Button("No", role: .cancel) { link.reply(false) } } message: { Text((link.question?.rows ?? []).map { $0.joined(separator: ": ") }.joined(separator: "\n")) }
     .onReceive(NotificationCenter.default.publisher(for: .talk)) { _ in if Me.talkSoon { Me.talkSoon = false; me.talk() } }
     .task { let e = ProcessInfo.processInfo.environment; if let s = e["SAGI_SHEET"] { sheet = Page(rawValue: s) }; await Check.run(me) }
   }
@@ -125,21 +125,22 @@ struct GetVoice: View {
 struct Mark: View { let n: String; init(_ n: String) { self.n = n }; var body: some View { Image(systemName: n).font(.system(size: 16)).foregroundStyle(Color.icon).frame(width: 36, height: 36).background(Color.tile, in: RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true) } }
 
 struct Talk: View {
-  @EnvironmentObject var me: Me; @EnvironmentObject var voice: Voice
+  @EnvironmentObject var me: Me; @EnvironmentObject var voice: Voice; @EnvironmentObject var link: Link
   func ring(_ i: Int) -> some View {
     let n = CGFloat(i), size: CGFloat = 1.1 + n * 0.07, grow: CGFloat = 0.11 + n * 0.1, seen: Double = 0.3 - Double(i) * 0.09 + Double(voice.level) * 0.4
     return Circle().stroke(Color.goldLight.opacity(seen), lineWidth: 2).frame(width: 216, height: 216).scaleEffect(size + CGFloat(voice.level) * grow)
   }
-  var last: String { me.chat.m.last?.r == "assistant" ? me.chat.m.last!.c : "" }
+  var last: String { if let q = link.question { return q.q + "\n" + q.rows.map { $0.joined(separator: ": ") }.joined(separator: "\n") }; return me.chat.m.last?.r == "assistant" ? me.chat.m.last!.c : "" }
   var heard: String { voice.listening ? voice.words : me.chat.m.last(where: { $0.r == "user" })?.c ?? "" }
   var moon: some View { ZStack { Circle().fill(RadialGradient(colors: [.goldLight.opacity(0.42), .goldLight.opacity(0)], center: .center, startRadius: 100, endRadius: 205)).frame(width: 410, height: 410); ForEach(0..<3, id: \.self) { i in ring(i) }; Circle().fill(Color.ivory).frame(width: 226, height: 226); Logo().frame(width: 212, height: 212).clipShape(Circle()) }.frame(height: 330).animation(.easeOut(duration: 0.15), value: voice.level).accessibilityHidden(true) }
   var sky: some View { ZStack { LinearGradient(colors: [Color(red: 0.05, green: 0.063, blue: 0.19), Color(red: 0.078, green: 0.09, blue: 0.227), Color(red: 0.165, green: 0.13, blue: 0.28)], startPoint: .top, endPoint: .bottom); RadialGradient(colors: [Color(red: 0.278, green: 0.306, blue: 0.66), Color(red: 0.149, green: 0.169, blue: 0.388).opacity(0.7), .clear], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: 420) }.ignoresSafeArea() }
   var buttons: some View { HStack(spacing: 12) { Button { voice.listening ? voice.stop() : voice.speaking ? voice.hush() : me.stopThinking() } label: { Text(voice.listening ? "Done talking" : "Interrupt").font(.strong(18)).foregroundStyle(Color.navy).frame(maxWidth: .infinity, minHeight: 54).background(GoldFill()).clipShape(Capsule()) }; Button { me.endTalk() } label: { Text("End").font(.strong(18)).frame(maxWidth: .infinity, minHeight: 54).overlay(Capsule().stroke(Color(red: 0.55, green: 0.57, blue: 0.81))) } } }
+  func yesNo(_ q: Link.Question) -> some View { HStack(spacing: 12) { Button { voice.stop(); link.reply(false) } label: { Text("No").font(.strong(18)).frame(maxWidth: .infinity, minHeight: 54).overlay(Capsule().stroke(Color(red: 0.55, green: 0.57, blue: 0.81))) }; Button { voice.stop(); link.reply(true) } label: { Text(q.yes).font(.strong(18)).foregroundStyle(Color.navy).frame(maxWidth: .infinity, minHeight: 54).background(GoldFill()).clipShape(Capsule()) } } }
   var body: some View {
     VStack(spacing: 12) {
       moon.padding(.top, 20); Text(me.talkState).font(.body(19)).foregroundStyle(Color.goldLight); Text(heard).foregroundStyle(Color(red: 0.77, green: 0.78, blue: 0.9)).multilineTextAlignment(.center).lineLimit(3)
-      ScrollView { Text(voice.listening ? "" : last.replacingOccurrences(of: "**", with: "")).font(.title(25)).lineSpacing(4).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
-      buttons; Text("Say \"Bye Sagi\" to finish").font(.body(15.5)).foregroundStyle(Color(red: 0.7, green: 0.71, blue: 0.85))
+      ScrollView { Text(voice.listening && link.question == nil ? "" : last.replacingOccurrences(of: "**", with: "")).font(.title(25)).lineSpacing(4).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+      if let q = link.question { yesNo(q) } else { buttons }; Text("Say \"Bye Sagi\" to finish").font(.body(15.5)).foregroundStyle(Color(red: 0.7, green: 0.71, blue: 0.85))
     }.padding(22).foregroundStyle(Color.ivory).font(.body()).background(sky).preferredColorScheme(.dark)
   }
 }

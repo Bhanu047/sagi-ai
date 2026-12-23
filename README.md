@@ -74,7 +74,7 @@ When a new version is ready, Sagi shows an **Update** button. Press it once. You
 
 ## Email and files
 
-Sagi shows a card and waits for your **Yes** before it reads, opens, sends, changes or deletes anything. You can change this under **Files and apps**, but sending, changing and deleting always ask.
+Sagi asks and waits for your **Yes** (say it, type it or press it) before it reads, opens, sends, changes or deletes anything. You can change this under **Files and apps**, but sending, changing and deleting always ask.
 
 - To connect email, open **Email** in the sidebar. Gmail and Yahoo need an *app password*, and Sagi shows the steps. It is locked with your Windows account, or kept in your Mac's Keychain.
 - System folders, hidden folders and app data are off limits. Deleted files go to the Recycle Bin or Trash.
@@ -85,7 +85,7 @@ Web search needs a free Ollama account. Ask Sagi something about today, then pre
 
 ## Your phone
 
-Open **Sagi on my phone** in the sidebar, press **Turn on** and scan the code with your phone. The phone talks straight to your computer over your home Wi-Fi, and needs the secret key inside the code. Simple things, like opening a website, ask for a **Yes** on the phone. Sending, moving and deleting need your **Yes** at the computer.
+Open **Sagi on my phone** in the sidebar, press **Turn on** and scan the code with your phone. The phone talks straight to your computer over your home Wi-Fi, and needs the secret key inside the code. When something needs your **Yes**, Sagi asks for it on the phone.
 
 To use it away from home, install the free app [Tailscale](https://tailscale.com) on both devices. Sagi then shows a second code that works from anywhere, encrypted.
 
