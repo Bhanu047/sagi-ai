@@ -1,10 +1,12 @@
 # Sagi AI
 
-A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it, ask about your files, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too.
+A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it, let it find files and help with email, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too.
 
 ![Sagi home screen](docs/home.png)
 
 ![Talking with Sagi](docs/conversation.png)
+
+![Sagi asks before it sends an email](docs/email.png)
 
 ![Job helper](docs/job-helper.png)
 
