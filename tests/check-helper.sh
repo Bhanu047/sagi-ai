@@ -18,11 +18,14 @@ curl -sS -m 120 -H "$O" -d "Hello, I am Sah-ghee. Shall we plan tomorrow?" -o "$
 want "sound file" RIFF "$(head -c 4 "$OUT/o.wav")"
 [ "$(wc -c < "$OUT/o.wav")" -gt 80000 ] || { head -c 300 "$OUT/o.wav"; echo "FAIL speaking"; exit 1; }
 want "another website is refused" 403 "$(code -H 'Origin: http://evil.example' -d hi "$B/tts")"
-want "files outside the app are refused" 404 "$(code --path-as-is "$B/%2e%2e/reminders.json")"
+GOT="$(code --path-as-is "$B/%2e%2e/reminders.json")"
+[ "$GOT" = 403 ] && GOT=404 # Windows itself refuses these addresses
+want "files outside the app are refused" 404 "$GOT"
 want "start at login, on" ok "$(curl -fsS -H "$O" -d on "$B/startup")"
 want "start at login, saved" on "$(curl -fsS "$B/startup")"
 want "start at login, off" ok "$(curl -fsS -H "$O" -d off "$B/startup")"
 want "start at login, removed" off "$(curl -fsS "$B/startup")"
-want "reminder saved" ok "$(curl -fsS -H "$O" -d "[{\"id\":\"a1\",\"text\":\"Tea & rest\",\"due\":$(( ($(date +%s) + 4) * 1000 ))}]" "$B/reminders")"
+printf '[{"id":"a1","text":"Tea & rest","due":%s000}]' "$(( $(date +%s) + 4 ))" > "$OUT/r.json"
+want "reminder saved" ok "$(curl -fsS -H "$O" --data-binary "@$OUT/r.json" "$B/reminders")"
 sleep 9
 echo "All helper checks passed."
