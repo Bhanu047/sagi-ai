@@ -10,8 +10,8 @@ const More=(()=>{
  const N='(\\d+|'+Object.keys(NUM).sort((a,b)=>b.length-a.length).join('|')+')',n=s=>/^\d/.test(s)?+s:NUM[s.toLowerCase()];
  function when(text,now=new Date()){let t=' '+text+' ',m,day=null,h=null,min=0,mer='',part='',rel=null;
   const eat=re=>{m=t.match(re);if(m)t=t.replace(m[0],' ');return m};
-  if(eat(/\bin half an hour\b/i))rel=30;else if(eat(/\bin an hour and a half\b/i))rel=90;
-  else if(eat(new RegExp('\\bin '+N+' ?(minute|min|hour|hr|day|week)s?\\b','i')))rel=n(m[1])*({m:1,h:60,d:1440,w:10080})[m[2][0].toLowerCase()];
+  if(eat(/\b(?:in|after) half an hour\b/i))rel=30;else if(eat(/\b(?:in|after) an hour and a half\b/i))rel=90;
+  else if(eat(new RegExp('\\b(?:in|after|within) (?:about |the next )?'+N+' ?(minute|min|hour|hr|day|week)s?\\b(?: from now| later)?','i')))rel=n(m[1])*({m:1,h:60,d:1440,w:10080})[m[2][0].toLowerCase()];else if(eat(new RegExp('\\b'+N+' ?(minute|min|hour|hr)s? (?:from now|later)\\b','i')))rel=n(m[1])*({m:1,h:60})[m[2][0].toLowerCase()];
   if(rel!=null)return{at:new Date(now.getTime()+rel*6e4),rest:t};
   const plus=d=>{const x=new Date(now);x.setHours(0,0,0,0);x.setDate(x.getDate()+d);return x};
   if(eat(/\b(?:the )?day after tomorrow\b/i))day=plus(2);else if(eat(/\btomorrow\b/i))day=plus(1);else if(eat(/\btoday\b/i))day=plus(0);else if(eat(/\btonight\b/i)){day=plus(0);part='night'}
@@ -50,12 +50,14 @@ const More=(()=>{
  const listText=()=>{const l=openT();return l.length?'Here is your list:\n\n'+l.map(t=>'- '+t.text+(t.due?', '+nice(t.due):'')).join('\n'):'Your list is empty.'};
  const IT="(?:you|u|sagi(?: ?ai)?|this (?:app|ai|assistant)|your app)",DID='(?:created?|made?|make|built|build|buil[dt]ed|developed?|designed?|invented?|programmed|coded?|owns?|founded)';
  const MAKER=new RegExp('^(?:(?:so|and|but|tell me|do you know) )?(?:who(?:\\W?s| is| are| was)?(?: the one)?(?: (?:that|who))? '+DID+' '+IT+'|who (?:did|do) (?:create|make|build|design|develop) '+IT+'|who (?:are|were|was|is) '+IT+' (?:created|made|built|developed|designed) by|(?:who(?:\\W?s| is| was| are)|what(?:\\W?s| is) the name of) (?:the |your |sagi(?: ?ai)?(?:\\W?s)? )(?:creat(?:or|er|e)|maker|owner|developer|designer|founder|inventor|boss|author)(?: (?:of|behind|for) '+IT+')?|by whom (?:were|was) '+IT+' (?:created|made|built))$','i');
+ // The first word is often misheard: "shut a reminder", "sit a remainder".
+ const REMIND=/^(?:(?:please|just|now|yes|yeah|ya|i (?:want|need|would like|told) you to|(?:i (?:want|need|said|told you)|give me|put|keep))[ ,]+)*(?:(?:remind|reminder|remained|remember to remind) me\b|(?:(?:set|sat|sit|shut|said|sent|send|seti|setup|set up|cet|let|create|add|make|put|keep|start)(?: up)? )?(?:me )?(?:a|an|one|another) (?:new |quick )?(?:reminder|remainder)\b|(?:set|sat|sit|shut|set up|create|add|make)(?: up)? (?:reminder|remainder)\b)(.*)$/i;
  // Messages Sagi can handle by itself. Returns the reply, or null.
  function local(text){if(/\b(?:every|each) (?:day|morning|evening|night|afternoon|weekday|work ?day|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(text))return null;const t=text.replace(/^(?:hey|hi|ok|okay|hello)?[ ,]*sagi[ ,.!]+/i,'').replace(/^(?:can|could|will) you (?:please )?|^please /i,'').trim();let m;if(t.length>300||t.includes('\n'))return null;
   if(/^(?:show |open )?(?:my |the )?sagi numbers$/i.test(t.replace(/[?.! ]+$/,''))){Life.openNum();return'Here are your Sagi numbers. They are in the sidebar from now on.'}
   if(/^(?:(?:please )?(?:start|take|make|open) )?(?:taking )?(?:meeting notes|(?:notes|minutes) (?:of|for|in) (?:my|this|the|our) (?:meeting|call|class))$/i.test(t.replace(/[?.! ]+$/,''))){setTimeout(Meeting.openPanel,50);return'Press Start when the meeting begins.'}
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
-  if(m=t.match(/^(?:remind me\b|(?:set|create|add|make) (?:a |an |me a )?reminder\b)(.*)$/i)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim()))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
+  if(m=t.match(REMIND)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&(!/^\W*(?:\w+\W+){0,6}?(?:remind|set|create|add|make)\b/i.test(t)||/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim())))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
    if(!w.at){addT(what);return'I added "'+what+'" to your list. It has no time yet. To get a reminder, say the time too, like "Remind me at 5 to '+what[0].toLowerCase()+what.slice(1)+'."'}
    if(w.at<=new Date)return'That time has already passed. Please give me a new time.';addT(what,w.at.getTime());return'Okay. I will remind you '+nice(w.at)+': '+what+'.'}
   if((m=t.match(/^(?:add|put) (.+?) (?:to|on|in|into) (?:my |the )?(?:to[- ]?do(?:s| list)?|task list|tasks|list)[.!]*$/i))){const w=when(m[1]),what=tidy(w.at?w.rest:m[1]);if(!what)return null;addT(what,w.at>new Date?w.at.getTime():0);return'Added to your list: '+what+(w.at>new Date?', '+nice(w.at):'')+'.'}
@@ -149,7 +151,7 @@ const More=(()=>{
 
  // ---- look
  const dark=matchMedia('(prefers-color-scheme:dark)');function theme(){document.documentElement.dataset.theme=set.theme==='dark'||(set.theme==='auto'&&dark.matches)?'dark':'light'}dark.onchange=theme;
- const context=chat=>{const l=openT().slice(0,25);return(l.length?'\n\nYour owner\'s to-do list and reminders (the app keeps this list, you can read it here):\n'+l.map(t=>'- '+t.text+(t.due?' ('+nice(t.due)+')':'')).join('\n'):'')+'\nThe app itself sets reminders and list items when the owner types "remind me ..." or "add ... to my list". You cannot set them, so never claim that you did; suggest that wording instead.'+(chat.extra?'\n\n'+chat.extra:'')};
+ const context=chat=>{const l=openT().slice(0,25);return(l.length?'\n\nYour owner\'s to-do list and reminders (the app keeps this list, you can read it here):\n'+l.map(t=>'- '+t.text+(t.due?' ('+nice(t.due)+')':'')).join('\n'):'')+'\nThe app itself sets reminders and list items when the owner types "remind me ..." or "add ... to my list". You set a reminder with add_reminder. Never claim that you did it without the tool.'+(chat.extra?'\n\n'+chat.extra:'')};
  function bar(){const on=cur?.mode==='interview'&&cur.m.length>0;$('bar').hidden=!on}
  // A click outside a panel closes it. Press and release must both be outside, so selecting text never closes it.
  function outside(d){let down=false;const out=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};d.addEventListener('pointerdown',e=>{down=out(e)});d.addEventListener('click',e=>{if(down&&out(e))d.close();down=false})}
@@ -170,6 +172,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{ask,when,dayList,task,tasks,notify,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
+ return{ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
 Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

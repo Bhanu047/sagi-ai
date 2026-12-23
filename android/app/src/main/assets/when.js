@@ -5,8 +5,8 @@ const When=(()=>{
  const N='(\\d+|'+Object.keys(NUM).sort((a,b)=>b.length-a.length).join('|')+')',n=s=>/^\d/.test(s)?+s:NUM[s.toLowerCase()];
  function when(text,now=new Date()){let t=' '+text+' ',m,day=null,h=null,min=0,mer='',part='',rel=null;
   const eat=re=>{m=t.match(re);if(m)t=t.replace(m[0],' ');return m};
-  if(eat(/\bin half an hour\b/i))rel=30;else if(eat(/\bin an hour and a half\b/i))rel=90;
-  else if(eat(new RegExp('\\bin '+N+' ?(minute|min|hour|hr|day|week)s?\\b','i')))rel=n(m[1])*({m:1,h:60,d:1440,w:10080})[m[2][0].toLowerCase()];
+  if(eat(/\b(?:in|after) half an hour\b/i))rel=30;else if(eat(/\b(?:in|after) an hour and a half\b/i))rel=90;
+  else if(eat(new RegExp('\\b(?:in|after|within) (?:about |the next )?'+N+' ?(minute|min|hour|hr|day|week)s?\\b(?: from now| later)?','i')))rel=n(m[1])*({m:1,h:60,d:1440,w:10080})[m[2][0].toLowerCase()];else if(eat(new RegExp('\\b'+N+' ?(minute|min|hour|hr)s? (?:from now|later)\\b','i')))rel=n(m[1])*({m:1,h:60})[m[2][0].toLowerCase()];
   if(rel!=null)return{at:new Date(now.getTime()+rel*6e4),rest:t};
   const plus=d=>{const x=new Date(now);x.setHours(0,0,0,0);x.setDate(x.getDate()+d);return x};
   if(eat(/\b(?:the )?day after tomorrow\b/i))day=plus(2);else if(eat(/\btomorrow\b/i))day=plus(1);else if(eat(/\btoday\b/i))day=plus(0);else if(eat(/\btonight\b/i)){day=plus(0);part='night'}

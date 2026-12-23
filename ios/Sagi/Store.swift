@@ -7,7 +7,7 @@ struct Message: Codable, Identifiable, Equatable { var id = UUID(); var r: Strin
   init(from d: Decoder) throws { let k = try d.container(keyedBy: CodingKeys.self); r = try k.decode(String.self, forKey: .r); c = try k.decodeIfPresent(String.self, forKey: .c) ?? ""; did = try k.decodeIfPresent(String.self, forKey: .did) ?? "" } }
 struct Chat: Codable, Identifiable, Equatable { var id: String; var title: String; var t: Double; var m: [Message] }
 struct Todo: Codable, Identifiable, Equatable { var id: String; var text: String; var due: Double = 0; var done = false; var date: Date? { due > 0 ? Date(timeIntervalSince1970: due / 1000) : nil } }
-struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-US", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0, dropped: [String: Double]? = nil, hey: Bool? = nil, look: String? = nil }
+struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-IN", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0, dropped: [String: Double]? = nil, hey: Bool? = nil, look: String? = nil, also: String? = nil }
 
 func newId() -> String { String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 1000...45000), radix: 36) }
 func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date: .omitted, time: .shortened); if c.isDateInToday(d) { return "today at " + t }; if c.isDateInTomorrow(d) { return "tomorrow at " + t }; return d.formatted(.dateTime.weekday(.wide).month().day()) + " at " + t }
@@ -16,7 +16,7 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
 @MainActor final class Store: ObservableObject {
   @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings()
   nonisolated static let folder: URL = { let f = URL.applicationSupportDirectory.appending(path: "Sagi"); try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }()
-  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; settings = load("settings") ?? Settings() }
+  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; settings = load("settings") ?? Settings(); if settings.also == nil { settings.also = "te-IN"; if settings.language == "en-US" || settings.language == "te-IN" { settings.language = "en-IN" } } }
   private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }
   private func write<T: Encodable>(_ v: T, _ n: String) { if let d = try? JSONEncoder().encode(v) { try? d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
   func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings") }
@@ -41,8 +41,8 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
 enum When {
   static let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45]
   static func find(_ text: String, now: Date = Date()) -> (date: Date, rest: String)? {
-    if let m = text.range(of: #"\bin half an hour\b"#, options: [.regularExpression, .caseInsensitive]) { return (now + 1800, text.replacingCharacters(in: m, with: " ")) }
-    let rx = try! NSRegularExpression(pattern: #"\bin (\d+|[a-z-]+) (minute|min|hour|hr|day|week)s?\b"#, options: .caseInsensitive), ns = text as NSString
+    if let m = text.range(of: #"\b(?:in|after) half an hour\b"#, options: [.regularExpression, .caseInsensitive]) { return (now + 1800, text.replacingCharacters(in: m, with: " ")) }
+    let rx = try! NSRegularExpression(pattern: #"\b(?:in|after|within) (?:about )?(\d+|[a-z-]+) ?(minute|min|hour|hr|day|week)s?\b(?: from now)?"#, options: .caseInsensitive), ns = text as NSString
     if let m = rx.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) { let w = ns.substring(with: m.range(at: 1)).lowercased(), u = ns.substring(with: m.range(at: 2)).lowercased().first!
       if let n = Int(w) ?? numbers[w] { return (now + Double(n) * (u == "m" ? 60 : u == "h" ? 3600 : u == "d" ? 86400 : 604800), ns.replacingCharacters(in: m.range, with: " ")) } }
     // "at 5", "at 7:30 tomorrow": the next time that hour comes, in the daytime

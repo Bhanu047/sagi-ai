@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"unicode"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -26,7 +27,7 @@ var (
 	loadErr  error
 	hearMu   sync.Mutex
 	sayMu    sync.Mutex
-	ears     = map[string]uintptr{} // up to two listeners: one for "Hey Sagi" and one for another language
+	ears     = map[string]uintptr{} // up to three listeners, so changing the language takes no time
 	earsUsed []string
 	mouths   = map[string]uintptr{}
 
@@ -37,6 +38,10 @@ var (
 	accept     func(uintptr, int32, *float32, int32)
 	decode     func(uintptr, uintptr)
 	resultJSON func(uintptr) unsafe.Pointer
+	newGuess   func(unsafe.Pointer) uintptr
+	guessLine  func(uintptr) uintptr
+	guessWord  func(uintptr, uintptr) unsafe.Pointer
+	freeGuess  func(unsafe.Pointer)
 	freeJSON   func(unsafe.Pointer)
 	newMouth   func(unsafe.Pointer) uintptr
 	generate   func(uintptr, string, int32, float32) unsafe.Pointer
@@ -57,17 +62,21 @@ func load() error {
 			return
 		}
 		for name, fn := range map[string]any{
-			"SherpaOnnxCreateOfflineRecognizer":         &newEars,
-			"SherpaOnnxDestroyOfflineRecognizer":        &freeEars,
-			"SherpaOnnxCreateOfflineStream":             &newStream,
-			"SherpaOnnxDestroyOfflineStream":            &freeStream,
-			"SherpaOnnxAcceptWaveformOffline":           &accept,
-			"SherpaOnnxDecodeOfflineStream":             &decode,
-			"SherpaOnnxGetOfflineStreamResultAsJson":    &resultJSON,
-			"SherpaOnnxDestroyOfflineStreamResultJson":  &freeJSON,
-			"SherpaOnnxCreateOfflineTts":                &newMouth,
-			"SherpaOnnxOfflineTtsGenerate":              &generate,
-			"SherpaOnnxDestroyOfflineTtsGeneratedAudio": &freeAudio,
+			"SherpaOnnxCreateOfflineRecognizer":                         &newEars,
+			"SherpaOnnxDestroyOfflineRecognizer":                        &freeEars,
+			"SherpaOnnxCreateOfflineStream":                             &newStream,
+			"SherpaOnnxDestroyOfflineStream":                            &freeStream,
+			"SherpaOnnxAcceptWaveformOffline":                           &accept,
+			"SherpaOnnxDecodeOfflineStream":                             &decode,
+			"SherpaOnnxGetOfflineStreamResultAsJson":                    &resultJSON,
+			"SherpaOnnxDestroyOfflineStreamResultJson":                  &freeJSON,
+			"SherpaOnnxCreateSpokenLanguageIdentification":              &newGuess,
+			"SherpaOnnxSpokenLanguageIdentificationCreateOfflineStream": &guessLine,
+			"SherpaOnnxSpokenLanguageIdentificationCompute":             &guessWord,
+			"SherpaOnnxDestroySpokenLanguageIdentificationResult":       &freeGuess,
+			"SherpaOnnxCreateOfflineTts":                                &newMouth,
+			"SherpaOnnxOfflineTtsGenerate":                              &generate,
+			"SherpaOnnxDestroyOfflineTtsGeneratedAudio":                 &freeAudio,
 		} {
 			purego.RegisterLibFunc(fn, lib, name)
 		}
@@ -107,7 +116,153 @@ func threads() int32 {
 func startHearing(lang string) error {
 	hearMu.Lock()
 	defer hearMu.Unlock()
+	if lang == "" { // follow the speaker: get everything ready
+		if err := load(); err != nil {
+			return err
+		}
+		if _, err := guess(nil); err != nil {
+			return err
+		}
+		if have("te") {
+			if err := hearing("te"); err != nil {
+				return err
+			}
+		}
+		lang = "en"
+	}
 	return hearing(lang)
+}
+
+// Follow the speaker. A quick guess says which language it is, and the letters of the Indian listener confirm it.
+// speak/Speak.cs does the same on Windows.
+const (
+	indian = " te kn ml si ta hi ur mr pa ne bn as gu or sd sa "
+	europe = " es fr de it pt nl pl ru uk cs sk ro hu bg hr sl da sv fi et lv lt mt el "
+)
+
+var before = "en"
+
+func in(list, l string) bool { return l != "" && strings.Contains(list, " "+l+" ") }
+
+func hearAny(wav []byte, lang string) (string, string, error) {
+	if !canHear() {
+		return "", "", errors.New("the voice files are missing")
+	}
+	hearMu.Lock()
+	defer hearMu.Unlock()
+	if lang != "" {
+		t, err := hear(wav, lang)
+		return t, "", err
+	}
+	if err := load(); err != nil {
+		return "", "", err
+	}
+	l, err := guess(wav)
+	if err != nil {
+		return "", "", err
+	}
+	sec, ind, eu := float64(len(wav)-44)/32000, in(indian, l), in(europe, l)
+	short := 2.5
+	if l == "en" {
+		short = 5
+	}
+	if have("te") && (ind || sec < short || in(indian, before) && l != "en") {
+		t, err := hear(wav, "te")
+		if err != nil {
+			return "", "", err
+		}
+		if s := letters(t); s != "" && (ind || s == "te" || s == before) {
+			before = s
+			return t, s, nil
+		}
+	}
+	if l == "" || sec < 2.5 || ind && l != "te" && l != "hi" && l != "ta" {
+		l = "en" // too short to be sure, or Indian English that looks like Bengali
+	}
+	before = l
+	use := l
+	if eu && l != "en" && have("en") {
+		use = "en"
+	}
+	t, err := hear(wav, use)
+	return t, l, err
+}
+
+// "te", "hi" or "ta" when nearly all letters of the text are from that language.
+func letters(t string) string {
+	te, hi, ta, all := 0, 0, 0, 0
+	for _, c := range t {
+		switch {
+		case c >= 0xC00 && c <= 0xC7F:
+			te++
+		case c >= 0x900 && c <= 0x97F:
+			hi++
+		case c >= 0xB80 && c <= 0xBFF:
+			ta++
+		case !unicode.IsLetter(c):
+			continue
+		}
+		all++
+	}
+	switch {
+	case all < 2:
+		return ""
+	case te*10 >= all*7:
+		return "te"
+	case hi*10 >= all*7:
+		return "hi"
+	case ta*10 >= all*7:
+		return "ta"
+	}
+	return ""
+}
+
+var guesser uintptr
+
+// Which language is spoken, as two letters. Without a recording it only gets ready.
+func guess(wav []byte) (string, error) {
+	if guesser == 0 {
+		c := newBlock(40)
+		defer c.pin.Unpin()
+		c.text(0, sub("voice", "small-encoder.int8.onnx"))
+		c.text(8, sub("voice", "small-decoder.int8.onnx"))
+		c.num(24, threads())
+		c.text(32, "cpu")
+		if guesser = newGuess(c.at(0)); guesser == 0 {
+			return "", errors.New("Listening could not start.")
+		}
+	}
+	if len(wav) < 48 {
+		return "", nil
+	}
+	f := numbers(wav)
+	s := guessLine(guesser)
+	defer freeStream(s)
+	accept(s, 16000, &f[0], int32(len(f)))
+	r := guessWord(guesser, s)
+	if r == nil {
+		return "en", nil
+	}
+	defer freeGuess(r)
+	p := *(*unsafe.Pointer)(r)
+	l := []byte{}
+	for i := 0; p != nil && i < 8; i++ {
+		b := *(*byte)(unsafe.Add(p, i))
+		if b == 0 {
+			break
+		}
+		l = append(l, b)
+	}
+	return string(l), nil
+}
+
+func numbers(wav []byte) []float32 {
+	data := wav[44:]
+	f := make([]float32, len(data)/2)
+	for i := range f {
+		f[i] = float32(int16(binary.LittleEndian.Uint16(data[i*2:]))) / 32768
+	}
+	return f
 }
 
 // Which listener is best for a language, from what is on this computer.
@@ -165,7 +320,7 @@ func hearing(lang string) error {
 	if made == 0 {
 		return errors.New("Listening could not start.")
 	}
-	if len(earsUsed) > 1 {
+	if len(earsUsed) > 2 {
 		freeEars(ears[earsUsed[0]])
 		delete(ears, earsUsed[0])
 		earsUsed = earsUsed[1:]
@@ -176,21 +331,12 @@ func hearing(lang string) error {
 
 // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the words.
 func hear(wav []byte, lang string) (string, error) {
-	if !canHear() {
-		return "", errors.New("the voice files are missing")
-	}
-	hearMu.Lock()
-	defer hearMu.Unlock()
 	if err := hearing(lang); err != nil {
 		return "", err
 	}
-	data := wav[44:]
-	f := make([]float32, len(data)/2)
+	f := numbers(wav)
 	if len(f) == 0 {
 		return "", nil
-	}
-	for i := range f {
-		f[i] = float32(int16(binary.LittleEndian.Uint16(data[i*2:]))) / 32768
 	}
 	kind := listener(lang)
 	if room := 29*16000 - len(f); lang != "en" && strings.HasPrefix(kind, "whisper") && room > 0 {
@@ -227,7 +373,7 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	}
 	sayMu.Lock()
 	defer sayMu.Unlock()
-	if lang != "hi" && (lang != "te" || !have("te")) {
+	if !in(" hi es fr it pt ", lang) && (lang != "te" || !have("te")) {
 		lang = "en"
 	}
 	mouth := mouths[lang]
@@ -250,8 +396,10 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 			c.text(144, sub("speak", "tokens.txt"))
 			c.text(152, sub("speak", "espeak-ng-data"))
 			c.real(160, 1)
-			if lang == "hi" {
-				c.text(184, "hi")
+			if lang == "pt" {
+				c.text(184, "pt-br")
+			} else if lang != "en" {
+				c.text(184, lang)
 			} else {
 				c.text(176, sub("speak", "lexicon-us-en.txt")+","+sub("speak", "lexicon-zh.txt"))
 			}

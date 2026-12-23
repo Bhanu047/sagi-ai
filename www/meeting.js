@@ -18,8 +18,8 @@ const Meeting = (() => {
   async function write(m, sound, at) {
     m.busy++; m.chain = m.chain.then(async () => {
       for (let i = 0; i < 3; i++) try {
-        const r = await fetch('/stt?lang=' + set.lang, { method: 'POST', body: wav(sound) }), t = await r.text(); if (!r.ok) throw Error(t);
-        const c = (set.lang === 'en' ? Wake.latin(t) : t).replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); if (!c || /^(?:thank you|thanks for watching|you|\W*)[.! ]*$/i.test(c)) return;
+        const t = await stt(wav(sound));
+        const c = t.replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); if (!c || /^(?:thank you|thanks for watching|you|\W*)[.! ]*$/i.test(c)) return;
         m.lines.push({ t: at, c }); put('meeting', { t0: m.t0, lines: m.lines }); if (me === m) { const p = el('p', '', c); p.prepend(el('small', '', clock(at) + ' ')); const b = $('meetText'), near = b.scrollHeight - b.scrollTop - b.clientHeight < 60; b.append(p); if (near) b.scrollTop = 1e9; } return;
       } catch { await wait(1500); }
       m.lost = true;

@@ -16,7 +16,7 @@ const Extra = (() => {
   }
   function show() {
     $('extras').replaceChildren(...['en', 'te'].filter(k => state[k] && (k === 'en' || state.te !== 'missing' || /^(?:te|hi|ta|)$/.test(set.lang))).map(row));
-    const b = $('better'), [s, y, n] = b.children, k = state.en; b.hidden = !(moving('en') && asked) && !(k === 'missing' && !set.noBetter && /^(?:en|es)$/.test(set.lang)) && !(k.startsWith('error') && asked);
+    const b = $('better'), [s, y, n] = b.children, k = state.en; b.hidden = !(moving('en') && asked) && !(k === 'missing' && !set.noBetter && /^(?:en|es|)$/.test(set.lang)) && !(k.startsWith('error') && asked);
     s.textContent = moving('en') ? 'Downloading better listening, ' + k + '%. You can keep using Sagi.' : k.startsWith('error') ? k.slice(7) : KIND.en.bar + ' It downloads once, ' + KIND.en.size + '.';
     y.hidden = moving('en'); y.textContent = k.startsWith('error') ? 'Try again' : 'Download'; n.hidden = moving('en');
   }
@@ -31,5 +31,7 @@ const Extra = (() => {
     try { if (await (await fetch('/voice')).text() !== 'ready') return; for (const k of ['en', 'te']) { state[k] = await read(k); if (moving(k)) watch(k); } } catch { }
     show();
   }
-  return { begin, show, ready: k => state[k] === 'ready' };
+  // Someone speaks Telugu, Hindi or Tamil and the good listener is not here yet: say it once.
+  let told = false; const need = l => { if (told || !/^(?:te|hi|ta)$/.test(l) || state.te !== 'missing') return; told = true; toast('Sagi understands ' + TNAME[l] + ' much better with one download: Memory and settings, "' + KIND.te.row + '".'); };
+  return { begin, show, need, ready: k => state[k] === 'ready' };
 })();

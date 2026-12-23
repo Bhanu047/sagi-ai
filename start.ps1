@@ -241,7 +241,10 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
         $c.Response.StatusCode = 403; $bytes = [byte[]]@()
       } else {
         $c.Response.ContentType = 'text/plain; charset=utf-8'
-        try { $bytes = [Text.Encoding]::UTF8.GetBytes((Convert-Speech $c.Request $c.Request.QueryString['lang'])) }
+        try {
+          $bytes = [Text.Encoding]::UTF8.GetBytes((Convert-Speech $c.Request $c.Request.QueryString['lang']))
+          if (-not $script:earsBad) { $c.Response.Headers.Add('X-Sagi-Lang', [string][SagiSpeak]::Lang) }
+        }
         catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes("$($_.Exception.Message)") }
       }
     } elseif ($path -match '^/[A-Za-z0-9_-]+\.[a-z0-9]+$' -and (Test-Path $file -PathType Leaf)) {

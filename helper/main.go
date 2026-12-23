@@ -272,11 +272,12 @@ func serve(w http.ResponseWriter, r *http.Request) {
 				plain(w, 403, "")
 				return
 			}
-			text, err := hear(b, language(r))
+			text, spoken, err := hearAny(b, language(r))
 			if err != nil {
 				plain(w, 500, err.Error())
 				return
 			}
+			w.Header().Set("X-Sagi-Lang", spoken)
 			plain(w, 200, text)
 		}
 	case path == "/act" && post:

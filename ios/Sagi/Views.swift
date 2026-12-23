@@ -210,7 +210,7 @@ struct Prefs: View {
   var hey: Binding<Bool> { Binding(get: { store.settings.hey == true }, set: { store.settings.hey = $0; store.save(); $0 ? me.listenForName() : me.deaf() }) }
   @ViewBuilder var speech: some View {
     head("Voice"); if !mouth.ready { GetVoice().padding(.bottom, 12) }
-    box { Row(icon: "mic") { pick("You speak", $store.settings.language, Self.languages) }; Cut(); Row(icon: "speaker.wave.2") { pick("Voice", $store.settings.voice, voices) }; Cut(); Row(icon: "text.bubble") { Toggle("Read every answer aloud", isOn: $store.settings.speak) }; Cut(); Row(icon: "ear") { Toggle("\"Hey Sagi\" while Sagi is open", isOn: hey) } }
+    box { Row(icon: "mic") { pick("You speak", $store.settings.language, Self.languages) }; Cut(); Row(icon: "globe") { pick("And also", Binding(get: { store.settings.also ?? "" }, set: { store.settings.also = $0 }), [("", "Nothing else")] + Self.languages) }; Cut(); Row(icon: "speaker.wave.2") { pick("Voice", $store.settings.voice, voices) }; Cut(); Row(icon: "text.bubble") { Toggle("Read every answer aloud", isOn: $store.settings.speak) }; Cut(); Row(icon: "ear") { Toggle("\"Hey Sagi\" while Sagi is open", isOn: hey) } }
     foot("For \"Hey Sagi\" when Sagi is closed: iPhone Settings, Accessibility, Vocal Shortcuts, and choose Talk to Sagi.")
   }
   @ViewBuilder var look: some View { head("Look"); box { Row(icon: "circle.lefthalf.filled") { pick("Colors", Binding(get: { store.settings.look ?? "" }, set: { store.settings.look = $0; store.save() }), [("", "Same as phone"), ("light", "Light"), ("dark", "Dark")]) } } }
