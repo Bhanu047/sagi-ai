@@ -78,7 +78,7 @@ struct Talk: View {
   }
   var last: String { me.chat.m.last?.r == "assistant" ? me.chat.m.last!.c : "" }
   var body: some View { VStack(spacing: 18) { Spacer()
-    ZStack { ForEach(0..<3, id: \.self) { i in ring(i) }; Image("Lotus").resizable().frame(width: 200, height: 200).clipShape(Circle()) }.animation(.easeOut(duration: 0.15), value: voice.level).accessibilityHidden(true)
+    ZStack { ForEach(0..<3, id: \.self) { i in ring(i) }; Image("Lotus").resizable().frame(width: 210, height: 210).frame(width: 200, height: 200).clipShape(Circle()) }.animation(.easeOut(duration: 0.15), value: voice.level).accessibilityHidden(true)
     Text(me.talkState).foregroundStyle(Color.gold).padding(.top, 26); Text(voice.listening ? voice.words : me.chat.m.last(where: { $0.r == "user" })?.c ?? "").foregroundStyle(Color.soft).multilineTextAlignment(.center).lineLimit(3)
     ScrollView { Text(Bubble.rich(voice.listening ? "" : last)).font(.system(size: 24, design: .serif)).multilineTextAlignment(.center).frame(maxWidth: .infinity) }.frame(maxHeight: 210); Spacer()
     HStack(spacing: 12) { Button { voice.listening ? voice.stop() : voice.hush() } label: { Text(voice.listening ? "Done talking" : "Interrupt").fontWeight(.semibold).frame(maxWidth: .infinity).padding(15).background(Color.gold, in: Capsule()).foregroundStyle(Color.ink) }; Button { me.endTalk() } label: { Text("End").fontWeight(.semibold).frame(maxWidth: .infinity).padding(15).overlay(Capsule().stroke(Color.white.opacity(0.4))) } }
