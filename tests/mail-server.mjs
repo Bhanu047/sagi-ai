@@ -1,5 +1,6 @@
 // A small pretend email server for tests. It keeps three emails in memory and writes sent emails to a file.
 //   node tests/mail-server.mjs <certificate> <key> <file for sent emails>
+import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import fs from 'node:fs';
@@ -79,4 +80,10 @@ net.createServer(raw => {
   }
   hear(); w('220 localhost ready');
 }).listen(9587, 'localhost');
+// A calendar with one plan today and one every week.
+https.createServer(keys, (q, r) => {
+  if (q.url !== '/secret/basic.ics') { r.statusCode = 404; return r.end('no'); }
+  const d = new Date(), two = n => String(n).padStart(2, '0'), day = d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate());
+  r.setHeader('Content-Type', 'text/calendar'); r.end(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:1', 'DTSTART:' + day + 'T233000', 'DTEND:' + day + 'T235500', 'SUMMARY:Call the dentist', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:2', 'DTSTART;VALUE=DATE:20260105', 'RRULE:FREQ=DAILY', 'SUMMARY:Water the plants', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'));
+}).listen(9994, 'localhost');
 console.log('pretend mail server ready');

@@ -24,7 +24,7 @@ static class Program {
   [DllImport("shell32")] static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);
 
   [STAThread]
-  static void Main() {
+  static void Main(string[] args) {
     bool first;
     using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SagiAI.Show", out first)) {
       if (!first) { show.Set(); return; }
@@ -32,7 +32,7 @@ static class Program {
       SetCurrentProcessExplicitAppUserModelID("SagiAI");
       Application.EnableVisualStyles();
       Application.SetCompatibleTextRenderingDefault(false);
-      SagiWindow w = new SagiWindow();
+      SagiWindow w = new SagiWindow(Array.IndexOf(args, "/tray") >= 0);
       ThreadPool.RegisterWaitForSingleObject(show, delegate { try { w.BeginInvoke((Action)w.Front); } catch { } }, null, -1, false);
       Application.Run(w);
     }
@@ -70,7 +70,13 @@ class SagiWindow : Form {
   [DllImport("dwmapi")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
   [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int size);
 
-  public SagiWindow() {
+  // The small icon near the clock. With "stay ready" on, closing the window only hides it.
+  readonly NotifyIcon tray = new NotifyIcon();
+  readonly System.Windows.Forms.Timer awake = new System.Windows.Forms.Timer();
+  bool stay, quit, told, hiddenStart;
+
+  public SagiWindow(bool startHidden) {
+    hiddenStart = startHidden;
     Text = "Sagi AI";
     AutoScaleMode = AutoScaleMode.Dpi;
     BackColor = Color.FromArgb(0xf6, 0xf5, 0xee);
@@ -85,6 +91,15 @@ class SagiWindow : Form {
     try { Icon = new Icon(Path.Combine(Program.Folder, "sagi.ico")); } catch { }
     waiting = new Splash(BackColor, ink);
     view.DefaultBackgroundColor = BackColor;
+    tray.Icon = Icon ?? SystemIcons.Application; tray.Text = "Sagi AI is ready";
+    ContextMenu menu = new ContextMenu();
+    menu.MenuItems.Add("Open Sagi", delegate { Front(); });
+    menu.MenuItems.Add("Quit", delegate { quit = true; Close(); });
+    tray.ContextMenu = menu;
+    tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) Front(); };
+    // The helper stops when nobody uses it. While Sagi waits near the clock, keep it running.
+    awake.Interval = 240000; awake.Tick += delegate { ThreadPool.QueueUserWorkItem(delegate { Program.HelperReady(); }); };
+    if (hiddenStart) { Opacity = 0; ShowInTaskbar = false; }
     caption = new Caption(this);
     caption.Paint(BackColor, ink);
     Controls.Add(caption); Controls.Add(waiting); Controls.Add(view);
@@ -96,7 +111,7 @@ class SagiWindow : Form {
   async Task Begin() {
     try {
       Task start = Task.Run((Action)Program.StartHelper);
-      CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+      CoreWebView2EnvironmentOptions o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling");
       CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "window-data"), o);
       Task<bool> helper = Task.Run((Func<bool>)delegate { for (int i = 0; i < 250; i++) { if (Program.HelperReady()) return true; Thread.Sleep(80); } return false; });
       await view.EnsureCoreWebView2Async(env);
@@ -135,6 +150,8 @@ class SagiWindow : Form {
   void Message(string m) {
     if (m == "ready") { Reveal(); return; }
     if (m == "front") { Front(); return; }
+    if (m == "away") { if (Visible && Opacity > 0) WindowState = FormWindowState.Minimized; return; }
+    if (m == "stay:1" || m == "stay:0") { stay = m == "stay:1"; tray.Visible = stay; awake.Enabled = stay; if (hiddenStart) { hiddenStart = false; if (stay) Hide(); else Front(); } return; }
     if (m == null || !m.StartsWith("bar:")) return;
     string[] p = m.Substring(4).Split(',');
     try { caption.Paint(ColorTranslator.FromHtml(p[0]), ColorTranslator.FromHtml(p[1])); BackColor = caption.BackColor; } catch { return; }
@@ -143,7 +160,16 @@ class SagiWindow : Form {
     DwmSetWindowAttribute(Handle, 20, ref dark, 4);
   }
 
-  public void Front() { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); BringToFront(); }
+  protected override void OnFormClosing(FormClosingEventArgs e) {
+    if (stay && !quit && e.CloseReason == CloseReason.UserClosing) {
+      e.Cancel = true; Hide();
+      if (!told) { told = true; tray.ShowBalloonTip(6000, "Sagi is still here", "Click this icon to open Sagi, or right-click it to quit.", ToolTipIcon.None); }
+      return;
+    }
+    tray.Visible = false;
+    base.OnFormClosing(e);
+  }
+  public void Front() { hiddenStart = false; Opacity = 1; ShowInTaskbar = true; if (!Visible) Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); BringToFront(); }
 
   void Fit() {
     Rectangle r = ClientRectangle;

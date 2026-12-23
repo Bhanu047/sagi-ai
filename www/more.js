@@ -41,11 +41,13 @@ const More=(()=>{
  const addT=(text,due)=>{const t={id:fid(),text,due:due||0,done:false};change(()=>set.tasks.push(t));return t};
  function todo(){const u=$('tasks');u.textContent='';const row=t=>{const l=el('li'),c=el('input'),d=el('div'),x=el('button','lnk','Delete');c.type='checkbox';c.checked=t.done;c.setAttribute('aria-label','Done: '+t.text);c.onchange=()=>change(()=>{t.done=c.checked});d.append(el('span',t.done?'dn':'',t.text));if(t.due)d.append(el('small',!t.done&&t.due<Date.now()?'late':'',nice(t.due)));x.onclick=()=>change(()=>{set.tasks=set.tasks.filter(k=>k!==t)});l.append(c,d,x);u.append(l)};
   openT().forEach(row);const dn=set.tasks.filter(t=>t.done);dn.slice(-10).reverse().forEach(row);$('noTasks').hidden=set.tasks.length>0;$('clearDone').hidden=!dn.length}
+ const dayList=()=>{const e=new Date;e.setHours(23,59,59,999);const l=openT(),d=l.filter(t=>t.due&&t.due<=e),o=l.filter(t=>!t.due);return(d.length?'For today:\n'+d.map(t=>'- '+t.text+', '+nice(t.due)).join('\n'):'Nothing has a time today.')+(o.length?'\nWithout a time:\n'+o.slice(0,8).map(t=>'- '+t.text).join('\n'):'')};
  const listText=()=>{const l=openT();return l.length?'Here is your list:\n\n'+l.map(t=>'- '+t.text+(t.due?', '+nice(t.due):'')).join('\n'):'Your list is empty.'};
  const IT="(?:you|u|sagi(?: ?ai)?|this (?:app|ai|assistant)|your app)",DID='(?:created?|made?|make|built|build|buil[dt]ed|developed?|designed?|invented?|programmed|coded?|owns?|founded)';
  const MAKER=new RegExp('^(?:(?:so|and|but|tell me|do you know) )?(?:who(?:\\W?s| is| are| was)?(?: the one)?(?: (?:that|who))? '+DID+' '+IT+'|who (?:did|do) (?:create|make|build|design|develop) '+IT+'|who (?:are|were|was|is) '+IT+' (?:created|made|built|developed|designed) by|(?:who(?:\\W?s| is| was| are)|what(?:\\W?s| is) the name of) (?:the |your |sagi(?: ?ai)?(?:\\W?s)? )(?:creat(?:or|er|e)|maker|owner|developer|designer|founder|inventor|boss|author)(?: (?:of|behind|for) '+IT+')?|by whom (?:were|was) '+IT+' (?:created|made|built))$','i');
  // Messages Sagi can handle by itself. Returns the reply, or null.
  function local(text){const t=text.replace(/^(?:hey|hi|ok|okay|hello)?[ ,]*sagi[ ,.!]+/i,'').replace(/^(?:can|could|will) you (?:please )?|^please /i,'').trim();let m;if(t.length>300||t.includes('\n'))return null;
+  if(/^(?:show |open )?(?:my |the )?sagi numbers$/i.test(t.replace(/[?.! ]+$/,''))){Life.openNum();return'Here are your Sagi numbers. They are in the sidebar from now on.'}
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
   if(m=t.match(/^(?:remind me\b|(?:set|create|add|make) (?:a |an |me a )?reminder\b)(.*)$/i)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim()))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
    if(!w.at){addT(what);return'I added "'+what+'" to your list. It has no time yet. To get a reminder, say the time too, like "Remind me at 5 to '+what[0].toLowerCase()+what.slice(1)+'."'}
@@ -153,10 +155,10 @@ const More=(()=>{
   $('web').checked=set.web;$('web').onchange=e=>{set.web=e.target.checked;saveSet();if(set.web)toast('Sagi can search online without asking. Only the search words go online.');else toast('Sagi will ask before it searches online.')};
   document.querySelectorAll('[name=theme]').forEach(x=>{x.checked=x.value===set.theme;x.onchange=()=>{set.theme=x.value;saveSet();theme()}});
   $('suggest').checked=set.suggest;$('suggest').onchange=e=>{set.suggest=e.target.checked;saveSet()};
-  $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?'on':'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
-  fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});
+  $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?(set.tray?'tray':'on'):'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
+  fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{when,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
+ return{when,dayList,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
 })();
-Act.begin().finally(()=>{More.start();Wake.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

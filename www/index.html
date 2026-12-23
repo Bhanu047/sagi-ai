@@ -13,9 +13,11 @@
   <button id="new" class="new" data-i="plus">New chat</button>
   <button id="openTodo" class="sidebtn" data-i="check">To-do and reminders</button>
   <button id="openMail" class="sidebtn" data-i="mail">Email</button>
+  <button id="openCal" class="sidebtn" data-i="cal">Calendar</button>
   <button id="openPc" class="sidebtn" data-i="folder">Files and apps</button>
   <button id="openWrite" class="sidebtn" data-i="pen">Writing helper</button>
   <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
+  <button id="openNum" class="sidebtn" data-i="wave" hidden>Sagi numbers</button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
   <nav id="list" aria-label="Saved chats"></nav>
   <button id="openMem" class="sidebtn" data-i="gear">Memory and settings</button>
@@ -60,6 +62,7 @@
   <div class="dhead"><h2 id="memT">Memory and settings</h2><button id="closeMem" class="ib" data-i="x" aria-label="Close"></button></div>
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
+    <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
   </section>
   <section>
     <h3>What Sagi remembers</h3>
@@ -72,7 +75,7 @@
     <h3>Voice</h3>
     <label class="f">Sagi's voice<select id="voice"></select></label>
     <label class="f">Language you speak<select id="lang"><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option><option value="">Detect it for me</option></select></label>
-    <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click, while Sagi is open. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
+    <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
     <div id="teachRow" class="res" hidden><span id="teachT" class="hint" role="status">If Sagi does not hear you, teach it how you say it.</span><button id="teachB" class="quiet">Teach Sagi my voice</button></div>
     <label class="sw"><span>Read every answer aloud<small>Spoken questions always get a spoken answer</small></span><input type="checkbox" id="aloud"></label>
   </section>
@@ -81,6 +84,7 @@
     <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
   <section>
+    <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
     <label class="sw"><span><i data-os="Start with @" class="plain">Start with Windows</i><small>Reminders keep working after a restart</small></span><input type="checkbox" id="boot"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
   </section>
@@ -124,9 +128,28 @@
   </section>
   <p class="hint">Sagi always shows you an email before it is sent.</p>
 </dialog>
+<dialog id="pCal" class="sheet" aria-labelledby="calT">
+  <div class="dhead"><h2 id="calT">Calendar</h2><button id="closeCal" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div class="jb"><button data-i="sun" data-go="Good morning Sagi"><b>My day</b><span>Weather, plans, to-do list and email together</span></button></div>
+  <div id="calDo" class="jb" hidden><button data-i="cal" data-go="What is on my calendar this week?"><b>This week</b><span>Everything that is planned</span></button><button data-i="plus" data-put="Add to my calendar: "><b>Add an event</b><span>Google Calendar opens, filled in, and you press Save</span></button></div>
+  <section>
+    <h3>Google Calendar</h3>
+    <form id="calForm">
+      <ol class="steps"><li>On your computer, open <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener noreferrer">Google Calendar settings</a>.</li><li>On the left, under <b>Settings for my calendars</b>, press your calendar.</li><li>Scroll down to <b>Integrate calendar</b>.</li><li>Copy <b>Secret address in iCal format</b> and paste it here.</li></ol>
+      <label class="f">Secret address<input id="calUrl" type="password" autocomplete="off" placeholder="https://calendar.google.com/..."></label>
+      <p class="hint" style="margin:10px 0">Sagi can only read your calendar with it. Keep this address private, because anyone who has it can read your calendar. It is stored locked on this computer. Outlook and Apple calendar links work too.</p>
+      <p id="calNote" class="hint" role="status"></p><button id="calGo">Connect</button>
+    </form>
+    <div id="calOn" hidden><p class="hint">Your calendar is connected. Sagi can read it, and asks you first.</p><button id="calOff" class="quiet">Disconnect</button></div>
+  </section>
+</dialog>
+<dialog id="pNum" class="sheet" aria-labelledby="numT">
+  <div class="dhead"><h2 id="numT">Sagi numbers</h2><button id="closeNum" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div id="numB"></div>
+</dialog>
 <dialog id="pPc" class="sheet" aria-labelledby="pcT">
   <div class="dhead"><h2 id="pcT">Files and apps</h2><button id="closePc" class="ib" data-i="x" aria-label="Close"></button></div>
-  <div class="jb"><button data-i="find" data-put="Find my file called "><b>Find a file</b><span>Then ask Sagi to open it or read it</span></button><button data-i="file" data-put="Read this file and tell me the main points: "><b>Read a file</b><span>PDF, Word, Excel, PowerPoint or text</span></button><button data-i="folder" data-go="What are the newest files in my Downloads folder?"><b>What is in my Downloads?</b><span>See the newest files</span></button><button data-i="pen" data-put="Make a Word document about "><b>Make a document</b><span>Saved in your Documents folder</span></button><button data-i="app" data-put="Open "><b>Open an app or website</b><span>Word, Chrome, YouTube and more</span></button></div>
+  <div class="jb"><button data-i="find" data-put="Find my file called "><b>Find a file</b><span>Then ask Sagi to open it or read it</span></button><button data-i="file" data-put="Read this file and tell me the main points: "><b>Read a file</b><span>PDF, Word, Excel, PowerPoint or text</span></button><button data-i="folder" data-go="What are the newest files in my Downloads folder?"><b>What is in my Downloads?</b><span>See the newest files</span></button><button data-i="pen" data-put="Make a Word document about "><b>Make a document</b><span>Saved in your Documents folder</span></button><button data-i="pc" data-go="Look at my screen and help me with what you see."><b>Help me with my screen</b><span>Sagi looks once, after your Yes</span></button><button data-i="app" data-put="Open "><b>Open an app or website</b><span>Word, Chrome, YouTube and more</span></button></div>
   <section>
     <label class="f">When should Sagi ask you?<select id="askMode"><option value="all">Every time</option><option value="change">Only before it sends, deletes or changes things</option></select></label>
     <p class="hint" style="margin-top:12px">Sagi cannot use system folders, hidden folders or app data. Deleted files go to the Recycle Bin (Trash on Mac).</p>
@@ -150,7 +173,9 @@
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>
 <script src="/app.js"></script>
+<script src="/cal.js"></script>
 <script src="/act.js"></script>
+<script src="/life.js"></script>
 <script src="/wake.js"></script>
 <script src="/more.js"></script>
 </body>

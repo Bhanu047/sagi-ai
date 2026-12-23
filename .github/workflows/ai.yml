@@ -1,12 +1,13 @@
 name: Real AI
 on:
+  push: { branches: [ai-test] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
   choose:
     strategy:
       fail-fast: false
-      matrix: { base: ["qwen3.5:9b", "qwen3.5:4b"] }
+      matrix: { base: ["qwen3.5:4b"] }
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

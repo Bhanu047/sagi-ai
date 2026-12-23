@@ -51,6 +51,11 @@ public static class SagiAct {
       case "mailhead": return MailGet(a, "BODY.PEEK[HEADER]");
       case "mailtrash": return MailTrash(a);
       case "mailsend": return MailSend(a);
+      case "calhas": return Out(new { ok = File.Exists(CalFile) });
+      case "caladd": return CalAdd(S(a, "url"));
+      case "caldel": File.Delete(CalFile); return Out(new { ok = true });
+      case "cal": return CalGet(CalUrl());
+      case "screen": return Screenshot();
     }
     throw new Exception("Sagi does not know how to do that.");
   }
@@ -235,6 +240,61 @@ public static class SagiAct {
     Directory.CreateDirectory(Path.GetDirectoryName(to));
     if (File.Exists(from)) File.Move(from, to); else Microsoft.VisualBasic.FileIO.FileSystem.MoveDirectory(from, to);
     return Ok(to);
+  }
+
+  // ---- calendar: a private web address that can only be read. It is locked like the email password.
+  static string CalFile { get { return Path.Combine(data, "calendar.json"); } }
+  static string CalUrl() {
+    if (!File.Exists(CalFile)) throw new Exception("No calendar is connected.");
+    try { return Utf8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(File.ReadAllText(CalFile, Utf8)), null, DataProtectionScope.CurrentUser)); }
+    catch { throw new Exception("The saved calendar address no longer works on this PC. Disconnect the calendar and add it again."); }
+  }
+  static byte[] CalAdd(string url) {
+    url = Regex.Replace(url.Trim(), "^webcals?://", "https://", RegexOptions.IgnoreCase);
+    Uri u;
+    if (!Uri.TryCreate(url, UriKind.Absolute, out u) || u.Scheme != "https") throw new Exception("That is not a calendar address. It starts with https:// and is a long link.");
+    CalGet(u.AbsoluteUri);
+    File.WriteAllText(CalFile, Convert.ToBase64String(ProtectedData.Protect(Utf8.GetBytes(u.AbsoluteUri), null, DataProtectionScope.CurrentUser)), Utf8);
+    return Out(new { ok = true });
+  }
+  static byte[] CalGet(string url) {
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+    HttpWebRequest q = (HttpWebRequest)WebRequest.Create(url);
+    q.Timeout = q.ReadWriteTimeout = 25000; q.UserAgent = "Sagi"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+    byte[] b;
+    try {
+      using (WebResponse w = q.GetResponse())
+      using (Stream i = w.GetResponseStream()) {
+        if (w.ResponseUri.Scheme != "https") throw new Exception("not safe");
+        MemoryStream m = new MemoryStream(); byte[] part = new byte[65536];
+        for (int n; (n = i.Read(part, 0, part.Length)) > 0;) { m.Write(part, 0, n); if (m.Length > 30000000) throw new Exception("too big"); }
+        b = m.ToArray();
+      }
+    } catch { throw new Exception("Your calendar could not be opened. Check the address and your internet connection. Use the secret address, not the public one."); }
+    if (Utf8.GetString(b, 0, Math.Min(b.Length, 300)).IndexOf("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase) < 0) throw new Exception("That address is not a calendar. Copy the secret address in iCal format.");
+    return b;
+  }
+
+  // ---- one picture of the screen where the mouse is
+  [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int Size; public RECT All, Work; public uint Flags; }
+  [DllImport("user32")] static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32")] static extern IntPtr MonitorFromPoint(POINT p, uint how);
+  [DllImport("user32")] static extern bool GetMonitorInfoW(IntPtr m, ref MONITORINFO i);
+  [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  static byte[] Screenshot() {
+    IntPtr was = IntPtr.Zero;
+    try { was = SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { }
+    try {
+      POINT p; GetCursorPos(out p);
+      MONITORINFO i = new MONITORINFO(); i.Size = Marshal.SizeOf(typeof(MONITORINFO));
+      if (!GetMonitorInfoW(MonitorFromPoint(p, 1), ref i)) throw new Exception("The screen could not be read.");
+      using (System.Drawing.Bitmap b = new System.Drawing.Bitmap(i.All.R - i.All.L, i.All.B - i.All.T)) {
+        using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(i.All.L, i.All.T, 0, 0, b.Size);
+        MemoryStream m = new MemoryStream(); b.Save(m, System.Drawing.Imaging.ImageFormat.Png); return m.ToArray();
+      }
+    } finally { if (was != IntPtr.Zero) SetThreadDpiAwarenessContext(was); }
   }
 
   // ---- email accounts. The password is locked with the owner's Windows account.

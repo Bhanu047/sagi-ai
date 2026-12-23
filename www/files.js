@@ -30,8 +30,8 @@ const Files=(()=>{
   return out.join('\n')}
 
  // ---- pictures and PDFs
- function shrink(src,w,h){const k=Math.min(1,1280/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.88).split(',')[1]}
- async function image(f){let b;try{b=await createImageBitmap(f)}catch{throw Error('I could not open this picture.')}return{images:[shrink(b,b.width,b.height)]}}
+ function shrink(src,w,h,max=1280){const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.88).split(',')[1]}
+ async function image(f,max){let b;try{b=await createImageBitmap(f)}catch{throw Error('I could not open this picture.')}return{images:[shrink(b,b.width,b.height,max)]}}
  let lib;async function pdf(buf,step){lib||=await import('/pdf.mjs');lib.GlobalWorkerOptions.workerSrc='/pdfworker.mjs';let d;const task=lib.getDocument({data:buf,wasmUrl:'/',isEvalSupported:false,verbosity:0});
   try{d=await task.promise}catch(e){throw Error(e.name==='PasswordException'?'This PDF is locked with a password. Save a copy without the password and try again.':'I could not open this PDF.')}
   const out=[];let n=0;for(let i=1;i<=d.numPages;i++){step?.('Reading page '+i+' of '+d.numPages);const pg=await d.getPage(i),t=(await pg.getTextContent()).items.map(x=>(x.str??'')+(x.hasEOL?'\n':'')).join('');n+=t.replace(/\s/g,'').length;out.push('[Page '+i+']\n'+t.trim());pg.cleanup()}
@@ -39,9 +39,9 @@ const Files=(()=>{
   if(n<d.numPages*20){const images=[];for(let i=1;i<=Math.min(4,d.numPages);i++){step?.('Looking at page '+i);const pg=await d.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1280/Math.max(v0.width,v0.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:v}).promise;images.push(shrink(c,c.width,c.height))}r={images,pages:d.numPages,scan:true}}
   await task.destroy();return r}
  function plainText(buf){const u=new Uint8Array(buf);if(u[0]===255&&u[1]===254)return new TextDecoder('utf-16le').decode(buf);const t=new TextDecoder().decode(buf);return t.includes('\uFFFD')?new TextDecoder('windows-1252').decode(buf):t}
- async function read(f,step){
+ async function read(f,step,max){
   if(f.size>60e6)throw Error('This file is too big. The limit is 60 MB.');
-  if(IMG.test(f.name)||/^image\/(png|jpeg|webp|gif|bmp)$/.test(f.type))return image(f);
+  if(IMG.test(f.name)||/^image\/(png|jpeg|webp|gif|bmp)$/.test(f.type))return image(f,max);
   const x=(f.name.match(/\.(\w+)$/)||[])[1]?.toLowerCase();
   if(!['pdf','docx','xlsx','pptx'].includes(x)&&!TXT.test(f.name)&&!f.type.startsWith('text/'))throw Error(/^(doc|xls|ppt)$/.test(x||'')?'This is an old Office file. Open it, choose Save As, and pick .'+x+'x.':'Sagi cannot read this type of file yet.');
   const buf=await f.arrayBuffer();let r;

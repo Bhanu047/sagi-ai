@@ -424,6 +424,9 @@ func act(op string, body []byte) ([]byte, error) {
 		}
 		return done(p)
 	}
+	if b, err, mine := calendar(op, a); mine {
+		return b, err
+	}
 	return mail(op, a)
 }
 

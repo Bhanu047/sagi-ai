@@ -107,6 +107,48 @@ test('an AI that says it cannot go online is noticed', () => {
   for (const t of ['The capital of France is Paris.', 'You cannot check in online after 5.', 'I could not find that file.', 'You can search the web for more.']) assert.ok(!Act.gaveUp(t), t);
 });
 
+const Cal = vm.runInNewContext(read('cal.js') + ';Cal', { Intl, Date, Math });
+const ics = (...e) => 'BEGIN:VCALENDAR\r\n' + e.map(x => 'BEGIN:VEVENT\r\n' + x.join('\r\n') + '\r\nEND:VEVENT\r\n').join('') + 'END:VCALENDAR';
+const on = (cal, a, b) => [...Cal.between(Cal.parse(cal), Date.parse(a), Date.parse(b))].map(e => e.title + ' ' + e.start.toISOString().slice(0, 16));
+test('calendar: one event, with a time zone, folded lines and escaped commas', () => {
+  const c = ics(['UID:1', 'DTSTART;TZID=America/New_York:20261228T100000', 'DTEND;TZID=America/New_York:20261228T110000', 'SUMMARY:Dentist\\, Main', '  Street', 'LOCATION:Room 2', 'BEGIN:VALARM', 'SUMMARY:wrong', 'END:VALARM']);
+  assert.deepEqual(on(c, '2026-12-28T00:00Z', '2026-12-29T00:00Z'), ['Dentist, Main Street 2026-12-28T15:00']);
+  assert.deepEqual(on(c, '2026-12-29T00:00Z', '2026-12-30T00:00Z'), []);
+});
+test('calendar: a weekly meeting keeps its clock time when summer time starts', () => {
+  const c = ics(['UID:2', 'DTSTART;TZID=America/New_York:20260105T090000', 'DURATION:PT30M', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE', 'EXDATE;TZID=America/New_York:20260311T090000', 'SUMMARY:Standup'], ['UID:2', 'RECURRENCE-ID;TZID=America/New_York:20260316T090000', 'DTSTART;TZID=America/New_York:20260316T140000', 'DTEND;TZID=America/New_York:20260316T143000', 'SUMMARY:Standup moved']);
+  assert.deepEqual(on(c, '2026-03-02T00:00Z', '2026-03-19T00:00Z'), ['Standup 2026-03-02T14:00', 'Standup 2026-03-04T14:00', 'Standup 2026-03-09T13:00', 'Standup moved 2026-03-16T18:00', 'Standup 2026-03-18T13:00']);
+});
+test('calendar: count, until, last Friday, the 31st, birthdays and every second week', () => {
+  const run = (rule, start, a, b) => on(ics(['UID:3', 'DTSTART:' + start, 'RRULE:' + rule, 'SUMMARY:x']), a, b).map(s => s.slice(2, 12));
+  assert.deepEqual(run('FREQ=DAILY;COUNT=3', '20260101T080000Z', '2026-01-01T00:00Z', '2026-02-01T00:00Z'), ['2026-01-01', '2026-01-02', '2026-01-03']);
+  assert.deepEqual(run('FREQ=DAILY;UNTIL=20260103T080000Z', '20260101T080000Z', '2026-01-02T00:00Z', '2026-02-01T00:00Z'), ['2026-01-02', '2026-01-03']);
+  assert.deepEqual(run('FREQ=MONTHLY;BYDAY=-1FR', '20260130T080000Z', '2026-05-01T00:00Z', '2026-07-01T00:00Z'), ['2026-05-29', '2026-06-26']);
+  assert.deepEqual(run('FREQ=MONTHLY', '20260131T080000Z', '2026-01-01T00:00Z', '2026-06-01T00:00Z'), ['2026-01-31', '2026-03-31', '2026-05-31']);
+  assert.deepEqual(run('FREQ=YEARLY', '19990612T080000Z', '2026-01-01T00:00Z', '2028-01-01T00:00Z'), ['2026-06-12', '2027-06-12']);
+  assert.deepEqual(run('FREQ=WEEKLY;INTERVAL=2;BYDAY=TU', '20260106T080000Z', '2026-06-01T00:00Z', '2026-07-01T00:00Z'), ['2026-06-09', '2026-06-23']);
+  assert.deepEqual(run('FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1', '20260130T080000Z', '2026-02-01T00:00Z', '2026-04-01T00:00Z'), ['2026-02-27', '2026-03-31']);
+});
+test('calendar: a holiday that lasts all day is shown on its day', () => {
+  const c = ics(['UID:4', 'DTSTART;VALUE=DATE:20261225', 'DTEND;VALUE=DATE:20261226', 'SUMMARY:Christmas']), l = Cal.between(Cal.parse(c), +new Date(2026, 11, 25), +new Date(2026, 11, 26));
+  assert.match(Cal.words(l, +new Date(2026, 11, 25)), /^Friday, December 25\n- all day: Christmas$/);
+  assert.equal(Cal.between(Cal.parse(c), +new Date(2026, 11, 26), +new Date(2026, 11, 27)).length, 0);
+});
+
+const Life = vm.runInNewContext(read('life.js') + ';Life', { Act: { kit: { str: d => ({ description: d }) }, T: {} }, More, Cal, set: {}, Date, Math, chats: () => [{ id: 'a', t: Date.UTC(2026, 10, 2, 12), title: 'Goa trip', m: [{ r: 'user', c: 'Plan a Goa trip in March' }, { r: 'assistant', c: 'Stay in Palolem for four nights.' }] }, { id: 'b', t: Date.UTC(2026, 9, 1), title: 'Resume', m: [{ r: 'user', c: 'Fix my resume' }] }], cur: { id: 'zz' }, Files: vm.runInNewContext(read('files.js') + ';Files', { console }) });
+test('"Good morning" starts the summary, other messages do not', () => {
+  for (const t of ['Good morning', 'good morning sagi!', 'Hey Sagi, good morning.', 'How is my day looking?', "what's important today?"]) assert.equal(Life.first(t)?.function.name, 'day_summary', t);
+  for (const t of ['Write a good morning message for my sister', 'good', 'How was the day in 1947?']) assert.equal(Life.first(t), null, t);
+});
+test('days in words become dates', () => {
+  const d = (x, n) => { const r = Life.range(x, n); return [Math.round((r.from - new Date().setHours(0, 0, 0, 0)) / 864e5), r.n].join(); };
+  assert.equal(d('today'), '0,1'); assert.equal(d('tomorrow'), '1,1'); assert.equal(d('this week'), '0,7'); assert.equal(Life.range('next week').from.getDay(), 1); assert.equal(Life.range('friday').from.getDay(), 5);
+  const r = Life.range('2026-12-28'); assert.equal(r.from.getMonth() + ' ' + r.from.getDate(), '11 28');
+});
+test('an older chat is found by its words', () => {
+  const s = Life.old('what did we say about the goa trip'); assert.match(s, /November 2, 2026: Goa trip/); assert.match(s, /Palolem/); assert.doesNotMatch(s, /resume/i); assert.equal(Life.old('zebra'), '');
+});
+
 const Files = vm.runInNewContext(read('files.js') + ';Files', { console });
 test('a short file is sent whole', () => {
   const r = Files.fit([{ name: 'a.txt', text: 'hello there' }], 'what is this');

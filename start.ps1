@@ -109,12 +109,16 @@ try { if (Test-Path $remFile) { $script:reminders = Read-Reminders ([IO.File]::R
 
 # Start with Windows: a shortcut in the user's own Startup folder.
 function Get-StartupLink { "$([Environment]::GetFolderPath('Startup'))\Sagi AI.lnk" }
-function Set-Startup([bool]$on) {
+function Set-Startup([string]$how) {
+  $on = $how -eq 'on' -or $how -eq 'tray'
   $link = Get-StartupLink
   if (-not $on) { if (Test-Path $link) { Remove-Item $link }; return }
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
   $s.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
   $s.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSScriptRoot\start.ps1`" -Background"
+  # With "stay ready" on, Sagi's own window starts hidden near the clock.
+  $own = Join-Path $PSScriptRoot 'Sagi.exe'
+  if ($how -eq 'tray' -and (Test-Path $own)) { $s.TargetPath = $own; $s.Arguments = '/tray' }
   $s.WorkingDirectory = $PSScriptRoot; $s.IconLocation = Join-Path $PSScriptRoot 'sagi.ico'; $s.WindowStyle = 7
   $s.Save()
 }
@@ -138,7 +142,7 @@ function Start-Update {
 function Invoke-Act([string]$op, [string]$body) {
   if ($op -eq 'update') { Start-Update; return ,[Text.Encoding]::UTF8.GetBytes('{"ok":true}') }
   if ($op -eq 'app') { return ,[Text.Encoding]::UTF8.GetBytes((Start-App $body)) }
-  if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, Microsoft.VisualBasic }
+  if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, System.Drawing, Microsoft.VisualBasic }
   return ,[SagiAct]::Do($op, $body, $PSScriptRoot)
 }
 function Read-Body($request) { (New-Object IO.StreamReader($request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() }
@@ -192,7 +196,7 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
         $c.Response.ContentType = 'text/plain; charset=utf-8'
         try {
           $body = Read-Body $c.Request
-          if ($path -eq '/startup') { Set-Startup ($body -eq 'on') } else { $script:reminders = Read-Reminders $body; Save-Reminders }
+          if ($path -eq '/startup') { Set-Startup $body } else { $script:reminders = Read-Reminders $body; Save-Reminders }
           $bytes = [Text.Encoding]::UTF8.GetBytes('ok')
         } catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes("$($_.Exception.Message)") }
       }

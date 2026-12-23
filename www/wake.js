@@ -68,7 +68,7 @@ const Wake = (() => {
       const good = words.filter(x => x.split(' ').length <= 4 && !COMMON.test(x)); set.wakeWords = [...new Set([...good, ...(set.wakeWords || [])])].slice(0, 12); saveSet(); over(good.length > 1 ? 'Done. Sagi knows how you say it. Try it now.' : 'That was hard to hear. Try once more, a little slower.'); };
   }
   function begin() {
-    $('wake').onchange = e => { set.wake = e.target.checked; saveSet(); state = ''; if (set.wake) { toast('Say "Hey Sagi" any time Sagi is open'); start(); } else stop(); show(); };
+    $('wake').onchange = e => { set.wake = e.target.checked; saveSet(); state = ''; if (set.wake) { Life.tray(true); toast(set.tray ? 'Say "Hey Sagi" any time, also after you close the window' : 'Say "Hey Sagi" any time Sagi is open'); start(); } else stop(); show(); };
     $('teachB').onclick = lesson; show(); if (set.wake) start();
   }
   return { called, begin, show, get on() { return !!on; } };

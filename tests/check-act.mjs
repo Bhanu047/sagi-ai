@@ -56,4 +56,9 @@ await step('send an email', async () => {
 await step('bad addresses are refused', async () => { for (const to of ['', 'asha', 'a@b', 'x@example.com\r\nRCPT TO:<y@example.com>']) await no('mailsend', { email: E, to, subject: 's', body: 'b' }); });
 await step('delete an email', async () => { await ok('mailtrash', { email: E, folder: 'inbox', id: 103 }); assert.deepEqual((await ok('mail', { email: E })).j.items.map(i => i.id), [101, 102]); });
 await step('disconnect email', async () => { await ok('maildel', { email: E }); assert.deepEqual((await ok('accounts')).j, []); await no('mail', { email: E }, /not connected/); });
+await step('a wrong calendar address is refused', async () => { await no('caladd', { url: 'http://localhost:9994/secret/basic.ics' }, /not a calendar address/); await no('caladd', { url: 'https://localhost:9994/other' }, /could not be opened/); assert.equal((await ok('calhas')).j.ok, false); });
+await step('connect and read a calendar', async () => { await ok('caladd', { url: 'webcal://localhost:9994/secret/basic.ics' }); assert.equal((await ok('calhas')).j.ok, true); assert.match((await ok('cal')).t, /SUMMARY:Call the dentist/); });
+await step('the calendar address is not kept as plain text', async () => { const f = WIN ? path.join(process.env.LOCALAPPDATA, 'Sagi', 'calendar.json') : path.join(home, 'Library/Application Support/Sagi/calendar.on'); if (fs.existsSync(f)) assert.ok(!/secret|localhost|c2VjcmV0/.test(fs.readFileSync(f, 'utf8'))); });
+await step('disconnect the calendar', async () => { await ok('caldel'); assert.equal((await ok('calhas')).j.ok, false); await no('cal', {}, /No calendar/); });
+if (WIN) await step('a picture of the screen', async () => { const b = (await ok('screen')).b; assert.equal(b.subarray(1, 4).toString(), 'PNG'); assert.ok(b.readUInt32BE(16) >= 800, 'width ' + b.readUInt32BE(16)); });
 console.log(process.exitCode ? 'Some checks failed.' : `All ${n} file and email checks passed.`);
