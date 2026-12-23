@@ -18,4 +18,4 @@ jobs:
           curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
           curl -s --retry 20 --retry-connrefused http://127.0.0.1:11434/api/version; echo
           sed "s/^FROM .*/FROM ${{ matrix.base }}/" Sagi.modelfile > m; ollama create sagi -f m > /dev/null 2>&1
-          node tests/ai-tools.mjs sagi ${{ matrix.base == 'qwen3.5:9b' && '"news|price|weather|unread|answer|right file|address|bad|plain"' || '' }}
+          node tests/ai-tools.mjs sagi ${{ matrix.base == 'qwen3.5:9b' && '"news|price|weather|unread|answer|right file|address|bad|plain|website"' || '' }}

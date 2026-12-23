@@ -21,7 +21,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Remember notes about you, and ask before saving new ones
 - Keep a to-do list and show reminders
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
-- Search the web and check the weather
+- Search the web, read a website for you, and check the weather
 - Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
 - Find, read, open, make, move and delete files, and open apps and websites
 - Save answers as Word or PDF

@@ -81,6 +81,7 @@ const More=(()=>{
  // Ollama gives a sign-in page for this computer. Nothing is typed into Sagi.
  async function signin(){try{const r=await fetch(API+'/api/me',{method:'POST'}),o=await r.json().catch(()=>({}));if(r.ok)return toast('You are signed in. Ask again.');if(!/^https:\/\/ollama\.com\//.test(o.signin_url||''))throw 0;const w=await post('/act?op=web',JSON.stringify({url:o.signin_url}));if(!w.ok)throw 0;toast('Sign in on the page that opened, then ask again')}
   catch{toast('Paste this in '+OS.term+' to sign in: ollama signin')}}
+ async function page(url,signal){const r=await fetch(API+'/api/experimental/web_fetch',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});if(r.status===401||r.status===403){const e=Error('Reading websites is not set up yet.');e.signin=true;throw e}if(!r.ok)throw Error(r.status===404?'This needs a newer Ollama. Update the Ollama app.':'The page could not be read.');const o=await r.json(),text=String(o.content||'').trim();if(!text)throw Error('The page has no text to read.');return{title:String(o.title||url).slice(0,200),text}}
  async function web(q,signal){let r;for(const p of['/api/experimental/web_search','/api/web_search']){r=await fetch(API+p,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,max_results:5})});if(r.status!==404)break}
   if(r.status===401||r.status===403){const e=Error('Web search is not set up yet.');e.signin=true;throw e}if(!r.ok)throw Error('error '+r.status);const l=((await r.json()).results||[]).filter(x=>/^https?:\/\//.test(x.url));if(!l.length)throw Error('nothing found');
   return{src:l.map(x=>({title:String(x.title||x.url).slice(0,120),url:x.url})),text:l.map((x,i)=>'['+(i+1)+'] '+x.title+' ('+x.url+')\n'+String(x.content||'').slice(0,1500)).join('\n\n')}}
@@ -153,6 +154,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{when,local,web,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
+ return{when,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
 })();
 Act.begin().finally(()=>{More.start();Wake.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
