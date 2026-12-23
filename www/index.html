@@ -15,6 +15,7 @@
   <button id="openMail" class="sidebtn" data-i="mail">Email</button>
   <button id="openCal" class="sidebtn" data-i="cal">Calendar</button>
   <button id="openPc" class="sidebtn" data-i="folder">Files and apps</button>
+  <button id="openDaily" class="sidebtn" data-i="clock">Daily jobs</button>
   <button id="openWrite" class="sidebtn" data-i="pen">Writing helper</button>
   <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
   <button id="openNum" class="sidebtn" data-i="wave" hidden>Sagi numbers</button>
@@ -86,6 +87,7 @@
     <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
   <section>
+    <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it</small></span><input type="checkbox" id="key"></label>
     <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
     <label class="sw"><span><i data-os="Start with @" class="plain">Start with Windows</i><small>Reminders keep working after a restart</small></span><input type="checkbox" id="boot"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
@@ -112,6 +114,7 @@
 </dialog>
 <dialog id="jobs" class="sheet" aria-labelledby="jobsT">
   <div class="dhead"><h2 id="jobsT">Job helper</h2><button id="closeJobs" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div class="jb"><button id="jTrack" data-i="check"><b>My applications</b><span>Where you applied, and when to follow up</span></button></div>
   <h3>Your resume</h3>
   <div class="res"><span id="resName"></span><button id="resPick" class="quiet">Add resume</button><input type="file" id="resFile" hidden accept=".pdf,.docx,.txt"></div>
   <label class="f">Job post<textarea id="jobText" rows="9" placeholder="Paste the full job post here"></textarea></label>
@@ -153,6 +156,15 @@
   <div class="dhead"><h2 id="pcT">Files and apps</h2><button id="closePc" class="ib" data-i="x" aria-label="Close"></button></div>
   <div class="jb"><button data-i="find" data-put="Find my file called "><b>Find a file</b><span>Then ask Sagi to open it or read it</span></button><button data-i="file" data-put="Read this file and tell me the main points: "><b>Read a file</b><span>PDF, Word, Excel, PowerPoint or text</span></button><button data-i="folder" data-go="What are the newest files in my Downloads folder?"><b>What is in my Downloads?</b><span>See the newest files</span></button><button data-i="pen" data-put="Make a Word document about "><b>Make a document</b><span>Saved in your Documents folder</span></button><button data-i="pc" data-go="Look at my screen and help me with what you see."><b>Help me with my screen</b><span>Sagi looks once, after your Yes</span></button><button data-i="app" data-put="Open "><b>Open an app or website</b><span>Word, Chrome, YouTube and more</span></button></div>
   <section>
+    <h3>My documents</h3>
+    <p id="libNote" class="hint" role="status"></p>
+    <ul id="libList" class="rows"></ul>
+    <div class="bk"><select id="libPick" aria-label="Choose a folder"></select><button id="libNow" class="quiet" hidden>Look for new files</button></div>
+    <form id="libPath" hidden><input id="libIn" aria-label="Folder" placeholder="Documents/House" autocomplete="off"><button>Add</button></form>
+    <div id="libAsk" class="jb" hidden><button data-i="find" data-put="Look in my documents: "><b>Ask my documents</b><span>For example: when does my lease end?</span></button></div>
+    <p class="hint">Sagi reads PDF, Word, Excel, PowerPoint and text files here. Nothing leaves this computer.</p>
+  </section>
+  <section>
     <label class="f">When should Sagi ask you?<select id="askMode"><option value="all">Every time</option><option value="change">Only before it sends, deletes or changes things</option></select></label>
     <p class="hint" style="margin-top:12px">Sagi cannot use system folders, hidden folders or app data. Deleted files go to the Recycle Bin (Trash on Mac).</p>
   </section>
@@ -162,6 +174,37 @@
   <label class="f">Your text<textarea id="wText" class="ta" rows="8" placeholder="Paste or type your text here"></textarea></label>
   <div class="jb"><button data-i="tick" data-w="fix"><b>Fix my English</b><span>Same meaning, no mistakes</span></button><button data-i="case" data-w="polite"><b>Make it professional</b><span>Good for work and job emails</span></button><button data-i="pen" data-w="short"><b>Make it shorter</b><span>Keep only what matters</span></button><button data-i="chat" data-w="reply"><b>Write a reply</b><span>Paste the message you got</span></button></div>
   <section><label class="f">Translate to<select id="wLang"><option>Telugu</option><option>English</option><option>Hindi</option><option>Tamil</option><option>Spanish</option></select></label><div class="bk" style="margin-top:10px"><button data-w="to">Translate</button></div></section>
+</dialog>
+<dialog id="pDaily" class="sheet" aria-labelledby="dailyT">
+  <div class="dhead"><h2 id="dailyT">Daily jobs</h2><button id="closeDaily" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Sagi does these by itself, at the time you choose. The computer must be on, with Sagi open or waiting near the clock.</p>
+  <ul id="dailyList" class="rows"></ul>
+  <p id="noDaily" class="hint">Nothing yet. Pick an idea or write your own.</p>
+  <section>
+    <h3>New daily job</h3>
+    <div class="ideas"><button data-daily="Good morning Sagi">My day</button><button data-daily="Tell me the 5 most important news stories today, in one sentence each">News</button><button data-daily="Check my unread emails and tell me only the important ones">Important email</button><button data-daily="Find new Senior Data Engineer jobs posted today in Texas">New jobs</button></div>
+    <form id="dailyForm">
+      <label class="f">What should Sagi do?<textarea id="dText" class="ta" rows="3" maxlength="500" placeholder="Tell me the cricket news"></textarea></label>
+      <div class="two"><label class="f">Time<input id="dAt" type="time" value="08:00"></label><label class="f">Days<select id="dDays"><option value="all">Every day</option><option value="work">Monday to Friday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label></div>
+      <label class="sw"><span>Read it aloud</span><input type="checkbox" id="dAloud"></label>
+      <button style="margin-top:16px">Save</button>
+    </form>
+  </section>
+  <p class="hint">You can also say: "Every morning at 8, read me the news." Daily jobs only read and look things up. They never send or delete anything.</p>
+</dialog>
+<dialog id="pApps" class="sheet" aria-labelledby="appsT">
+  <div class="dhead"><h2 id="appsT">My applications</h2><button id="closeApps" class="ib" data-i="x" aria-label="Close"></button></div>
+  <form id="appForm"><label class="f">Company<input id="aCo" maxlength="100" autocomplete="off"></label><label class="f">Job<input id="aRole" maxlength="120" autocomplete="off" placeholder="Senior Data Engineer"></label><label class="f">Link to the job post<input id="aLink" type="url" autocomplete="off" placeholder="Optional"></label><button style="margin-top:14px">Add application</button></form>
+  <p id="appSum" class="hint" style="margin-top:18px"></p>
+  <ul id="appList" class="rows"></ul>
+  <button id="appSave" class="quiet" hidden>Save as a table for Excel</button>
+</dialog>
+<dialog id="pQuick" aria-labelledby="quickT">
+  <div class="dhead"><h2 id="quickT">Your text</h2><button id="closeQuick" class="ib" data-i="x" aria-label="Close"></button></div>
+  <textarea id="qIn" class="ta" rows="5" aria-label="Your text"></textarea>
+  <div class="ideas"><button data-q="fix">Fix my English</button><button data-q="polite">Professional</button><button data-q="short">Shorter</button><button data-q="reply">Write a reply</button><button data-q="explain">Explain</button><button id="qAsk">Ask Sagi</button><span class="tr"><button data-q="to">Translate to</button><select id="qLang" aria-label="Language"><option>Telugu</option><option>English</option><option>Hindi</option><option>Tamil</option><option>Spanish</option></select></span></div>
+  <div id="qOut" role="status" hidden></div>
+  <div id="qDo" class="bk" hidden><button id="qBack">Put it back in my text</button><button id="qCopy" class="quiet">Copy</button></div>
 </dialog>
 <dialog id="cv" aria-label="Conversation with Sagi">
   <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-logo.svg" alt=""></div>
@@ -178,6 +221,10 @@
 <script src="/cal.js"></script>
 <script src="/act.js"></script>
 <script src="/life.js"></script>
+<script src="/daily.js"></script>
+<script src="/apply.js"></script>
+<script src="/library.js"></script>
+<script src="/quick.js"></script>
 <script src="/voices.js"></script>
 <script src="/wake.js"></script>
 <script src="/more.js"></script>

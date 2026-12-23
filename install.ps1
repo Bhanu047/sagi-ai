@@ -15,7 +15,7 @@ $exe = "$here\Sagi.exe"
 try {
   Copy-Item "$here\window\*.dll" $here -Force
   if (Test-Path $exe) { Remove-Item $exe -Force }
-  $refs = "$here\Microsoft.Web.WebView2.Core.dll", "$here\Microsoft.Web.WebView2.WinForms.dll", 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll'
+  $refs = "$here\Microsoft.Web.WebView2.Core.dll", "$here\Microsoft.Web.WebView2.WinForms.dll", 'System.dll', 'System.Core.dll', 'System.Web.Extensions.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll'
   $c = New-Object System.CodeDom.Compiler.CompilerParameters
   $c.GenerateExecutable = $true; $c.OutputAssembly = $exe
   $refs | ForEach-Object { $null = $c.ReferencedAssemblies.Add($_) }

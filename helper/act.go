@@ -284,6 +284,79 @@ func trash(p string) error {
 	return nil
 }
 
+var papers = words("pdf docx xlsx pptx txt md csv")
+
+// Every document in a folder and the folders inside it, for "My documents".
+func tree(root string) ([]byte, error) {
+	if !isDir(root) {
+		return nil, fmt.Errorf("I could not find the folder %s.", root)
+	}
+	type place struct {
+		p     string
+		depth int
+	}
+	q, l, more, end := []place{{root, 0}}, []item{}, false, time.Now().Add(20*time.Second)
+	for len(q) > 0 {
+		if time.Now().After(end) || len(l) > 20000 {
+			more = true
+			break
+		}
+		d := q[0]
+		q = q[1:]
+		for _, e := range entries(d.p) {
+			s, err := os.Lstat(e)
+			if err != nil {
+				continue
+			}
+			if s.IsDir() {
+				if d.depth < 9 && filepath.Base(e) != "node_modules" && ext(e) != "app" {
+					q = append(q, place{e, d.depth + 1})
+				}
+			} else if papers[ext(e)] && s.Mode().IsRegular() && s.Size() > 0 && s.Size() <= 25000000 {
+				l = append(l, look(e))
+			}
+		}
+	}
+	sort.Slice(l, func(i, j int) bool { return l[i].Time > l[j].Time })
+	if len(l) > 3000 {
+		l, more = l[:3000], true
+	}
+	return json.Marshal(map[string]any{"items": l, "more": more})
+}
+
+// Sound, music and locking.
+func control(kind string, n int) ([]byte, error) {
+	player := func(cmd string) string {
+		return `if application "Spotify" is running then
+tell application "Spotify" to ` + cmd + `
+else
+tell application "Music" to ` + cmd + `
+end if`
+	}
+	script := map[string]string{
+		"volume_up":     "set volume output volume ((output volume of (get volume settings)) + 10)",
+		"volume_down":   "set volume output volume ((output volume of (get volume settings)) - 10)",
+		"mute":          "set volume output muted (not (output muted of (get volume settings)))",
+		"set_volume":    fmt.Sprintf("set volume output volume %d", n-1),
+		"play_pause":    player("playpause"),
+		"next_song":     player("next track"),
+		"previous_song": player("previous track"),
+	}[kind]
+	var err error
+	switch {
+	case kind == "lock":
+		err = exec.Command("pmset", "displaysleepnow").Run()
+	case script == "" || kind == "set_volume" && (n < 1 || n > 101):
+		return nil, errors.New("Sagi does not know how to do that.")
+	default:
+		err = exec.Command("osascript", "-e", script).Run()
+	}
+	if err != nil {
+		return nil, errors.New("Your Mac did not do that. It may ask once if Sagi may control the music app.")
+	}
+	return []byte(`{"ok":true}`), nil
+}
+
 func launch(args ...string) error {
 	if os.Getenv("SAGI_NO_OPEN") != "" {
 		return nil
@@ -359,6 +432,10 @@ func act(op string, body []byte) ([]byte, error) {
 			return nil, errors.New("Your Mac could not open it.")
 		}
 		return done("")
+	case "tree":
+		return tree(p)
+	case "control":
+		return control(a.Kind, a.Count)
 	case "update":
 		return out(map[string]any{"ok": true}, update())
 	case "app":

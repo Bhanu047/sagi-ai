@@ -75,6 +75,61 @@ class SagiWindow : Form {
   readonly System.Windows.Forms.Timer awake = new System.Windows.Forms.Timer();
   bool stay, quit, told, hiddenStart;
 
+  // The quick key: Ctrl + Alt + S in any program copies the selected text and opens Sagi with it.
+  [DllImport("user32")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint key);
+  [DllImport("user32")] static extern bool UnregisterHotKey(IntPtr h, int id);
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32")] static extern short GetAsyncKeyState(int key);
+  [DllImport("user32")] static extern uint GetClipboardSequenceNumber();
+  [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n);
+  IntPtr from = IntPtr.Zero;
+  bool keyOn, copying;
+  static void Combo(byte key) { keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero); }
+  static string Clip() { for (int i = 0; i < 5; i++) { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { Thread.Sleep(30); } } return ""; }
+  static bool SetClip(string s) { for (int i = 0; i < 5; i++) { try { if (string.IsNullOrEmpty(s)) Clipboard.Clear(); else Clipboard.SetText(s); return true; } catch { Thread.Sleep(30); } } return false; }
+  void QuickKey(bool on) {
+    if (on == keyOn) return;
+    if (!on) { UnregisterHotKey(Handle, 7); keyOn = false; return; }
+    keyOn = RegisterHotKey(Handle, 7, 0x4003, 0x53);
+    if (!keyOn) Script("Quick.taken()");
+  }
+  void Script(string js) { try { if (view.CoreWebView2 != null) view.CoreWebView2.ExecuteScriptAsync(js); } catch { } }
+  async void Pressed() {
+    if (copying) return;
+    IntPtr w = GetForegroundWindow();
+    if (w == Handle) { Script("Quick.show('')"); return; }
+    copying = true;
+    string text = ""; bool can = false;
+    try {
+      System.Text.StringBuilder name = new System.Text.StringBuilder(80); GetClassNameW(w, name, 80);
+      string c = name.ToString();
+      // In a command window Ctrl + C stops the program, so nothing is copied there. On the desktop there is no text.
+      if (w != IntPtr.Zero && c != "ConsoleWindowClass" && c != "CASCADIA_HOSTING_WINDOW_CLASS" && c != "mintty" && c != "Progman" && c != "WorkerW" && c != "Shell_TrayWnd") {
+        for (int i = 0; i < 60 && (GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x53) < 0); i++) await Task.Delay(20);
+        string before = Clip(); uint n = GetClipboardSequenceNumber();
+        Combo(0x43);
+        for (int i = 0; i < 25 && GetClipboardSequenceNumber() == n; i++) await Task.Delay(20);
+        if (GetClipboardSequenceNumber() != n) { await Task.Delay(40); text = Clip(); if (before != "") SetClip(before); }
+        can = text != "";
+      }
+    } finally { copying = false; }
+    from = can ? w : IntPtr.Zero;
+    Front();
+    Script("Quick.show(" + new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = 9000000 }.Serialize(text.Length > 60000 ? text.Substring(0, 60000) : text) + "," + (can ? "true" : "false") + ")");
+  }
+  async void PutBack(string text) {
+    IntPtr w = from; from = IntPtr.Zero;
+    if (w == IntPtr.Zero || !IsWindow(w) || !SetClip(text)) return;
+    SetForegroundWindow(w);
+    for (int i = 0; i < 20 && GetForegroundWindow() != w; i++) await Task.Delay(20);
+    if (GetForegroundWindow() != w) return; // the text is on the clipboard, so Ctrl + V still works
+    await Task.Delay(80);
+    Combo(0x56);
+  }
+
   public SagiWindow(bool startHidden) {
     hiddenStart = startHidden;
     Text = "Sagi AI";
@@ -150,6 +205,8 @@ class SagiWindow : Form {
   void Message(string m) {
     if (m == "ready") { Reveal(); return; }
     if (m == "front") { Front(); return; }
+    if (m == "key:1" || m == "key:0") { QuickKey(m == "key:1"); return; }
+    if (m != null && m.StartsWith("paste:")) { PutBack(m.Substring(6)); return; }
     if (m == "away") { if (Visible && Opacity > 0) WindowState = FormWindowState.Minimized; return; }
     if (m == "stay:1" || m == "stay:0") { stay = m == "stay:1"; tray.Visible = stay; awake.Enabled = stay; if (hiddenStart) { hiddenStart = false; if (stay) Hide(); else Front(); } return; }
     if (m == null || !m.StartsWith("bar:")) return;
@@ -166,7 +223,7 @@ class SagiWindow : Form {
       if (!told) { told = true; tray.ShowBalloonTip(6000, "Sagi is still here", "Click this icon to open Sagi, or right-click it to quit.", ToolTipIcon.None); }
       return;
     }
-    tray.Visible = false;
+    tray.Visible = false; QuickKey(false);
     base.OnFormClosing(e);
   }
   public void Front() { hiddenStart = false; Opacity = 1; ShowInTaskbar = true; if (!Visible) Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); BringToFront(); }
@@ -190,6 +247,7 @@ class SagiWindow : Form {
   }
 
   protected override void WndProc(ref Message m) {
+    if (m.Msg == 0x312) { Pressed(); return; }
     // Keep Windows' own edges, shadow and snapping, but give the title bar's space to the page.
     if (m.Msg == 0x83 && m.WParam != IntPtr.Zero) {
       int top = Marshal.ReadInt32(m.LParam, 4);

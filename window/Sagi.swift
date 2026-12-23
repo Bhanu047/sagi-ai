@@ -1,6 +1,7 @@
 // Sagi's own window for Mac. The page fills the whole window. Built on a Mac for each release.
 import AppKit
 import AVFoundation
+import Carbon.HIToolbox
 import WebKit
 
 let home = URL(string: "http://localhost:8765/")!
@@ -47,12 +48,53 @@ final class Sagi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegat
   func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { front(); return true }
   func windowShouldClose(_ w: NSWindow) -> Bool { if stay { w.orderOut(nil); NSApp.setActivationPolicy(.accessory); return false }; NSApp.terminate(nil); return true }
 
+  // The quick key: Control + Option + S in any app opens Sagi with the selected text. Copying it needs a permission that
+  // macOS asks for once (Accessibility). Without it, copy the text yourself first and then press the key.
+  var key: EventHotKeyRef?, listening = false, from: NSRunningApplication?, lastCopy = NSPasteboard.general.changeCount
+  func quickKey(_ on: Bool) {
+    if !on { if let k = key { UnregisterEventHotKey(k); key = nil }; return }
+    if key != nil { return }
+    if !listening {
+      listening = true; var t = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+      InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in DispatchQueue.main.async { sagi.pressed() }; return noErr }, 1, &t, nil, nil)
+    }
+    if RegisterEventHotKey(UInt32(kVK_ANSI_S), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x53414749, id: 1), GetApplicationEventTarget(), 0, &key) != noErr { key = nil; web.evaluateJavaScript("Quick.taken()") }
+  }
+  func combo(_ code: Int) { for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down); e?.flags = .maskCommand; e?.post(tap: .cghidEventTap) } }
+  func pressed() {
+    let a = NSWorkspace.shared.frontmostApplication, p = NSPasteboard.general
+    if a == NSRunningApplication.current { return quick("", false) }
+    if !AXIsProcessTrusted() {
+      let text = p.changeCount != lastCopy ? p.string(forType: .string) ?? "" : ""; lastCopy = p.changeCount
+      if !UserDefaults.standard.bool(forKey: "askedKey") { UserDefaults.standard.set(true, forKey: "askedKey"); _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
+      return quick(text, false)
+    }
+    let before = p.string(forType: .string), n = p.changeCount
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+      self.combo(kVK_ANSI_C)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        var text = ""; if p.changeCount != n { text = p.string(forType: .string) ?? ""; if let b = before { p.clearContents(); p.setString(b, forType: .string) } }
+        self.lastCopy = p.changeCount; self.from = text.isEmpty ? nil : a; self.quick(text, !text.isEmpty)
+      }
+    }
+  }
+  func quick(_ text: String, _ can: Bool) {
+    front(); guard let d = try? JSONSerialization.data(withJSONObject: [String(text.prefix(60000))]), let j = String(data: d, encoding: .utf8) else { return }
+    web.evaluateJavaScript("Quick.show(\(j)[0],\(can))")
+  }
+  func putBack(_ s: String) {
+    NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string); lastCopy = NSPasteboard.general.changeCount
+    guard let a = from else { return }; from = nil; a.activate(options: [.activateIgnoringOtherApps])
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if NSWorkspace.shared.frontmostApplication == a { self.combo(kVK_ANSI_V) } }
+  }
+
   // What the page asks its window to do.
   func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
     guard m.frameInfo.isMainFrame, mine(m.frameInfo.request.url), let s = m.body as? String else { return }
     if s == "ready" { web.isHidden = false; window.makeFirstResponder(web) }
     else if s == "front" { front() } else if s == "away" { window.orderOut(nil) }
     else if s == "print" { let o = web.printOperation(with: .shared); o.view?.frame = web.bounds; o.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) }
+    else if s == "key:1" || s == "key:0" { quickKey(s == "key:1") } else if s.hasPrefix("paste:") { putBack(String(s.dropFirst(6))) }
     else if s.hasPrefix("stay:") {
       stay = s == "stay:1"
       if stay, icon == nil { icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength); let i = NSImage(contentsOf: folder.appendingPathComponent("www/icon.png")); i?.size = NSSize(width: 18, height: 18); icon?.button?.image = i; let n = NSMenu(); n.addItem(withTitle: "Open Sagi", action: #selector(front), keyEquivalent: "").target = self; n.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""); icon?.menu = n }

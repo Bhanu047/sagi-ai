@@ -56,6 +56,8 @@ public static class SagiAct {
       case "caldel": File.Delete(CalFile); return Out(new { ok = true });
       case "cal": return CalGet(CalUrl());
       case "screen": return Screenshot();
+      case "tree": return Out(Tree(Resolve(S(a, "path"))));
+      case "control": return Control(S(a, "kind"), N(a, "count", 0, 101));
     }
     throw new Exception("Sagi does not know how to do that.");
   }
@@ -199,6 +201,43 @@ public static class SagiAct {
     Item[] found = hits.Where(x => x.Key == best).Select(x => x.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(2000).Select(Look).OrderByDescending(x => x.time).ToArray();
     return new { items = found.Take(25).ToArray(), more = found.Length > 25, late = late };
   }
+  // Every document in a folder and the folders inside it, for "My documents".
+  static readonly HashSet<string> Papers = Set("pdf docx xlsx pptx txt md csv");
+  static object Tree(string root) {
+    if (!Directory.Exists(root)) throw new Exception("I could not find the folder " + Show(root) + ".");
+    DateTime end = DateTime.UtcNow.AddSeconds(20);
+    List<Item> l = new List<Item>(); bool more = false;
+    Queue<KeyValuePair<string, int>> q = new Queue<KeyValuePair<string, int>>(); q.Enqueue(new KeyValuePair<string, int>(root, 0));
+    while (q.Count > 0) {
+      if (DateTime.UtcNow > end || l.Count > 20000) { more = true; break; }
+      KeyValuePair<string, int> d = q.Dequeue();
+      foreach (string e in Entries(d.Key)) {
+        if (Directory.Exists(e)) { if (d.Value < 9 && Path.GetFileName(e) != "node_modules" && !Elsewhere(e)) q.Enqueue(new KeyValuePair<string, int>(e, d.Value + 1)); }
+        else if (Papers.Contains(Ext(e))) { Item i = Look(e); if (i.size > 0 && i.size <= 25000000) l.Add(i); }
+      }
+    }
+    return new { items = l.OrderByDescending(x => x.time).Take(3000).ToArray(), more = more || l.Count > 3000 };
+  }
+
+  // ---- sound, music and locking
+  [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32")] static extern bool LockWorkStation();
+  static void Press(byte key, int times) { for (int i = 0; i < times; i++) { keybd_event(key, 0, 1, UIntPtr.Zero); keybd_event(key, 0, 3, UIntPtr.Zero); } }
+  static byte[] Control(string kind, int n) {
+    switch (kind) {
+      case "volume_up": Press(0xAF, 5); break;
+      case "volume_down": Press(0xAE, 5); break;
+      case "mute": Press(0xAD, 1); break;
+      case "set_volume": if (n < 1) throw new Exception("How loud?"); Press(0xAE, 50); Press(0xAF, (n - 1) / 2); break; // one press is two percent
+      case "play_pause": Press(0xB3, 1); break;
+      case "next_song": Press(0xB0, 1); break;
+      case "previous_song": Press(0xB1, 1); break;
+      case "lock": if (!LockWorkStation()) throw new Exception("Windows did not lock."); break;
+      default: throw new Exception("Sagi does not know how to do that.");
+    }
+    return Out(new { ok = true });
+  }
+
   static string[] Entries(string d) {
     try { return Directory.GetFileSystemEntries(d).Where(e => !Protected(e) && !Path.GetFileName(e).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(e).StartsWith("~$")).ToArray(); } catch { return new string[0]; }
   }

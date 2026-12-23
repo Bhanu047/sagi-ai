@@ -38,6 +38,10 @@ const More=(()=>{
  const openT=()=>set.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||9e15)-(b.due||9e15));
  const sync=()=>post('/reminders',JSON.stringify(set.tasks.filter(t=>!t.done&&!t.fired&&t.due>Date.now()).map(({id,text,due})=>({id,text:text.slice(0,200),due})))).catch(()=>{});
  function change(fn){fn();saveSet();sync();if($('todo').open)todo();hello()}
+ // A reminder that belongs to something else, like a job application. No time means it is removed.
+ const task=(id,text,due)=>change(()=>{set.tasks=set.tasks.filter(t=>t.id!==id||t.done);if(due>Date.now())set.tasks.push({id,text,due,done:false})});
+ // A message on the desktop, right now.
+ const notify=text=>post('/reminders',JSON.stringify([...set.tasks.filter(t=>!t.done&&!t.fired&&t.due>Date.now()).map(({id,text,due})=>({id,text:text.slice(0,200),due})),{id:'now',text:text.slice(0,200),due:Date.now()}])).catch(()=>{});
  const addT=(text,due)=>{const t={id:fid(),text,due:due||0,done:false};change(()=>set.tasks.push(t));return t};
  function todo(){const u=$('tasks');u.textContent='';const row=t=>{const l=el('li'),c=el('input'),d=el('div'),x=el('button','lnk','Delete');c.type='checkbox';c.checked=t.done;c.setAttribute('aria-label','Done: '+t.text);c.onchange=()=>change(()=>{t.done=c.checked});d.append(el('span',t.done?'dn':'',t.text));if(t.due)d.append(el('small',!t.done&&t.due<Date.now()?'late':'',nice(t.due)));x.onclick=()=>change(()=>{set.tasks=set.tasks.filter(k=>k!==t)});l.append(c,d,x);u.append(l)};
   openT().forEach(row);const dn=set.tasks.filter(t=>t.done);dn.slice(-10).reverse().forEach(row);$('noTasks').hidden=set.tasks.length>0;$('clearDone').hidden=!dn.length}
@@ -46,7 +50,7 @@ const More=(()=>{
  const IT="(?:you|u|sagi(?: ?ai)?|this (?:app|ai|assistant)|your app)",DID='(?:created?|made?|make|built|build|buil[dt]ed|developed?|designed?|invented?|programmed|coded?|owns?|founded)';
  const MAKER=new RegExp('^(?:(?:so|and|but|tell me|do you know) )?(?:who(?:\\W?s| is| are| was)?(?: the one)?(?: (?:that|who))? '+DID+' '+IT+'|who (?:did|do) (?:create|make|build|design|develop) '+IT+'|who (?:are|were|was|is) '+IT+' (?:created|made|built|developed|designed) by|(?:who(?:\\W?s| is| was| are)|what(?:\\W?s| is) the name of) (?:the |your |sagi(?: ?ai)?(?:\\W?s)? )(?:creat(?:or|er|e)|maker|owner|developer|designer|founder|inventor|boss|author)(?: (?:of|behind|for) '+IT+')?|by whom (?:were|was) '+IT+' (?:created|made|built))$','i');
  // Messages Sagi can handle by itself. Returns the reply, or null.
- function local(text){const t=text.replace(/^(?:hey|hi|ok|okay|hello)?[ ,]*sagi[ ,.!]+/i,'').replace(/^(?:can|could|will) you (?:please )?|^please /i,'').trim();let m;if(t.length>300||t.includes('\n'))return null;
+ function local(text){if(/\b(?:every|each) (?:day|morning|evening|night|afternoon|weekday|work ?day|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(text))return null;const t=text.replace(/^(?:hey|hi|ok|okay|hello)?[ ,]*sagi[ ,.!]+/i,'').replace(/^(?:can|could|will) you (?:please )?|^please /i,'').trim();let m;if(t.length>300||t.includes('\n'))return null;
   if(/^(?:show |open )?(?:my |the )?sagi numbers$/i.test(t.replace(/[?.! ]+$/,''))){Life.openNum();return'Here are your Sagi numbers. They are in the sidebar from now on.'}
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
   if(m=t.match(/^(?:remind me\b|(?:set|create|add|make) (?:a |an |me a )?reminder\b)(.*)$/i)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim()))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
@@ -163,6 +167,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{when,dayList,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
+ return{when,dayList,task,notify,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
 })();
-Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

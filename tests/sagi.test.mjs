@@ -121,6 +121,27 @@ test('a promise without any action is noticed', () => {
   for (const t of ['The capital of France is Paris.', 'Opened cartoonnetwork.com in Brave.', 'Should I open it?', 'Let me know if you need more.', 'You can open the file yourself.']) assert.ok(!Act.promised(t), t);
 });
 
+const kit = { call() { }, json() { }, str: d => ({ type: 'string', description: d }), need: v => v, OUTSIDE: '' };
+const Daily = vm.runInNewContext(read('daily.js') + ';Daily', { Date, Act: { T: {}, kit } });
+test('times of daily jobs', () => {
+  for (const [t, days, at, rest] of [['every morning at 8 read me the news', 'all', '08:00', 'read me the news'], ['Every weekday at 7:30 am, check my email', 'work', '07:30', 'check my email'], ['check the gold price every monday at 5 pm', '1', '17:00', 'check the gold price'], ['tell me a joke every evening', 'all', '18:00', 'tell me a joke'], ['every day at 9 PM tell me the cricket scores', 'all', '21:00', 'tell me the cricket scores'], ['daily at noon how is the weather', 'all', '12:00', 'how is the weather'], ['every day at 08:00', 'all', '08:00', ''], ['every sunday at 17:15', '0', '17:15', '']]) { const p = Daily.parse(t); assert.deepEqual([p.days, p.at, p.rest], [days, at, rest], t); }
+  assert.equal(Daily.parse('what is the news'), null);
+});
+test('daily jobs run once, on the right days', () => {
+  const j = { days: 'work', at: '08:00', last: '' }, d = (day, h, m = 0) => new Date(2026, 11, day, h, m); // December 23, 2026 is a Wednesday
+  assert.ok(!Daily.due(j, d(23, 7, 59))); assert.ok(Daily.due(j, d(23, 8))); assert.ok(Daily.due(j, d(23, 19))); assert.ok(!Daily.due(j, d(23, 21))); assert.ok(!Daily.due(j, d(26, 9))); assert.ok(!Daily.due({ ...j, last: '2026-12-23' }, d(23, 9))); assert.ok(!Daily.due({ ...j, off: true }, d(23, 9))); assert.ok(Daily.due({ ...j, days: '6' }, d(26, 9)));
+});
+const Library = vm.runInNewContext(read('library.js') + ';Library', { Act: { T: {}, kit } });
+test('my documents finds the right paper', () => {
+  const docs = [{ path: 'C:/Users/b/Documents/House/Lease 2026.pdf', text: 'RENTAL AGREEMENT\nThis lease starts on March 1, 2026.\n' + 'General rules about pets and parking.\n'.repeat(80) + 'The lease ends on February 28, 2027. The tenant gives 60 days notice.' }, { path: 'C:/Users/b/Documents/Car insurance.docx', text: 'Policy number TX-48291-B. The insurance ends on May 3, 2027.' }, { path: 'C:/Users/b/Documents/Recipes.txt', text: 'Pulao: rice, peas, ghee.' }];
+  const top = q => Library.rank(docs, q)[0]; assert.match(top('when does my lease end lease rental agreement end date expires').text, /February 28, 2027/); assert.match(top('what is my car insurance policy number').text, /TX-48291-B/); assert.equal(Library.rank(docs, 'passport').length, 0);
+});
+const appSet = { apps: [] }, Apply = vm.runInNewContext(read('apply.js') + ';Apply', { Act: { T: {}, kit }, set: appSet, saveSet() { }, fid: () => 'f' + Math.random().toString(36).slice(2), More: { task() { } }, Date });
+test('job applications are added and changed', () => {
+  Apply.put({ company: 'Google', role: 'Data Engineer' }); Apply.put({ company: 'google ', status: 'Interview' }); Apply.put({ company: 'Amazon', role: '=1+1' }); assert.equal(appSet.apps.length, 2); assert.equal(appSet.apps[0].status, 'Interview'); assert.equal(appSet.apps[0].role, 'Data Engineer');
+  Apply.put({ company: 'Google', role: 'Analytics Engineer' }); assert.equal(appSet.apps.length, 3); assert.match(Apply.csv(), /"'=1\+1"/); assert.equal(Apply.status('they rejected me'), 'Rejected');
+});
+
 const Cal = vm.runInNewContext(read('cal.js') + ';Cal', { Intl, Date, Math });
 const ics = (...e) => 'BEGIN:VCALENDAR\r\n' + e.map(x => 'BEGIN:VEVENT\r\n' + x.join('\r\n') + '\r\nEND:VEVENT\r\n').join('') + 'END:VCALENDAR';
 const on = (cal, a, b) => [...Cal.between(Cal.parse(cal), Date.parse(a), Date.parse(b))].map(e => e.title + ' ' + e.start.toISOString().slice(0, 16));
