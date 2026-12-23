@@ -60,6 +60,10 @@ test('a list item can be added and checked off', () => {
   box.More.local('mark bread as done');
   assert.equal(box.set.tasks[0].done, true);
 });
+test('Sagi names its creator', () => {
+  for (const t of ['who created you?', 'Who is the creator of Sagi AI?', 'who made you', 'who is the create of sagi AI', 'who is your creator', 'Hey Sagi, who built you?', "who's your owner", 'who developed sagi', 'who is the owner of this app?', 'Who are you made by?']) assert.match(More.local(t) || '', /created by Bhanu Vejendla/, t);
+  for (const t of ['who created Python?', 'who made the iPhone', 'who is the owner of Tesla?', 'who made you a manager in the story']) assert.equal(More.local(t), null, t);
+});
 test('ordinary messages go to the AI', () => {
   for (const t of ['Write a list of birds', 'remind me what we said about Python?', 'add 5 and 6']) assert.equal(More.local(t), null, t);
 });
