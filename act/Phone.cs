@@ -59,7 +59,7 @@ public static class SagiPhone {
     }
     throw new Exception("not found");
   }
-  static void Stop() { lock (Lock) { if (listener != null) { listener.Stop(); listener = null; } key = ""; questions.Clear(); answers.Clear(); } }
+  static void Stop() { lock (Lock) { if (listener != null) { TcpListener l = listener; listener = null; try { l.Server.Close(); } catch { } l.Stop(); } key = ""; questions.Clear(); answers.Clear(); } }
 
   // Tailscale gives the owner's own devices addresses from 100.64 to 100.127, so that they reach each other from anywhere, encrypted.
   static bool Tail(IPAddress a) { byte[] b = a.GetAddressBytes(); return b.Length == 4 && b[0] == 100 && b[1] >= 64 && b[1] < 128; }
@@ -83,6 +83,7 @@ public static class SagiPhone {
     while (true) {
       TcpClient c;
       try { c = l.AcceptTcpClient(); } catch { return; }
+      if (listener != l) { try { l.Stop(); } catch { } c.Close(); return; } // turned off while it was waiting for a phone
       if (Interlocked.Increment(ref open) > 40) { Interlocked.Decrement(ref open); c.Close(); continue; }
       Thread t = new Thread(delegate() { try { using (c) { Serve(c); Finish(c); } } catch { } finally { Interlocked.Decrement(ref open); } }, 262144);
       t.IsBackground = true; t.Start();

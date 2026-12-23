@@ -57,7 +57,7 @@ await step('the phone needs the right code, and gets answers', async () => {
   const g2 = await fetch(H + '/g2?k=abc'); assert.equal(g2.status, 200); assert.match(await g2.text(), /Sagi for glasses/); assert.equal((await fetch(H + '/g2.js')).status, 200);
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa4', kind: 'hear', text: 'A'.repeat(900000) })).status, 200); const h = await local('/phone/next'); assert.equal(h.kind, 'hear'); assert.equal(h.text.length, 900000);
   assert.equal((await ask('/p/send', { id: 'aaaaaaaa3', text: 'y'.repeat(70000) })).status >= 400, true);
-  await local('/phone', { on: false }); await new Promise(r => setTimeout(r, 800)); await assert.rejects(fetch(H + '/'));
+  await local('/phone', { on: false }); await new Promise(r => setTimeout(r, 800)); const off = await fetch(H + '/').then(async r => r.status + ' ' + (await r.text()).slice(0, 200), () => ''); assert.equal(off, '');
 });
 await step('only real website addresses are opened', async () => { for (const u of ['file:///C:/Windows/win.ini', 'javascript:alert(1)', 'calculator:', 'C:\\Windows']) await no('web', { url: u }, /not a website/); });
 if (WIN) for (const [b, exe] of [['Firefox', 'firefox.exe'], ['Chrome', 'chrome.exe'], ['Edge', 'msedge.exe']]) await step('a website opens in ' + b, async () => {
