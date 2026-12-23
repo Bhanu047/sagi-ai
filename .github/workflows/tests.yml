@@ -1,15 +1,65 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  test:
+  rules:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
+        with: { node-version: "22" }
       - run: node --test
+
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env: { SAGI_NO_OPEN: "1" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Install Sagi the way a person would
+        run: ./install.sh
+      - name: Check the app and the helper
+        run: |
+          plutil -lint "$HOME/Applications/Sagi AI.app/Contents/Info.plist"
+          ls "$HOME/Library/Application Support/Sagi/speak"
+          "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
+          ./tests/check-helper.sh || { cat helper.log; exit 1; }
+          cat helper.log
+      - name: The app icon starts the helper
+        run: |
+          pkill -f sagi-helper; sleep 1
+          open "$HOME/Applications/Sagi AI.app"
+          for i in $(seq 20); do curl -fsS -m 2 http://localhost:8765/ping && exit 0; sleep 1; done; exit 1
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { SAGI_NO_OPEN: "1" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Install Sagi the way a person would
+        shell: powershell
+        run: |
+          Get-ChildItem -Recurse | Unblock-File
+          New-Item "$env:LOCALAPPDATA\Sagi" -ItemType Directory -Force | Out-Null
+          Copy-Item .\* "$env:LOCALAPPDATA\Sagi" -Recurse -Force
+          powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Sagi\install.ps1"
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Sagi AI.lnk'))) { throw 'no Desktop icon' }
+      - name: Check the helper in Windows PowerShell
+        shell: bash
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper.log 2>&1 &
+          ./tests/check-helper.sh || { cat helper.log; exit 1; }
+          cat helper.log

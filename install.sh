@@ -1,0 +1,97 @@
+#!/bin/bash
+# Sets up Sagi on a Mac, for the current user only. No password needed.
+set -euo pipefail
+[ "$(uname -s)" = Darwin ] || { echo "This setup is for Mac. On Windows, use install.ps1."; exit 1; }
+
+DEST="$HOME/Library/Application Support/Sagi"
+APP="$HOME/Applications/Sagi AI.app"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+case "$(uname -m)" in
+  arm64)  CPU=arm64; SPEECH=arm64; SPEECH_SUM=365e4c9f864d9a8e902d5610836aca8f19fb4d2e3312393fe528ff4536d53b9b ;;
+  x86_64) CPU=amd64; SPEECH=x64;   SPEECH_SUM=a5e6030b203f60d55978371eadb20722897ee233b273606c9914785b28e97473 ;;
+  *) echo "This kind of Mac is not supported."; exit 1 ;;
+esac
+
+# Use the files next to this script, or download the project when the script runs by itself.
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || true)"
+if [ ! -f "$SRC/mac/sagi-helper-$CPU" ]; then
+  echo "Downloading Sagi..."
+  curl -fL --retry 3 --progress-bar "https://github.com/Bhanu047/sagi-ai/archive/refs/heads/main.tar.gz" | tar xz -C "$TMP"
+  SRC="$TMP/sagi-ai-main"
+fi
+
+# Stop an older copy, then put the new files in place. Chats, notes and reminders are kept.
+pkill -f "$DEST/sagi-helper" 2>/dev/null || true
+mkdir -p "$DEST/voice" "$DEST/speak" "$HOME/Applications"
+cp -R "$SRC/www" "$DEST/"
+cp "$SRC/Sagi.modelfile" "$SRC/LICENSE" "$DEST/"
+cp -R "$SRC/speak/espeak-ng-data" "$SRC/speak/"*.txt "$DEST/speak/"
+cp "$SRC/mac/sagi-helper-$CPU" "$DEST/sagi-helper.new" && mv -f "$DEST/sagi-helper.new" "$DEST/sagi-helper"
+chmod +x "$DEST/sagi-helper"
+xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
+
+# The app icon in your own Applications folder.
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$SRC/mac/sagi.icns" "$APP/Contents/Resources/sagi.icns"
+cat > "$APP/Contents/MacOS/sagi" <<'APPRUN'
+#!/bin/bash
+nohup "$HOME/Library/Application Support/Sagi/sagi-helper" >/dev/null 2>&1 &
+APPRUN
+chmod +x "$APP/Contents/MacOS/sagi"
+cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Sagi AI</string>
+<key>CFBundleDisplayName</key><string>Sagi AI</string>
+<key>CFBundleIdentifier</key><string>ai.sagi.app</string>
+<key>CFBundleExecutable</key><string>sagi</string>
+<key>CFBundleIconFile</key><string>sagi</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+PLIST
+echo "Added Sagi AI to the Applications folder in your home folder."
+
+# The AI model.
+OLLAMA="$(command -v ollama || true)"
+[ -n "$OLLAMA" ] || { [ -x /Applications/Ollama.app/Contents/Resources/ollama ] && OLLAMA=/Applications/Ollama.app/Contents/Resources/ollama; } || true
+if [ -n "$OLLAMA" ]; then
+  if ! "$OLLAMA" list >/dev/null 2>&1; then open -ga Ollama 2>/dev/null || true; for _ in 1 2 3 4 5 6 7 8 9 10; do "$OLLAMA" list >/dev/null 2>&1 && break; sleep 2; done; fi
+  if ! "$OLLAMA" list 2>/dev/null | grep -q '^sagi:'; then
+    echo "Setting up the Sagi model. The first time, this downloads about 7 GB."
+    "$OLLAMA" create sagi -f "$DEST/Sagi.modelfile" || echo "The model is not ready yet. Open Ollama, then run this setup again."
+  fi
+else
+  echo "Ollama was not found. Install it from https://ollama.com/download, then run this setup again."
+fi
+
+# Voice files, downloaded once and checked.
+sum_ok() { [ -f "$1" ] && [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$2" ]; }
+BAD=0
+fetch() { # file, address, checksum
+  sum_ok "$1" "$3" && return 0
+  echo "Downloading $(basename "$1") ..."
+  if curl -fL --retry 3 --progress-bar -o "$1.part" "$2" && sum_ok "$1.part" "$3"; then mv -f "$1.part" "$1"; else rm -f "$1.part"; BAD=1; echo "Could not get $(basename "$1")."; fi
+}
+if [ "$(cat "$DEST/speak/engine.txt" 2>/dev/null || true)" != "$SPEECH_SUM" ]; then
+  fetch "$TMP/speech.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.0/sherpa-onnx-v1.13.0-osx-$SPEECH-shared.tar.bz2" "$SPEECH_SUM"
+  if [ -f "$TMP/speech.tar.bz2" ]; then
+    tar xjf "$TMP/speech.tar.bz2" -C "$TMP"
+    cp -f "$TMP/sherpa-onnx-v1.13.0-osx-$SPEECH-shared/lib/"libonnxruntime*.dylib "$TMP/sherpa-onnx-v1.13.0-osx-$SPEECH-shared/lib/libsherpa-onnx-c-api.dylib" "$DEST/speak/"
+    echo "$SPEECH_SUM" > "$DEST/speak/engine.txt"
+  fi
+fi
+HF=https://huggingface.co/csukuangfj
+W=$HF/sherpa-onnx-whisper-small/resolve/main
+K=$HF/kokoro-multi-lang-v1_0/resolve/main
+fetch "$DEST/voice/small-tokens.txt"        "$W/small-tokens.txt"        b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
+fetch "$DEST/voice/small-encoder.int8.onnx" "$W/small-encoder.int8.onnx" 4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9
+fetch "$DEST/voice/small-decoder.int8.onnx" "$W/small-decoder.int8.onnx" acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee
+fetch "$DEST/speak/voices.bin"              "$K/voices.bin"              1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29
+fetch "$DEST/speak/model.onnx"              "$K/model.onnx"              b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11
+if [ "$BAD" = 1 ]; then echo "A voice download did not finish. Sagi still works for typing. Run this setup again to retry."; else echo "Voice is ready."; fi
+
+if [ -z "${SAGI_NO_OPEN:-}" ]; then echo "Opening Sagi..."; open "$APP"; fi

@@ -48,5 +48,6 @@ foreach ($f in $files) {
 }
 if ($bad) { Write-Host 'A voice download did not finish. Sagi still works for typing. Run this setup again to retry.' -ForegroundColor Yellow }
 else { Write-Host 'Voice is ready.' }
+if ($env:SAGI_NO_OPEN) { exit 0 }
 Write-Host 'Opening Sagi...'
 Start-Process $ps -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$here\start.ps1`""

@@ -52,7 +52,7 @@ const More=(()=>{
   if(m=t.match(/^(?:mark|check|tick|cross)(?: off)? (.+?)(?: as)?(?: done| complete[d]?| finished| off)?[.!]*$/i)){const w=m[1].toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[],f=openT().map(x=>[w.filter(k=>x.text.toLowerCase().includes(k)).length,x]).sort((a,b)=>b[0]-a[0])[0];if(f&&f[0]&&f[0]>=w.length/2){change(()=>{f[1].done=true});return'Done. I checked off "'+f[1].text+'".'}}
   return null}
 
- // ---- reminders while the app is open (Sagi's helper shows the Windows message)
+ // ---- reminders while the app is open (Sagi's helper shows the message on the desktop)
  let ringing=[];
  function ring(){const b=$('ring');b.textContent='';b.hidden=!ringing.length;for(const t of ringing){const r=el('div'),d=el('button','','Done'),s=el('button','','In 10 minutes');d.onclick=()=>{ringing=ringing.filter(x=>x!==t);change(()=>{t.done=true});ring()};s.onclick=()=>{ringing=ringing.filter(x=>x!==t);change(()=>{t.due=Date.now()+6e5;t.fired=false});ring()};r.append(el('span','',(Date.now()-t.due>12e4?'You missed this ('+nice(t.due)+'): ':'Reminder: ')+t.text),d,s);b.append(r)}}
  function tick(){const due=set.tasks.filter(t=>!t.done&&!t.fired&&t.due&&t.due<=Date.now());if(!due.length)return;const fresh=due.filter(t=>Date.now()-t.due<12e4);due.forEach(t=>{t.fired=true});saveSet();ringing.push(...due);ring();if($('todo').open)todo();hello();
@@ -122,7 +122,7 @@ const More=(()=>{
  // Everything shown under an answer.
  function sources(d,m){if(m.live)return;if(m.q||m.src?.length){const s=el('div','src');if(m.q)s.append(el('span','','Searched online for: '+m.q));for(const x of m.src||[]){if(!/^https?:\/\//.test(x.url))continue;const a=el('a','',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';s.append(a)}d.append(s)}}
  function extras(d,m){if(m.live)return;
-  if(m.note==='signin'){const s=el('div','ask');s.append(el('span','','Web search needs a free Ollama account. Paste this in PowerShell, sign in on the page that opens, then ask again: '),el('code','','ollama signin'));d.append(s)}else if(m.note)d.append(el('p','hint',m.note));
+  if(m.note==='signin'){const s=el('div','ask');s.append(el('span','','Web search needs a free Ollama account. Paste this in '+OS.term+', sign in on the page that opens, then ask again: '),el('code','','ollama signin'));d.append(s)}else if(m.note)d.append(el('p','hint',m.note));
   if(m.sug){const s=el('div','ask'),y=el('button','','Remember'),n=el('button','','No');const end=()=>{delete m.sug;if(cur)saveChat(cur);draw()};y.onclick=()=>{set.notes=[...set.notes,m.sug];if(saveSet())toast('Saved to memory');end()};n.onclick=end;s.append(el('span','','Should I remember this? "'+m.sug+'"'),y,n);d.append(s)}}
 
  const saves=m=>[tool('save','Word',()=>word(m)),tool('save','PDF',()=>pdf(m))];
@@ -147,7 +147,7 @@ const More=(()=>{
   $('web').checked=set.web;$('web').onchange=e=>{set.web=e.target.checked;saveSet();if(set.web)toast('Web search is on. Only your search words go online.')};
   document.querySelectorAll('[name=theme]').forEach(x=>{x.checked=x.value===set.theme;x.onchange=()=>{set.theme=x.value;saveSet();theme()}});
   $('suggest').checked=set.suggest;$('suggest').onchange=e=>{set.suggest=e.target.checked;saveSet()};
-  $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?'on':'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when Windows starts':'Sagi will not start with Windows')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
+  $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?'on':'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});
   tick();sync();setInterval(tick,3000)}
  return{when,local,search,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}

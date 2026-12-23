@@ -1,6 +1,9 @@
 'use strict';
 const API='http://127.0.0.1:11434',$=i=>document.getElementById(i);
-const PERSONA=`You are Sagi AI (Sagi for short), a private personal AI assistant that runs on your owner's own computer. The name Sagi comes from Sri + Yasaswi + Geeta + Vani. Be warm, friendly and clear. Use simple words and short sentences. Give the answer first. Reply in the language the user writes in. If a message has typos, work out the likely meaning. If you do not know something, say so and never make up facts, links or numbers. You cannot see the internet, email, calendar or files unless the user pastes the text in. For health, legal or money decisions, give general information and suggest checking with a professional.`;
+const PERSONA=`You are Sagi AI (Sagi for short), a private personal AI assistant that runs on your owner's own computer. Be warm, friendly and clear. Use simple words and short sentences. Give the answer first. Reply in the language the user writes in. If a message has typos, work out the likely meaning. If you do not know something, say so and never make up facts, links or numbers. You cannot see the internet, email, calendar or files unless the user pastes the text in. For health, legal or money decisions, give general information and suggest checking with a professional.`;
+// Words that differ between Windows and Mac.
+const MAC=/^Mac/.test(navigator.platform),OS=MAC?{name:'Mac',term:'Terminal',menu:'your Applications folder',speech:'System Settings, under Accessibility, Spoken Content',setup:'ollama create sagi -f "$HOME/Library/Application Support/Sagi/Sagi.modelfile"'}:{name:'Windows',term:'PowerShell',menu:'the Start menu',speech:'Windows Settings, under Speech',setup:'ollama create sagi -f "$env:LOCALAPPDATA\\Sagi\\Sagi.modelfile"'};
+document.querySelectorAll('[data-os]').forEach(e=>{e.textContent=e.dataset.os.replace('@',MAC?'your Mac':'Windows')});
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('sagi.'+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem('sagi.'+k,JSON.stringify(v));return true}catch{toast('Storage is full. Save a backup, then delete some old chats.');return false}};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -120,10 +123,10 @@ async function send(text,spoken){
 
 function notice(t,cmd){const n=$('notice');n.hidden=!t;n.textContent=t||'';if(cmd)n.append(el('br'),el('code','',cmd))}
 async function check(){try{const d=await(await fetch(API+'/api/tags')).json();models=d.models.map(m=>m.name.replace(/:latest$/,''));
-  if(!models.includes('sagi')&&models.length)notice('Sagi is not set up on this PC yet. Paste this in PowerShell:','ollama create sagi -f "$env:LOCALAPPDATA\\Sagi\\Sagi.modelfile"');
-  else if(!models.length)notice('No AI model is downloaded yet. Paste this in PowerShell:','ollama create sagi -f "$env:LOCALAPPDATA\\Sagi\\Sagi.modelfile"');
+  if(!models.includes('sagi')&&models.length)notice('Sagi is not set up on this computer yet. Paste this in '+OS.term+':',OS.setup);
+  else if(!models.length)notice('No AI model is downloaded yet. Paste this in '+OS.term+':',OS.setup);
   else{if(set.model!=='sagi'&&!(set.model===FAST&&models.includes(FAST))){set.model='sagi';saveSet()}notice();prime()}
- }catch{models=[];notice('Waiting for Ollama. If this message stays, open the Ollama app from the Start menu.')}
+ }catch{models=[];notice('Waiting for Ollama. If this message stays, open the Ollama app from '+OS.menu+'.')}
  if(!$('notice').hidden){clearTimeout(check.t);check.t=setTimeout(check,4000)}}
 
 function memory(){$('uname').value=set.name;const n=$('notes');n.textContent='';set.notes.forEach((t,i)=>{const l=el('li'),b=el('button','','Remove');b.onclick=()=>{set.notes=set.notes.filter((_,k)=>k!==i);saveSet();memory()};l.append(el('span','',t),b);n.append(l)});voices();$('lang').value=set.lang;$('fastRow').hidden=!models.includes(FAST);$('fast').checked=set.model===FAST}
@@ -147,7 +150,7 @@ addEventListener('pagehide',()=>{if(job&&!job.gone){const c=structuredClone(job.
 
 // ---- Voice: speaking. Everything runs on this PC, so nothing is sent online.
 const synth=window.speechSynthesis;let talk=0,after=null;
-const FEMALE=/female|\b(zira|jenny|aria|ava|emma|michelle|ana|hazel|susan|sonia|libby|heera|neerja|kalpana|swara|shruti|pallavi|catherine|natasha|linda|clara|eva|helena|laura|elvira|sabina|dalia|paloma)\b/i,isF=v=>FEMALE.test(v.name);
+const FEMALE=/female|\b(zira|jenny|aria|ava|emma|michelle|ana|hazel|susan|sonia|libby|heera|neerja|kalpana|swara|shruti|pallavi|catherine|natasha|linda|clara|eva|helena|laura|elvira|sabina|dalia|paloma|samantha|allison|victoria|karen|moira|tessa|fiona|serena|kate|veena|lekha|geeta|soumya|vani|monica|paulina)\b/i,isF=v=>FEMALE.test(v.name);
 const local=()=>(synth?.getVoices()||[]).filter(v=>v.localService).sort((a,b)=>isF(b)-isF(a));
 const named=t=>t.replace(/\bsagi\b/gi,()=>set.sayAs||'Sah-ghee');
 function hush(){talk++;synth?.cancel();queue=[];if(snd){snd.pause();snd.stopNow()}if(after){const f=after;after=null;f()}}
@@ -166,10 +169,10 @@ async function player(){if(player.on)return;player.on=true;let it;while(it=queue
 function say(t,done){t=plain(t);if(done)after=done;const fin=()=>{if(after===done&&done){after=null;done()}};if(!t)return fin();
  if(isK()&&set.lang!=='es'&&!/[\u0900-\u0D7F]/.test(t)){const id=talk,cs=chunks(t);if(!cs.length)return fin();cs.forEach((c,i)=>{const it={t:c,id,fin:i===cs.length-1?fin:null};it.p=chain=chain.catch(()=>{}).then(()=>id===talk?tts(c):null);it.p.catch(()=>{});queue.push(it)});return void player()}
  windows(t,fin)}
-function windows(t,fin){if(conv)$('cvSagi').textContent=t;const v=synth&&pick(t);if(!v){fin?.();return toast('Windows has no voice installed for this language. You can add one in Windows Settings, under Speech.')}
+function windows(t,fin){if(conv)$('cvSagi').textContent=t;const v=synth&&pick(t);if(!v){fin?.();return toast('There is no voice for this language on this computer. You can add one in '+OS.speech+'.')}
  const id=talk,parts=t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?]+/g)||[t];let lastU=null;parts.forEach(p=>{if(!p.trim())return;const u=new SpeechSynthesisUtterance(named(p.trim()));u.voice=v;u.lang=v.lang;u.rate=set.speed/100;lastU=u;synth.speak(u)});if(lastU)lastU.onend=lastU.onerror=()=>{if(id===talk)fin?.()};else fin?.()}
 function voices(){const s=$('voice'),v=local();s.textContent='';const g=(l,o)=>{if(!o.length)return;const e=el('optgroup');e.label=l;e.append(...o);s.append(e)};
- if(natural)g('Natural voices',KOKORO.map(([i,n])=>new Option(n,'k:'+i)));g('Windows voices',v.map(x=>new Option(x.name.replace(/^Microsoft /,'').replace(/ Desktop/,'')+(isF(x)?' (female)':''),x.voiceURI)));
+ if(natural)g('Natural voices',KOKORO.map(([i,n])=>new Option(n,'k:'+i)));g(OS.name+' voices',v.map(x=>new Option(x.name.replace(/^Microsoft /,'').replace(/ Desktop/,'')+(isF(x)?' (female)':''),x.voiceURI)));
  if(!s.options.length)s.append(new Option('No voices found on this PC',''));s.value=set.voice;if(s.selectedIndex<0)s.value=pick('')?.voiceURI||''}
 if(synth)synth.onvoiceschanged=()=>{if($('mem').open)voices()};
 $('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};$('lang').onchange=e=>{set.lang=e.target.value;saveSet();fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{})};
@@ -187,7 +190,7 @@ async function listen(){
  try{
   const st=await fetch('/voice').then(r=>r.ok?r.text():'missing').catch(()=>'off');
   if(me.off)return'off';
-  if(st==='off')throw Error('Close Sagi and open it again from the Desktop icon, then try once more.');
+  if(st==='off')throw Error('Close Sagi and open it again from its icon, then try once more.');
   if(st!=='ready')throw Error('Voice is not set up yet. Run the Sagi setup command again to download it.');
   stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   if(me.off)return'off';
