@@ -16,7 +16,7 @@ jobs:
         run: |
           $d = "$env:LOCALAPPDATA\Sagi"; New-Item $d -ItemType Directory -Force | Out-Null
           Copy-Item .\* $d -Recurse -Force
-          Set-Content "$d\www\seed.html" '<script>localStorage.setItem("sagi.settings",JSON.stringify({name:"Bhanu",fem:2,voice:"k:2",speed:90,notes:["old note"]}));localStorage.setItem("sagi.chat.old1",JSON.stringify({id:"old1",title:"My older chat",t:Date.now(),m:[{r:"user",c:"hello"},{r:"assistant",c:"Hi Bhanu"}]}))</script>'
+          Set-Content "$d\www\seed.html" '<script>localStorage.setItem("sagi.settings",JSON.stringify({name:"Bhanu",theme:"dark",fem:2,voice:"k:2",speed:90,notes:["old note"]}));localStorage.setItem("sagi.chat.old1",JSON.stringify({id:"old1",title:"My older chat",t:Date.now(),m:[{r:"user",c:"hello"},{r:"assistant",c:"Hi Bhanu"}]}))</script>'
           Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File `"$d\start.ps1`" -NoWindow" -WindowStyle Hidden; Start-Sleep 6
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
           Start-Process $edge "--app=http://localhost:8765/seed.html","--user-data-dir=`"$d\data`"","--no-first-run"; Start-Sleep 12
