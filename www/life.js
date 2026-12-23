@@ -1,7 +1,7 @@
 'use strict';
 // Calendar, the morning summary, old chats and the screen. These add tools to Act, with the same Yes and No cards.
 const Life = (() => {
-  const { call, json, str, need, OUTSIDE } = Act.kit;
+  const { call, json, str, need, press, OUTSIDE } = Act.kit;
   let hasCal = false, feed = null;
   const load = async () => { try { hasCal = (await json('calhas')).ok; } catch { hasCal = false; } return hasCal; };
   async function events(sig) { if (!feed || Date.now() - feed.t > 3e5) feed = { t: Date.now(), l: Cal.parse(await (await call('cal', {}, sig)).text()) }; return feed.l; }
@@ -31,14 +31,15 @@ const Life = (() => {
     },
     add_event: {
       about: 'Put something new in the owner\'s calendar. For a simple reminder without a calendar, tell the owner to say "remind me ...".',
-      args: { title: str('What it is'), when: str('Day and time, for example "tomorrow at 5 pm" or "2026-12-28 17:00"'), minutes: { type: 'integer', description: 'How long, 60 if not given' }, place: str('Optional place') }, must: ['title', 'when'],
-      async plan(a) {
+      args: { title: str('What it is'), when: str('Day and time, for example "tomorrow at 5 pm" or "2026-12-28 17:00"'), minutes: { type: 'integer', description: 'How long, 60 if not given' }, place: str('Optional place'), whole_day: { type: 'boolean', description: 'true for a birthday, a holiday, or when no time was given' }, repeat: { type: 'string', enum: ['none', 'daily', 'weekly', 'monthly', 'yearly'], description: 'yearly for a birthday' } }, must: ['title', 'when'],
+      async plan(a, x) {
         const title = need(a.title, 'title'), s = need(a.when, 'when'), m = s.match(/^(\d{4})-(\d\d?)-(\d\d?)[T ](\d\d?):(\d\d)/), d = m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : More.when(s).at;
-        if (!d || isNaN(d)) throw Error('The day or time is not clear. Ask the owner.'); const two = n => String(n).padStart(2, '0'), loc = x => x.getFullYear() + '-' + two(x.getMonth() + 1) + '-' + two(x.getDate()) + 'T' + two(x.getHours()) + ':' + two(x.getMinutes());
-        return { ask: 'Add this to your calendar?', rows: [], fields: [['title', 'What', title], ['when', 'When', loc(d), false, 'datetime-local'], ['minutes', 'How long, in minutes', String(+a.minutes || 60), false, 'number'], ['place', 'Where', String(a.place || '')]], yes: 'Yes, add it', doing: 'Opening your calendar...', done: v => 'Prepared "' + v.title + '" in Google Calendar',
-          check: v => !v.title.trim() ? 'Write what it is.' : isNaN(new Date(v.when)) ? 'Choose the day and time.' : !(+v.minutes > 0) ? 'Write how many minutes.' : '',
-          run: async v => { const f = x => x.toISOString().replace(/[-:]|\.\d+/g, ''), b = new Date(v.when), e = new Date(+b + v.minutes * 6e4); feed = null;
-            await call('web', { url: 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(v.title) + '&dates=' + f(b) + '/' + f(e) + (v.place ? '&location=' + encodeURIComponent(v.place) : '') }); return 'The event is NOT saved yet. Google Calendar is open in the browser with everything filled in. Tell the owner to press Save there.'; } };
+        if (!d || isNaN(d)) throw Error('The day or time is not clear. Ask the owner.'); const two = n => String(n).padStart(2, '0'), loc = t => t.getFullYear() + '-' + two(t.getMonth() + 1) + '-' + two(t.getDate()) + 'T' + two(t.getHours()) + ':' + two(t.getMinutes());
+        const all = a.whole_day === true || a.whole_day === 'true' || /birthday/i.test(title) && !/\d ?(?:am|pm)|\d:\d\d/i.test(x.text), rep = ['daily', 'weekly', 'monthly', 'yearly'].includes(a.repeat) ? a.repeat : /birthday/i.test(title) ? 'yearly' : '';
+        return { ask: 'Add this to your calendar?', rows: [rep && ['Repeats', rep]], fields: [['title', 'What', title], all ? ['when', 'Day', loc(d).slice(0, 10), false, 'date'] : ['when', 'When', loc(d), false, 'datetime-local'], ...all ? [] : [['minutes', 'How long, in minutes', String(+a.minutes || 60), false, 'number']], ['place', 'Where', String(a.place || '')]], yes: 'Yes, add it', doing: 'Saving in your calendar...', done: v => (v.saved ? 'Saved "' : 'Opened "') + v.title + '" in Google Calendar',
+          check: v => !v.title.trim() ? 'Write what it is.' : isNaN(new Date(v.when)) ? 'Choose the day and time.' : !all && !(+v.minutes > 0) ? 'Write how many minutes.' : '',
+          run: async (v, sig) => { const f = x => x.toISOString().replace(/[-:]|\.\d+/g, ''), b = new Date(all ? v.when + 'T12:00' : v.when), e = new Date(+b + (all ? 864e5 : v.minutes * 6e4)), day = x => loc(x).slice(0, 10).replace(/-/g, ''); feed = null;
+            await call('web', { url: 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(v.title) + '&dates=' + (all ? day(b) + '/' + day(e) : f(b) + '/' + f(e)) + (rep ? '&recur=RRULE:FREQ=' + rep.toUpperCase() : '') + (v.place ? '&location=' + encodeURIComponent(v.place) : ''), browser: Act.browser(x.text) || x.browser || '' }); if (await press('save_event', null, sig)) { v.saved = true; return 'Saved in Google Calendar. Say so in one short sentence.'; } return 'The event is NOT saved yet. Google Calendar is open in the browser with everything filled in. Sagi could not press Save there itself: the owner may have to sign in to Google in that browser once. Tell the owner to press Save there this time.'; } };
       }
     },
     day_summary: {

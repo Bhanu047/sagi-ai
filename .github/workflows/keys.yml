@@ -1,0 +1,20 @@
+name: Keys
+on:
+  push: { branches: [yes] }
+permissions: { contents: read }
+jobs:
+  keys:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env: { SAGI_NO_OPEN: "1" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - shell: powershell
+        run: |
+          function Act($op,$b) { try { $r = Invoke-WebRequest "http://localhost:8765/act?op=$op" -Method Post -UseBasicParsing -Headers @{Origin='http://localhost:8765'} -Body (ConvertTo-Json $b -Compress); [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) } catch { 'ERR ' + (New-Object IO.StreamReader $_.Exception.Response.GetResponseStream()).ReadToEnd() } }
+          Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File start.ps1 -NoWindow' -WindowStyle Hidden; Start-Sleep 8
+          "NOPAGE $(Act 'control' @{kind='save_event'})"
+          $js = '<body onkeydown="if((event.key==''s''||event.key==''Enter'')&&event.ctrlKey&&event.isTrusted){event.preventDefault();document.title=''Google Calendar - Week of ''+event.key}">hi'
+          Set-Content "$pwd\a.html" ('<title>Google Calendar - Event details</title>' + $js); Set-Content "$pwd\b.html" ('<title>Compose - Bhanu - Outlook</title>' + $js); Set-Content "$pwd\c.html" ('<title>Google Calendar - Week of May</title>' + $js)
+          foreach ($x in 'a:save_event','b:send_mail','c:save_event') { $f,$k = $x.Split(':'); Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" '--no-first-run','--no-default-browser-check','--new-window',"file:///$($pwd.Path.Replace('\','/'))/$f.html"; Start-Sleep 8; "KEY $f $(Act 'control' @{kind=$k})"; "TITLE $((Get-Process chrome | ? MainWindowTitle).MainWindowTitle)" }

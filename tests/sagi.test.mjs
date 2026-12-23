@@ -113,6 +113,11 @@ test('an AI that says it cannot go online is noticed', () => {
   for (const t of ['The capital of France is Paris.', 'You cannot check in online after 5.', 'I could not find that file.', 'You can search the web for more.']) assert.ok(!Act.gaveUp(t), t);
 });
 
+test('yes, no and something else are told apart', () => {
+  for (const t of ['yes', 'Okay, save it.', 'yeah go ahead', 'send it now', 'uh yes sure', 'that is fine', 'సరే', 'good']) assert.equal(Act.decide(t), true, t);
+  for (const t of ['no', 'No, thanks', "don't send it", 'cancel', 'do not delete it', 'వద్దు']) assert.equal(Act.decide(t), false, t);
+  for (const t of ['I told you to check my birthday', 'yes but change the time to 5', 'no change it to friday', 'thank you', 'ok now tell me the weather', '']) assert.equal(Act.decide(t), null, t);
+});
 test('a browser that the owner names is used', () => {
   for (const [t, b] of [['open brave browser and open cartoon network website', 'Brave'], ['open cartoon network in brave', 'Brave'], ['Open youtube on Google Chrome', 'Chrome'], ['open microsoft edge and go to bbc.com', 'Edge'], ['Brave Browser', 'Brave'], ['Hey Sagi, uh open Bray Browser and open YouTube in that.', 'Brave'], ['firefox', 'Firefox'], ['open youtube', ''], ['open the edge of tomorrow page', ''], ['brave people of India', '']]) assert.equal(Act.browser(t), b, t);
 });

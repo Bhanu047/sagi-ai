@@ -235,6 +235,7 @@ public static class SagiAct {
       case "next_song": Press(0xB0, 1); break;
       case "previous_song": Press(0xB1, 1); break;
       case "play_video": return Out(new { ok = PlayVideo() });
+      case "save_event": case "send_mail": return Page(kind);
       case "lock": if (!LockWorkStation()) throw new Exception("Windows did not lock."); break;
       default: throw new Exception("Sagi does not know how to do that.");
     }
@@ -379,6 +380,17 @@ public static class SagiAct {
   // The K key starts a video on YouTube. It is pressed only when a YouTube page is in front.
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  // Google Calendar saves with Ctrl+S, and Outlook sends with Ctrl+Enter. The key is pressed once, only after the owner said yes,
+  // and only when that page is in front. ok = tried, done = it worked.
+  static string Front() { StringBuilder s = new StringBuilder(400); GetWindowText(GetForegroundWindow(), s, 400); return s.ToString(); }
+  static byte[] Page(string kind) {
+    bool cal = kind == "save_event"; string t = Front();
+    if (!Regex.IsMatch(t, cal ? "Calendar.*(Event details|Create event|New event)|(Event details|Create event|New event).*Calendar" : "(Compose|New message|\\(No subject\\)|Mail).*Outlook", RegexOptions.IgnoreCase)) return Out(new { ok = false, done = false });
+    System.Threading.Thread.Sleep(2500); if (Front() != t) return Out(new { ok = false, done = false }); byte key = (byte)(cal ? 0x53 : 0x0D);
+    keybd_event(0x11, 0x1D, 0, UIntPtr.Zero); keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0x1D, 2, UIntPtr.Zero);
+    for (int i = 0; i < 24; i++) { System.Threading.Thread.Sleep(250); if (Front() != t) return Out(new { ok = true, done = true }); }
+    return Out(new { ok = true, done = false });
+  }
   static bool PlayVideo() {
     StringBuilder s = new StringBuilder(400); GetWindowText(GetForegroundWindow(), s, 400);
     if (!Regex.IsMatch(s.ToString(), " - YouTube\\b")) return false;

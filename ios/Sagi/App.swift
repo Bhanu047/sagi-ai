@@ -58,9 +58,23 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
     while talking, !Task.isCancelled { talkState = "Listening"
       do { let s = first.count > 3 ? first : try await voice.listen(store.settings.language); first = ""; if !talking { break }; if s.isEmpty { quiet += 1; if quiet > 1 { break }; continue }; quiet = 0
         if s.lowercased().range(of: #"^(ok(ay)?[, ]+|thank(s| you)[, ]+)*(good ?)?(bye|by|buy|stop|goodbye)( bye)?[, ]*(s[ao]\w{0,3}g\w{0,3})?[.! ]*$"#, options: .regularExpression) != nil { talkState = "Goodbye"; await speak("Bye" + (store.settings.name.isEmpty ? "" : " " + store.settings.name) + ". Talk to you soon."); break }
-        talkState = "Thinking"; await send(s, spoken: true); if !talking { break }; talkState = "Speaking"; while voice.speaking, talking { try await Task.sleep(for: .milliseconds(120)) }
+        talkState = "Thinking"; let asker = Task { await askAloud() }; await send(s, spoken: true); asker.cancel(); if !talking { break }; talkState = "Speaking"; while voice.speaking, talking { try await Task.sleep(for: .milliseconds(120)) }
       } catch is CancellationError { break } catch { note = error.localizedDescription; break } }
     talking = false; voice.calling = false; voice.stop(); listenForName() } }
+  /// The computer wants a Yes while the owner is talking: Sagi asks aloud and listens for the answer.
+  private func askAloud() async {
+    while !Task.isCancelled, talking {
+      guard let q = link.question else { try? await Task.sleep(for: .milliseconds(200)); continue }
+      talkState = "Yes or no?"; await speak(q.q + " " + q.rows.map { $0.joined(separator: ": ").prefix(400) }.joined(separator: ". ") + ". Yes or no?"); var tries = 0
+      while !Task.isCancelled, talking, link.question == q, tries < 5 { tries += 1; guard let s = try? await voice.listen(store.settings.language) else { break }; if let d = Self.decide(s) { if link.question == q { link.reply(d) } } else if !s.isEmpty { await speak("Please say yes or no.") } }
+      while !Task.isCancelled, link.question == q { try? await Task.sleep(for: .milliseconds(200)) }; if talking { talkState = "Thinking" }
+    }
+  }
+  static func decide(_ s: String) -> Bool? {
+    let t = s.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: #"[.,!?;:\u0964-]+"#, with: " ", options: .regularExpression).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces); if t.isEmpty || t.split(separator: " ").count > 12 { return nil }
+    if t.range(of: #"^(?:uh |um |oh )*(?:no|nope|nah|don\'?t|do not|cancel|stop|never mind|not now|leave it|vaddu|nahi|nahin|\u0c35\u0c26\u0c4d\u0c26\u0c41|\u0928\u0939\u0940\u0902)\b"#, options: .regularExpression) != nil { return false }; if t.range(of: #"^(?:please|thank you|thanks|sagi|and|just|now|uh|um| )+$"#, options: .regularExpression) != nil { return nil }
+    return t.range(of: #"^(?:(?:yes|yeah|yep|yup|ya|ok|okay|sure|fine|right|correct|confirm|perfect|alright|go ahead|do it|(?:save|send|add|open|delete|move|read|play|search|look)(?: (?:it|that|this|now))*|please|thank you|thanks|sagi|and|just|now|uh|um|avunu|sare|haan?|\u0c05\u0c35\u0c41\u0c28\u0c41|\u0c38\u0c30\u0c47|\u0939\u093e\u0901|\u0939\u093e\u0902)(?=$|\s) ?)+$"#, options: .regularExpression) != nil ? true : nil
+  }
   private func speak(_ s: String) async { voice.say(s, store.settings.voice); while voice.speaking, talking { try? await Task.sleep(for: .milliseconds(120)) } }
   /// Speaks an answer. Sagi must not hear itself, so it waits for its name again only afterwards.
   func sayIt(_ s: String) { deaf(); voice.say(s, store.settings.voice) { Task { @MainActor in self.listenForName() } } }
