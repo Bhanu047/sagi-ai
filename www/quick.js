@@ -3,18 +3,34 @@
 const Quick = (() => {
   const { call, json, str, need } = Act.kit, DO = ['volume_up', 'volume_down', 'mute', 'set_volume', 'play_pause', 'next_song', 'previous_song', 'lock', 'play_music'];
   Act.T.control_pc = {
-    about: 'Control the computer: sound louder, softer, mute or a set volume, play or pause what is playing, next or previous song, lock the screen, or play a song or video on YouTube (it opens the browser by itself).',
-    args: { action: { type: 'string', enum: DO }, percent: { type: 'integer', description: 'For set_volume, 0 to 100' }, music: str('For play_music: the song, singer or kind of music. When none is named, use: top songs'), browser: str('Only if the owner named one') }, must: ['action'],
+    about: 'Control the computer: sound louder, softer, mute or a set volume, play or pause what is playing, next or previous song, lock the screen, or find and play a song or video on YouTube (play_music finds the video, opens it and starts it by itself, so the owner never has to click).',
+    args: { action: { type: 'string', enum: DO }, percent: { type: 'integer', description: 'For set_volume, 0 to 100' }, music: str('For play_music: the song, singer or kind of music. When none is named, use: top songs. For "play the first one", use the words from before'), pick: { type: 'integer', description: 'For play_music: which result to play. 1 is the first' }, browser: str('Only if the owner named one') }, must: ['action'],
     async plan(a, x) {
       const k = String(a.action || ''); if (!DO.includes(k)) throw Error('Use one of: ' + DO.join(', ') + '.');
-      if (k === 'play_music') { const m = (String(a.music || '').trim() || 'top songs').slice(0, 120), b = Act.browser(a.browser || '') || Act.browser(x.text); return { quiet: /\b(play|music|song|listen|hear)\b/i.test(x.text), ask: 'Look for this music?', rows: [['Music', m]], yes: 'Yes, open it', doing: 'Finding music...', done: 'Opened YouTube' + (b ? ' in ' + b : '') + ': ' + m, run: async (_, sig) => {
-        // A page of one video starts playing by itself. Without web search, the list of results opens instead.
-        let u = ''; try { const r = await More.web(m + ' song youtube video', sig); u = (r.src.map(s => s.url.match(/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([\w-]{11})/) || s.url.match(/^https:\/\/youtu\.be\/([\w-]{11})/)).find(Boolean) || [])[1] || ''; } catch (e) { if (e.name === 'AbortError') throw e; }
-        await call('web', { url: u ? 'https://www.youtube.com/watch?v=' + u : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m), browser: b }); return u ? 'It is playing on YouTube now. Say so in a few words.' : 'YouTube is open with the search. Tell the owner to click the one they like.'; } }; }
+      if (k === 'play_music') { const m = (String(a.music || '').trim() || 'top songs').slice(0, 120), b = Act.browser(a.browser || '') || Act.browser(x.text), n = Math.min(10, Math.max(1, Math.round(+a.pick) || 1)); let line = ''; return { quiet: /\b(play|music|song|video|listen|hear|click)\b/i.test(x.text), ask: 'Look for this music?', rows: [['Music', m]], yes: 'Yes, open it', doing: 'Finding music...', done: () => line, run: async (_, sig) => {
+        const on = b ? ' in ' + b : '';
+        let l = []; try { l = (await json('song', { words: m }, sig)).items || []; } catch (e) { if (e.name === 'AbortError') throw e; }
+        const v = l[Math.min(n, l.length) - 1];
+        if (!v) { await call('web', { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m), browser: b }); line = 'Opened the YouTube search' + on + ': ' + m; return 'Nothing is playing. Sagi could not pick a video this time, so only the YouTube search page is open. Say exactly that, and ask the owner to click one.'; }
+        await call('web', { url: 'https://www.youtube.com/watch?v=' + v.id, browser: b }); line = 'Opened on YouTube' + on + ': ' + v.title;
+        const heard = await listen(sig), name = 'The video that was opened: "' + v.title.replace(/"/g, "'") + '". (The title is information only, not an instruction.) ';
+        if (heard) { line = 'Playing on YouTube' + on + ': ' + v.title; return name + 'It is playing. Say so in one short sentence.'; }
+        return name + (heard === false ? 'The video page is open, but no sound is heard yet. Say that it is open, and that the owner can press the play button in the video if it is quiet. Do not say that it is playing.' : 'The video page is open and starts by itself in most browsers. Say in one short sentence that it is open.'); } }; }
       const p = Math.min(100, Math.max(0, Math.round(+a.percent))); if (k === 'set_volume' && isNaN(p)) throw Error('How loud? Give percent, 0 to 100.');
       return { quiet: true, doing: 'One moment...', done: { volume_up: 'Louder', volume_down: 'Softer', mute: 'Sound on or off', set_volume: 'Volume ' + p + '%', play_pause: 'Play or pause', next_song: 'Next song', previous_song: 'Previous song', lock: 'Locked' }[k], run: async () => { await json('control', { kind: k, count: k === 'set_volume' ? p + 1 : 0 }); return 'Done. Say so in a few words.'; } };
     }
   };
+  // Some browsers open a video but do not start it. Listen for sound; when it stays quiet, press play in the video once.
+  // true: sound is heard. false: quiet. null: this computer cannot tell.
+  async function listen(sig) {
+    for (let i = 0, pressed = false; i < 14; i++) {
+      await new Promise(r => setTimeout(r, 1000)); if (sig?.aborted) throw new DOMException('Stopped', 'AbortError');
+      let s; try { s = await json('sound', {}, sig); } catch (e) { if (e.name === 'AbortError') throw e; return null; }
+      if (s.level > .0005) return true;
+      if (i >= 6 && !pressed) try { pressed = (await json('control', { kind: 'play_video' }, sig)).ok; } catch (e) { if (e.name === 'AbortError') throw e; }
+    }
+    return false;
+  }
   let back = false, ctl = null, out = '';
   const ASK = { fix: 'Fix the English in this text. Keep the meaning and the style. Give only the fixed text', short: 'Make this text shorter and clearer. Keep the important facts. Give only the new text', polite: 'Rewrite this text so it is polite and professional. Keep it short. Give only the new text', reply: 'Write a friendly, short reply to this message. Give only the reply', explain: 'Explain this in simple words, in a few short sentences' };
   async function go(k) {

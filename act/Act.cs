@@ -57,6 +57,8 @@ public static class SagiAct {
       case "cal": return CalGet(CalUrl());
       case "screen": return Screenshot();
       case "tree": return Out(Tree(Resolve(S(a, "path"))));
+      case "song": return Out(new { items = Songs(S(a, "words")) });
+      case "sound": return Out(new { level = Sound() });
       case "control": return Control(S(a, "kind"), N(a, "count", 0, 101));
     }
     throw new Exception("Sagi does not know how to do that.");
@@ -232,6 +234,7 @@ public static class SagiAct {
       case "play_pause": Press(0xB3, 1); break;
       case "next_song": Press(0xB0, 1); break;
       case "previous_song": Press(0xB1, 1); break;
+      case "play_video": return Out(new { ok = PlayVideo() });
       case "lock": if (!LockWorkStation()) throw new Exception("Windows did not lock."); break;
       default: throw new Exception("Sagi does not know how to do that.");
     }
@@ -332,6 +335,54 @@ public static class SagiAct {
     } catch { throw new Exception("Your calendar could not be opened. Check the address and your internet connection. Use the secret address, not the public one."); }
     if (Utf8.GetString(b, 0, Math.Min(b.Length, 300)).IndexOf("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase) < 0) throw new Exception("That address is not a calendar. Copy the secret address in iCal format.");
     return b;
+  }
+
+  // ---- songs: the videos that YouTube finds for these words
+  static object[] Songs(string words) {
+    if (words.Trim() == "" || words.Length > 200) throw new Exception("Which song?");
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+    HttpWebRequest q = (HttpWebRequest)WebRequest.Create("https://www.youtube.com/results?sp=EgIQAQ%3D%3D&hl=en&search_query=" + Uri.EscapeDataString(words));
+    q.Timeout = q.ReadWriteTimeout = 12000; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+    q.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"; q.Headers["Accept-Language"] = "en"; q.Headers["Cookie"] = "SOCS=CAI";
+    string t;
+    try {
+      using (WebResponse w = q.GetResponse())
+      using (StreamReader r = new StreamReader(w.GetResponseStream(), Utf8)) {
+        char[] part = new char[65536]; StringBuilder all = new StringBuilder();
+        for (int n; all.Length < 8000000 && (n = r.Read(part, 0, part.Length)) > 0;) all.Append(part, 0, n);
+        t = all.ToString();
+      }
+    } catch { throw new Exception("YouTube could not be reached. Check your internet connection."); }
+    List<object> l = new List<object>(); HashSet<string> had = new HashSet<string>();
+    foreach (string p in Regex.Split(t, "\"videoRenderer\":").Skip(1)) {
+      Match id = Regex.Match(p, "^\\{\"videoId\":\"([\\w-]{11})\""), name = Regex.Match(p, "\"title\":\\{\"runs\":\\[\\{\"text\":(\"(?:[^\"\\\\]|\\\\.)*\")");
+      if (!id.Success || !had.Add(id.Groups[1].Value)) continue;
+      string title = "a video"; if (name.Success) try { title = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<string>(name.Groups[1].Value); } catch { }
+      l.Add(new { id = id.Groups[1].Value, title = title.Length > 120 ? title.Substring(0, 120) : title }); if (l.Count == 10) break;
+    }
+    return l.ToArray();
+  }
+  // How loud the computer is playing right now, 0 to 1.
+  [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Speakers { }
+  [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IDevices { [PreserveSig] int EnumAudioEndpoints(int flow, int state, out IntPtr all); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice d); }
+  [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IDevice { [PreserveSig] int Activate(ref Guid id, int context, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+  [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IMeter { [PreserveSig] int GetPeakValue(out float peak); }
+  static double Sound() {
+    IDevice d; object o; Guid g = typeof(IMeter).GUID; float f = 0, best = 0;
+    if (((IDevices)new Speakers()).GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null || d.Activate(ref g, 23, IntPtr.Zero, out o) != 0) throw new Exception("This PC has no speaker.");
+    for (int i = 0; i < 8; i++) { if (((IMeter)o).GetPeakValue(out f) != 0) throw new Exception("The sound could not be read."); best = Math.Max(best, f); System.Threading.Thread.Sleep(25); }
+    return best;
+  }
+  // The K key starts a video on YouTube. It is pressed only when a YouTube page is in front.
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  static bool PlayVideo() {
+    StringBuilder s = new StringBuilder(400); GetWindowText(GetForegroundWindow(), s, 400);
+    if (!Regex.IsMatch(s.ToString(), " - YouTube\\b")) return false;
+    keybd_event(0x4B, 0x25, 0, UIntPtr.Zero); keybd_event(0x4B, 0x25, 2, UIntPtr.Zero); return true;
   }
 
   // ---- one picture of the screen where the mouse is
