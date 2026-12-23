@@ -66,7 +66,8 @@ final class Brain: @unchecked Sendable {
       llama_sampler_chain_add(chain, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 128, 1.05, 0, 0.2))
       llama_sampler_chain_add(chain, llama_sampler_init_top_k(20)); llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.8, 1)); llama_sampler_chain_add(chain, llama_sampler_init_temp(0.5)); llama_sampler_chain_add(chain, llama_sampler_init_dist(UInt32.random(in: 1...UInt32.max)))
       var out = "", bytes: [UInt8] = [], buf = [CChar](repeating: 0, count: 256)
-      for _ in 0..<min(most, Int(Self.window) - all.count - 8) {
+      for step in 0..<min(most, Int(Self.window) - all.count - 8) {
+        if step % 32 == 31, out.count > 240, out.dropLast(90).range(of: out.suffix(90)) != nil { break } // it says the same again and again
         if self.stopNow { break }
         let t = llama_sampler_sample(chain, ctx, -1); if llama_vocab_is_eog(vocab, t) { break }
         let n = llama_token_to_piece(vocab, t, &buf, Int32(buf.count), 0, true); if n > 0 { bytes += buf.prefix(Int(n)).map { UInt8(bitPattern: $0) } }
