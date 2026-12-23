@@ -19,5 +19,5 @@ if [ "${1:-}" = test ]; then
   adb shell am start -W -n com.bhanuvejendla.sagi/.Main | grep -E "Status|TotalTime"; sleep 6
   node ../tests/android.mjs $K || { adb logcat -d | grep -E "AndroidRuntime|sagi|DEBUG|chromium" | tail -60; exit 1; }
 else
-  SAGI_ABI=arm64-v8a g assembleRelease; rm -rf /tmp/apk; mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/Sagi-Android.apk; ls -la /tmp/apk; unzip -l /tmp/apk/Sagi-Android.apk | grep "lib/" | awk '{print $1,$4}'; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs /tmp/apk/Sagi-Android.apk
+  SAGI_ABI=arm64-v8a g assembleRelease; rm -rf /tmp/apk; mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/Sagi-Android.apk; ls -la /tmp/apk; unzip -l /tmp/apk/Sagi-Android.apk | grep "lib/" | awk '{print $1,$4}'; [ $(unzip -l /tmp/apk/Sagi-Android.apk | grep -c libggml-cpu) -gt 3 ]; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs /tmp/apk/Sagi-Android.apk
 fi

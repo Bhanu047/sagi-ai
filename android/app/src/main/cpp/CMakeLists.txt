@@ -16,7 +16,3 @@ add_subdirectory(llama.cpp build-llama)
 add_library(sagi SHARED sagi.cpp)
 target_include_directories(sagi PRIVATE llama.cpp/include llama.cpp/ggml/include)
 target_link_libraries(sagi llama log)
-# All versions of the processor part are built together with the app.
-get_property(all DIRECTORY llama.cpp/ggml/src PROPERTY BUILDSYSTEM_TARGETS)
-list(FILTER all INCLUDE REGEX "^ggml-cpu")
-add_custom_target(ggml-cpu-all DEPENDS ${all})
