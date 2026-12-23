@@ -39,6 +39,7 @@ jobs:
           $r = Rect; "window $($r.L),$($r.T) to $($r.Rt),$($r.B)"; Shot 'home'
           Start-Process "$env:LOCALAPPDATA\Sagi\Sagi.exe"; Start-Sleep 2; "copies running: $(@(Get-Process Sagi).Count)"
           [U]::Drag($r.L+600,$r.T+18,30,-15); Start-Sleep 1; $q = Rect; "moved by $($q.L-$r.L),$($q.T-$r.T)"
+          [U]::Click($q.L+120,$q.B-8-38); Start-Sleep 2; Shot 'settings'; [U]::Click($q.Rt-8-49,$q.T+72); Start-Sleep 1
           $hide = $q.L+8+246; [U]::Click($hide,$q.T+44); Start-Sleep 1; Shot 'nosidebar'
           [U]::Click($q.Rt-8-69,$q.T+20); Start-Sleep 2; "maximized: $((Rect).L),$((Rect).T)"; Shot 'max'
           $q = Rect; [U]::Click($q.Rt-8-69,$q.T+28); Start-Sleep 1; $q = Rect; [U]::Click($q.Rt-8-23,$q.T+20); Start-Sleep 2; "after close: $(@(Get-Process Sagi -ErrorAction SilentlyContinue).Count)"

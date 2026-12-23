@@ -81,7 +81,7 @@ addEventListener('dragleave',e=>{if(hasF(e)&&--depth<=0){depth=0;document.body.c
 $('box').addEventListener('paste',e=>{const l=[...e.clipboardData.files];if(l.length&&!e.clipboardData.getData('text/plain')){e.preventDefault();addFiles(l)}});
 
 function button(){const b=$('send'),t=job?'Stop':'Send';b.textContent='';b.append(icon(job?'stop':'up'));b.title=t;b.setAttribute('aria-label',t);b.dataset.s=t}
-function grow(){const b=$('box');b.style.height='auto';b.style.height=Math.min(b.scrollHeight,200)+'px'}
+function grow(){const b=$('box');b.style.height='auto';b.style.height=Math.min(b.scrollHeight,200)+'px';b.style.overflowY=b.scrollHeight>200?'auto':'hidden'}
 
 let sys={};const FAST='qwen3.5:4b',KEEP='2h';
 // Load the AI and let it read the fixed instructions before the first message, so answers start sooner.
