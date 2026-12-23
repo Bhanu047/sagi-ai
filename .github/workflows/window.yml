@@ -1,6 +1,6 @@
 name: Window
 on:
-  push: { branches: [own-window, more-access] }
+  push: { branches: [window-test] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:

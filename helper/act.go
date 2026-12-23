@@ -352,6 +352,8 @@ func act(op string, body []byte) ([]byte, error) {
 			return nil, errors.New("Your Mac could not open it.")
 		}
 		return done("")
+	case "update":
+		return out(map[string]any{"ok": true}, update())
 	case "app":
 		n := strings.TrimSpace(a.Name)
 		if n == "" || strings.ContainsAny(n, "/\x00\n") {

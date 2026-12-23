@@ -22,6 +22,8 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    # Computers with Apple chips are sometimes not free. That should not hold back a release.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 30
     env: { SAGI_NO_OPEN: "1" }
     steps:
@@ -83,3 +85,56 @@ jobs:
           node tests/mail-server.mjs c.pem k.pem sent &
           curl -fsS http://localhost:8765/ping || powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper2.log 2>&1 &
           node tests/check-act.mjs sent
+
+  # When every check has passed on main, this becomes the version everyone gets.
+  release:
+    needs: [rules, mac, windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Pack and publish
+        env: { GH_TOKEN: "${{ github.token }}", N: "${{ github.run_number }}" }
+        run: |
+          echo "$N" > www/version.txt
+          zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
+          tar czf Sagi-Mac.tar.gz www mac speak/espeak-ng-data speak/*.txt install.sh Sagi.modelfile LICENSE README.md
+          { echo "$(git log -1 --format=%s)"; echo; echo 'If you already have Sagi, open it and press **Update**.'; echo; echo '**Windows:** paste this in PowerShell:'; echo '```powershell'; echo 'irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex'; echo '```'; echo '**Mac:** paste this in Terminal:'; echo '```bash'; echo 'curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash'; echo '```'; } > notes.md
+          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz --target "$GITHUB_SHA" --title "Sagi $N" --notes-file notes.md --latest
+
+  # Updates an older Sagi with the Update button's own code.
+  update:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env: { SAGI_NO_OPEN: "1", N: "${{ github.run_number }}" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Windows, an older version
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $d = "$env:LOCALAPPDATA\Sagi"; New-Item $d -ItemType Directory -Force | Out-Null; Copy-Item .\* $d -Recurse -Force; Set-Content "$d\reminders.json" '[]'
+          Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File `"$d\start.ps1`" -NoWindow" -WindowStyle Hidden; Start-Sleep 6
+          (Invoke-WebRequest http://localhost:8765/act?op=update -Method Post -Body '{}' -Headers @{ Origin = 'http://localhost:8765' } -UseBasicParsing).StatusCode
+          for ($i = 0; $i -lt 120 -and -not ((Test-Path "$d\Sagi.exe") -and (Get-Content "$d\www\version.txt") -eq $env:N); $i++) { Start-Sleep 2 }
+          $v = Get-Content "$d\www\version.txt"; "version now: $v"; if ($v -ne $env:N -or -not (Test-Path "$d\Sagi.exe") -or -not (Test-Path "$d\reminders.json")) { throw 'the update did not work' }
+      - name: Windows, the one-line install
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-Content .\get.ps1 -Raw | Invoke-Expression
+          if ((Get-Content "$env:LOCALAPPDATA\Sagi\www\version.txt") -ne $env:N) { throw 'the install did not work' }
+      - name: Mac, the one-line install, then the Update button
+        if: runner.os == 'macOS'
+        run: |
+          cat install.sh | (cd / && bash); D="$HOME/Library/Application Support/Sagi"; [ "$(cat "$D/www/version.txt")" = "$N" ]
+          echo 0 > "$D/www/version.txt"; "$D/sagi-helper" -no-window & sleep 2
+          curl -fsS -H 'Origin: http://localhost:8765' -d '{}' 'http://localhost:8765/act?op=update'; echo
+          for i in $(seq 60); do [ "$(cat "$D/www/version.txt")" = "$N" ] && break; sleep 2; done; echo "version now: $(cat "$D/www/version.txt")"; [ "$(cat "$D/www/version.txt")" = "$N" ]

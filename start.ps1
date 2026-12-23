@@ -130,7 +130,13 @@ function Start-App([string]$json) {
   Start-Process explorer.exe "shell:AppsFolder\$($a.AppID)"
   return (ConvertTo-Json @{ ok = $true; name = $a.Name } -Compress)
 }
+# Downloads and checks the newest version, then lets it install itself. Sagi closes and opens again.
+function Start-Update {
+  $new = & (Join-Path $PSScriptRoot 'get.ps1') -DownloadOnly
+  Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -WorkingDirectory $env:TEMP -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$new\get.ps1`" -From `"$new`""
+}
 function Invoke-Act([string]$op, [string]$body) {
+  if ($op -eq 'update') { Start-Update; return ,[Text.Encoding]::UTF8.GetBytes('{"ok":true}') }
   if ($op -eq 'app') { return ,[Text.Encoding]::UTF8.GetBytes((Start-App $body)) }
   if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, Microsoft.VisualBasic }
   return ,[SagiAct]::Do($op, $body, $PSScriptRoot)

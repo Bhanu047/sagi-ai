@@ -131,6 +131,14 @@ const More=(()=>{
  function offer(){const n=$('notice');n.textContent='';n.hidden=false;const y=el('button','quiet','Get faster answers'),x=el('button','quiet','No, thanks');n.append(el('p','','Sagi is a bit slow on this PC. There is a smaller AI that answers much faster, but is a little less smart. It is a 3.4 GB download.'),y,' ',x);
   x.onclick=()=>{set.fastNo=true;saveSet();n.hidden=true};y.onclick=async()=>{n.textContent='Starting the download...';try{const r=await fetch(API+'/api/pull',{method:'POST',body:JSON.stringify({model:FAST})}),rd=r.body.getReader(),dc=new TextDecoder;let b='',ok=false;for(;;){const{done,value}=await rd.read();b+=dc.decode(value||new Uint8Array,{stream:!done});const L=b.split('\n');if(!done)b=L.pop();for(const l of L){if(!l.trim())continue;const o=JSON.parse(l);if(o.error)throw Error(o.error);if(o.status==='success')ok=true;if(o.total>1e6)n.textContent='Downloading the faster AI: '+Math.round((o.completed||0)/o.total*100)+'%'}if(done)break}if(!ok)throw Error('it stopped');set.model=FAST;saveSet();n.hidden=true;toast('Faster answers are on. You can switch back in settings.');check()}catch(e){n.textContent='The download did not finish: '+e.message+'. Sagi still works as before.';setTimeout(()=>{n.hidden=true},8000)}}}
 
+ // ---- updates. Each new release on GitHub has a number. A newer one shows an Update button.
+ let mine=0,newest=0;
+ async function version(asked){try{mine=+(await(await fetch('/version.txt')).text())||0;const r=await fetch('https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest');if(r.status!==404&&!r.ok)throw 0;newest=r.ok?+(String((await r.json()).tag_name).match(/^v(\d+)$/)||[])[1]||0:0;
+   $('ver').textContent=(mine?'You have version '+mine+'. ':'')+(newest>mine?'Version '+newest+' is ready.':'This is the newest version.');if(newest>mine)ready();else if(asked)toast('You have the newest version')}
+  catch{$('ver').textContent=mine?'You have version '+mine+'.':'';if(asked)toast('Could not check now. Try again later.')}}
+ function ready(){const f=$('fresh'),[s,b]=f.children;f.hidden=false;s.textContent='A new version of Sagi is ready. Your chats stay safe.';b.hidden=false;b.textContent='Update';b.onclick=async()=>{if(job||conv)return toast('Wait for Sagi to finish first.');b.hidden=true;s.textContent='Downloading the new version...';
+   try{const r=await post('/act?op=update','{}');if(!r.ok)throw Error(await r.text());s.textContent='Installing. Sagi will close and open again by itself in about a minute.'}catch(e){b.hidden=false;b.textContent='Try again';s.textContent='The update did not work: '+(e.message||'no connection')}}}
+
  // ---- look
  const dark=matchMedia('(prefers-color-scheme:dark)');function theme(){document.documentElement.dataset.theme=set.theme==='dark'||(set.theme==='auto'&&dark.matches)?'dark':'light'}dark.onchange=theme;
  const context=chat=>{const l=openT().slice(0,25);return(l.length?'\n\nYour owner\'s to-do list and reminders (the app keeps this list, you can read it here):\n'+l.map(t=>'- '+t.text+(t.due?' ('+nice(t.due)+')':'')).join('\n'):'')+'\nThe app itself sets reminders and list items when the owner types "remind me ..." or "add ... to my list". You cannot set them, so never claim that you did; suggest that wording instead.'+(chat.extra?'\n\n'+chat.extra:'')};
@@ -149,6 +157,7 @@ const More=(()=>{
   $('suggest').checked=set.suggest;$('suggest').onchange=e=>{set.suggest=e.target.checked;saveSet()};
   $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?'on':'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});
+  $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
  return{when,local,search,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme}
 })();

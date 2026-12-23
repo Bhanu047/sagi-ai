@@ -1,6 +1,5 @@
 name: Real AI
 on:
-  push: { branches: [more-access], paths: ["www/act.js", "tests/ai-tools.mjs", "Sagi.modelfile", ".github/workflows/ai.yml"] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:

@@ -7,7 +7,7 @@ const Act = (() => {
     try { r = await fetch('/act?op=' + op, { method: 'POST', body: JSON.stringify(body), signal }); }
     catch (e) { if (e.name === 'AbortError') throw e; throw Error('Sagi\'s helper is not running. Close Sagi and open it again.'); }
     if (r.status === 404) throw Error('This part of Sagi is not installed yet. Run the setup again.');
-    if (!r.ok) throw Error(await r.text() || 'That did not work.');
+    if (!r.ok) throw Object.assign(Error(await r.text() || 'That did not work.'), { show: true });
     return r;
   }
   const json = async (op, body, signal) => (await call(op, body, signal)).json();
@@ -264,7 +264,7 @@ const Act = (() => {
       entry.line = typeof p.done === 'function' ? p.done(v) : p.done; if (v.body != null) entry.a = { ...args, ...v };
     } catch (e) {
       if (e.name === 'AbortError') { entry.r = 'Stopped by the owner before it finished.'; entry.no = true; entry.line = 'Stopped'; throw e; }
-      entry.no = true; entry.setup = e.setup; entry.line = e.setup ? '' : e.message.length > 160 ? e.message.slice(0, 158) + '...' : e.message; entry.r = 'It did not work: ' + e.message;
+      entry.no = true; entry.setup = e.setup; entry.line = !e.show ? '' : e.message.length > 160 ? e.message.slice(0, 158) + '...' : e.message; // other errors are hints for the AI entry.r = 'It did not work: ' + e.message;
     } finally { delete m.wait; }
     return entry.r;
   }

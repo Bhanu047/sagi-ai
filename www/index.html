@@ -23,6 +23,7 @@
 <main>
   <button id="menu" data-i="menu" aria-label="Show chats"></button>
   <div id="notice" role="status" hidden></div>
+  <div id="fresh" role="status" hidden><span></span><button></button></div>
   <div id="ring" role="alert" hidden></div>
   <div id="scroll">
     <section id="welcome">
@@ -80,6 +81,11 @@
   <section>
     <label class="sw"><span><i data-os="Start with @" class="plain">Start with Windows</i><small>Reminders keep working after a restart</small></span><input type="checkbox" id="boot"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
+  </section>
+  <section>
+    <h3>Updates</h3>
+    <p id="ver" class="hint"></p>
+    <div class="bk"><button id="upCheck" class="quiet">Check for updates</button></div>
   </section>
   <section>
     <h3>Backup</h3>

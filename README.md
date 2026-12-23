@@ -19,6 +19,8 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Keep a to-do list and show reminders
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
 - Search the web when you turn it on
+- Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
+- Find, read, open, make, move and delete files, and open apps and websites
 - Save answers as Word or PDF
 
 ## Install
@@ -37,14 +39,10 @@ This adds **Sagi AI** to the Applications folder in your home folder. It works o
 
 ### Windows
 
-1. Download this project: **Code**, then **Download ZIP**.
-2. Unzip it, open PowerShell in that folder, and run:
+Open **PowerShell** and paste:
 
 ```powershell
-Get-ChildItem -Recurse | Unblock-File
-New-Item "$env:LOCALAPPDATA\Sagi" -ItemType Directory -Force | Out-Null
-Copy-Item .\* "$env:LOCALAPPDATA\Sagi" -Recurse -Force
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Sagi\install.ps1"
+irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex
 ```
 
 This adds Sagi AI to your Desktop and Start menu.
@@ -53,11 +51,24 @@ The setup downloads the AI model (about 7 GB) and the voice files (about 730 MB)
 
 To make it yours, open **Memory and settings** and type your name.
 
+## Updates
+
+When a new version is ready, Sagi shows an **Update** button. Press it once. Your chats, notes and settings stay. Each version is also on the [Releases](https://github.com/Bhanu047/sagi-ai/releases/latest) page.
+
+## Email and files
+
+Sagi shows a card and waits for your **Yes** before it reads, opens, sends, changes or deletes anything. You can change this under **Files and apps**, but sending, changing and deleting always ask.
+
+- To connect email, open **Email** in the sidebar. Gmail and Yahoo need an *app password*, and Sagi shows the steps. It is locked with your Windows account, or kept in your Mac's Keychain.
+- System folders, hidden folders and app data are off limits. Deleted files go to the Recycle Bin or Trash.
+
+## Web search
+
 Web search needs a free Ollama account. Run `ollama signin` once.
 
 ## Privacy
 
-Chats, notes, files and voice stay on your computer. When **Web** is on, only the search words (or the town, for weather) go online.
+Chats, notes, files and voice stay on your computer. When **Web** is on, only the search words (or the town, for weather) go online. Email goes straight between your computer and your email company. Sagi also asks GitHub if there is a new version.
 
 ## How it is built
 
@@ -65,6 +76,8 @@ Chats, notes, files and voice stay on your computer. When **Web** is on, only th
 |---|---|
 | `www/` | The app: plain HTML, CSS and JavaScript, with no build step |
 | `start.ps1`, `install.ps1` | Windows: local server, reminders, app window and setup |
+| `act/Act.cs` | Windows: files, apps and email, with the safety limits |
+| `get.ps1` | Windows: installs or updates Sagi |
 | `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
 | `helper/`, `install.sh` | Mac: the same jobs, written in Go. `mac/` holds the built helper |
 | `speak/Speak.cs` | Connects to the speech engine for speaking and listening |
@@ -83,7 +96,7 @@ Chats, notes, files and voice stay on your computer. When **Web** is on, only th
 node --test
 ```
 
-They check how Sagi understands times and reminders, chooses parts of long files, and hears goodbyes. They need Node 22 and nothing else. On GitHub, each change is also installed on real Windows and Mac computers, where Sagi has to listen, speak and save a reminder.
+They check how Sagi understands times and reminders, chooses parts of long files, and hears goodbyes. They need Node 22 and nothing else. On GitHub, each change is also installed on real Windows and Mac computers, where Sagi has to listen, speak, save a reminder, work with files, and use a pretend email server. When all of that passes on `main`, a new release is made by itself.
 
 ## License
 

@@ -17,8 +17,9 @@ esac
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || true)"
 if [ ! -f "$SRC/mac/sagi-helper-$CPU" ]; then
   echo "Downloading Sagi..."
-  curl -fL --retry 3 --progress-bar "https://github.com/Bhanu047/sagi-ai/archive/refs/heads/main.tar.gz" | tar xz -C "$TMP"
-  SRC="$TMP/sagi-ai-main"
+  mkdir "$TMP/new"
+  curl -fL --retry 3 --progress-bar "https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Mac.tar.gz" | tar xz -C "$TMP/new"
+  SRC="$TMP/new"
 fi
 
 # Stop an older copy, then put the new files in place. Chats, notes and reminders are kept.
