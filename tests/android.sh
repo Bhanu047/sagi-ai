@@ -7,10 +7,9 @@ sh make-assets.sh; T=$ANDROID_HOME/cmdline-tools/latest/bin; (yes || true) | $T/
 g() { ./gradlew -q --console=plain "$@" > /tmp/g.log 2>&1 || { grep -vE "^warning|^\s*$" /tmp/g.log | grep -nE "error|Error|FAILED|What went|> " | sed -n 1,50p; tail -30 /tmp/g.log; exit 1; }; }
 if [ "${1:-}" = test ]; then
   SAGI_ABI=x86_64 g assembleDebug; ls -la app/build/outputs/apk/debug/*.apk; unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "lib/" | awk '{print $1,$4}'
-  I='system-images;android-34;google_apis;x86_64'; $T/sdkmanager "$I" emulator platform-tools > /dev/null 2>&1; echo no | $T/avdmanager -s create avd -f -n sagi -k "$I" -d pixel_7 > /dev/null
-  sed -i 's/^hw.ramSize.*//;s/^disk.dataPartition.size.*//' ~/.android/avd/sagi.avd/config.ini 2>/dev/null || sed -i 's/^hw.ramSize.*//;s/^disk.dataPartition.size.*//' "${ANDROID_AVD_HOME:-$HOME/.config/.android/avd}/sagi.avd/config.ini"
+  export ANDROID_AVD_HOME=/tmp/avd; mkdir -p $ANDROID_AVD_HOME; I='system-images;android-34;google_apis;x86_64'; $T/sdkmanager "$I" emulator platform-tools > /dev/null 2>&1; echo no | $T/avdmanager -s create avd -f -n sagi -k "$I" -d pixel_7 > /dev/null; ls $ANDROID_AVD_HOME; df -h /tmp | tail -1; free -g | sed -n 2p
   sudo chmod 666 /dev/kvm; ($ANDROID_HOME/emulator/emulator -avd sagi -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 8000 > /tmp/emu.log 2>&1 &)
-  export PATH=$ANDROID_HOME/platform-tools:$PATH; timeout 300 adb wait-for-device; for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; echo "phone started"; sleep 8
+  export PATH=$ANDROID_HOME/platform-tools:$PATH; timeout 300 adb wait-for-device || { tail -40 /tmp/emu.log; exit 1; }; for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; echo "phone started"; sleep 8
   adb install -g app/build/outputs/apk/debug/app-debug.apk; adb logcat -c
   # Sagi on a computer, with one chat and one task to share. The pretend phone reaches it at 127.0.0.1.
   P=/tmp/pc; rm -rf $P; mkdir -p $P/home; cp -R ../www $P/www; (cd ../helper && go build -o $P/sagi-helper .); K=android_test_key_1234567
