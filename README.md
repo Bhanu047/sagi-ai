@@ -17,6 +17,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Chat, with saved and searchable chats
 - Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
+- Understand many accents, and speak and listen in English, Telugu and Hindi. Sagi also understands Tamil and Spanish
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
 - Remember notes about you, and ask before saving new ones
 - Keep a to-do list and show reminders
@@ -55,6 +56,8 @@ irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex
 This adds Sagi AI to your Desktop and Start menu.
 
 The setup downloads the AI model (about 7 GB) and the voice files (about 730 MB) once, and checks the voice files.
+
+Two more voice downloads are optional. Sagi offers them in the app: better listening for every accent (670 MB), and Telugu, Hindi and Tamil (430 MB).
 
 To make it yours, open **Memory and settings** and type your name.
 
@@ -118,6 +121,9 @@ It is built with these projects, which keep their own licenses:
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the voice models | MIT |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | Speaking voice | Apache-2.0 |
 | [Whisper](https://github.com/openai/whisper) | Understanding speech | MIT |
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA | Better listening (optional download, converted by the sherpa-onnx project) | CC-BY-4.0 |
+| [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) by Meta | Listening in Telugu, Hindi and Tamil (optional download, converted by the sherpa-onnx project) | Apache-2.0 |
+| [Padmavathi](https://huggingface.co/rhasspy/piper-voices/tree/main/te/te_IN/padmavathi) voice for Piper | Telugu voice (optional download, with notes added for the engine) | CC-BY-4.0 |
 | [purego](https://github.com/ebitengine/purego) | Connects the Mac helper to the speech engine | Apache-2.0 |
 | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Sagi's own window on Windows | Microsoft's BSD-style license |
 | [PDF.js](https://github.com/mozilla/pdf.js) | Reading PDF files | Apache-2.0 |

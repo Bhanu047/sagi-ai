@@ -140,4 +140,4 @@ background:repeating-radial-gradient(circle at 50% 36%,#ffffff07 0 1px,#0000 1px
 @media(max-width:400px){.row{gap:1px}.ib{width:38px;height:38px}#conv{padding:9px!important}.pill span{font-size:0;gap:0;padding:10px}#conv{font-size:0;gap:0;padding:10px}.cvb button{min-width:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-#better[hidden],#fresh[hidden]{display:none}#better .quiet{padding:6px 10px}#extras .sw button{flex:none}
+#better[hidden],#fresh[hidden]{display:none}#better .quiet{padding:6px 10px}#extras .sw{cursor:default}#extras .sw button{flex:none;background:var(--bubble);color:var(--on);font-weight:600;border-radius:10px;padding:8px 16px}#fresh:not([hidden])~#better{display:none}
