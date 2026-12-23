@@ -1,6 +1,7 @@
 # Sagi AI
 
-A private personal AI assistant that runs on your own Windows PC.
+A free, private AI assistant that runs on your own Windows PC. Talk to it, ask about your files, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too.
+
 The name comes from Sri + Yasaswi + Geeta + Vani, and is said "SAH-ghee".
 
 ![Sagi home screen](docs/home.png)
@@ -26,11 +27,15 @@ You need Windows, [Ollama](https://ollama.com/download), and about 9 GB of free 
 2. Unzip it, open PowerShell in that folder, and run:
 
 ```powershell
-Copy-Item . "$env:LOCALAPPDATA\Sagi" -Recurse -Force
+Get-ChildItem -Recurse | Unblock-File
+New-Item "$env:LOCALAPPDATA\Sagi" -ItemType Directory -Force | Out-Null
+Copy-Item .\* "$env:LOCALAPPDATA\Sagi" -Recurse -Force
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Sagi\install.ps1"
 ```
 
 The setup downloads the AI model (about 7 GB) and the voice files (about 730 MB) once, checks the voice files, and adds Sagi to your Desktop and Start menu.
+
+To make it yours, open **Memory and settings** and type your name.
 
 Web search needs a free Ollama account. Run `ollama signin` once.
 
@@ -49,6 +54,26 @@ Chats, notes, files and voice stay on your PC. When **Web** is on, only the sear
 | `voice/`, `speak/` | Speech engine files for Windows |
 | `Sagi.modelfile` | Sagi's personality settings for Ollama |
 
-## Other people's work used here
+## Good to know
 
-Qwen (through Ollama), sherpa-onnx, ONNX Runtime, Whisper, Kokoro, eSpeak NG data, PDF.js, and the Marcellus and Mukta fonts. Each keeps its own license. eSpeak NG is under GPL-3.0, so check the licenses before sharing Sagi publicly. Weather data comes from [Open-Meteo](https://open-meteo.com/).
+- This is an early version. If something breaks, please open an issue and paste the error.
+- Sagi can make mistakes. Check important facts, and ask a professional about health, legal or money decisions.
+- To remove Sagi, delete the `%LOCALAPPDATA%\Sagi` folder and the Sagi AI shortcuts. This also deletes your chats.
+
+## License
+
+Sagi is free software under the [GNU General Public License v3.0](LICENSE). You can use, change and share it. If you share a changed version, share its source code under the same license.
+
+It is built with these projects, which keep their own licenses:
+
+| Project | Used for | License |
+|---|---|---|
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.0 and 2.0.4 | Speech engine (Windows files are unchanged) | Apache-2.0 |
+| [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | Pronunciation, inside the speech engine | GPL-3.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the voice models | MIT |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | Speaking voice | Apache-2.0 |
+| [Whisper](https://github.com/openai/whisper) | Understanding speech | MIT |
+| [PDF.js](https://github.com/mozilla/pdf.js) | Reading PDF files | Apache-2.0 |
+| [Marcellus](https://fonts.google.com/specimen/Marcellus) and [Mukta](https://fonts.google.com/specimen/Mukta) | Fonts | OFL-1.1 |
+
+The AI model is Qwen, downloaded through [Ollama](https://ollama.com). Weather data is from [Open-Meteo](https://open-meteo.com/), free for non-commercial use.
