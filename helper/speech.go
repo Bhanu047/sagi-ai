@@ -157,7 +157,13 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	hearMu.Lock()
 	defer hearMu.Unlock()
 	if lang != "" {
+		if listener(lang) == "omni" && len(wav) < 192044 {
+			wav = quiet(wav)
+		}
 		t, err := hear(wav, lang)
+		if listener(lang) == "omni" {
+			t = turn(t, lang)
+		}
 		return t, "", err
 	}
 	if err := load(); err != nil {

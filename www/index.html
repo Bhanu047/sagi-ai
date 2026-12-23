@@ -257,6 +257,7 @@
   <div id="qDo" class="bk" hidden><button id="qBack">Put it back in my text</button><button id="qCopy" class="quiet">Copy</button></div>
 </dialog>
 <dialog id="cv" aria-label="Conversation with Sagi">
+  <div class="cvm">
   <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-logo.svg" alt=""></div>
   <p id="cvState" role="status">Starting...</p>
   <p id="cvYou"></p>
@@ -264,6 +265,8 @@
   <div id="cvAsk"></div>
   <div class="cvb"><button id="cvTap">Done talking</button><button id="cvEnd">End</button></div>
   <p class="cvh">Say "Bye Sagi" to finish</p>
+  </div>
+  <section id="cvCode" aria-label="Code" hidden><div class="ch"><span></span><div class="tools"></div></div><div class="cw" tabindex="0"></div></section>
 </dialog>
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>
@@ -277,6 +280,7 @@
 <script src="/quick.js"></script>
 <script src="/meeting.js"></script>
 <script src="/phone.js"></script>
+<script src="/code.js"></script>
 <script src="/voices.js"></script>
 <script src="/wake.js"></script>
 <script src="/more.js"></script>

@@ -231,3 +231,8 @@ test('a misheard yes while a question is open', () => {
   for (const t of ['S Reddit.', 'Yes, read it.', 'yes edit', 'No, I told Yes, read it, not edit.']) assert.equal(Act.decide(Act.reply(t)), true, t);
   assert.equal(Act.decide(Act.reply('non')), false); assert.equal(Act.decide(Act.reply('look on Reddit for it')), null);
 });
+test('code blocks are found, also while Sagi still writes', () => {
+  const C = vm.runInNewContext(read('code.js') + ';Code', { esc: s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), conv: null });
+  const b = C.blocks('Hi\n```python\nprint(1)\n```\nand\n```html\n<p>x'); assert.equal(b.length, 2); assert.equal(b[0].code, 'print(1)'); assert.equal(b[0].open, false); assert.equal(b[1].open, true); assert.equal(C.title(b[0]), 'Python');
+  for (const [t, l] of [['<script>alert(1)</script>', 'html'], ['a = "<b>" # <i>', 'python'], ['-- <x>\nselect 1', 'sql'], ['x-- > 0', 'js'], ['#a{color:red}', 'css']]) assert.equal(C.paint(t, l).replace(/<\/?[bi](?: class="c[scn]")?>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)), t);
+});

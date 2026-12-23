@@ -66,11 +66,11 @@ public static class SagiSpeak {
   }
   public static void StartListening(string dir, string voice, string lang, int threads) {
     Folder(dir, voice);
-    any = lang == ""; home = dir; cores = threads;
+    any = lang == ""; asked = lang; home = dir; cores = threads;
     if (any) { Guess(null); if (Have("te")) Start("te"); lang = "en"; }
     Start(lang);
   }
-  static bool any; static string home = ""; static int cores = 2;
+  static bool any; static string home = "", asked = ""; static int cores = 2;
   public static string Lang = "", Near = "";
   static void Start(string lang) {
     string dir = home, voice = voiceDir; int threads = cores;
@@ -136,7 +136,7 @@ public static class SagiSpeak {
 
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
   public static string Hear(byte[] wav) {
-    if (!any) { Lang = ""; return Words(wav); }
+    if (!any) { Lang = ""; return kind == "omni" && asked != "ta" ? Turn(Words(wav.Length < 192044 ? Quiet(wav) : wav), asked) : Words(wav); }
     // Follow the speaker. A quick guess says which language it is. For short sentences that guess is often wrong, so there
     // the words themselves decide: real English words, or clean letters of an Indian language.
     int n = (wav.Length - 44) / 2; float sec = n / 16000f; string l = Guess(wav), top;
