@@ -17,13 +17,40 @@ jobs:
       - run: node --test
 
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    # Computers with Apple chips are sometimes not free. That should not hold back a release.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env: { SAGI_NO_OPEN: "1" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Install Sagi the way a person would
+        run: ./install.sh
+      - name: Check the app and the helper
+        run: |
+          plutil -lint "$HOME/Applications/Sagi AI.app/Contents/Info.plist"
+          ls "$HOME/Library/Application Support/Sagi/speak"
+          "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
+          ./tests/check-helper.sh || { cat helper.log; exit 1; }
+          cat helper.log
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Files and email
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost" -addext "extendedKeyUsage=serverAuth" -keyout k.pem -out c.pem
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain c.pem
+          pkill -f sagi-helper; sleep 1; touch sent
+          node tests/mail-server.mjs c.pem k.pem sent & 
+          env -u SAGI_NO_OPEN "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
+          node tests/check-act.mjs sent
+      - name: The app icon starts the helper
+        run: |
+          pkill -f sagi-helper; sleep 1
+          open "$HOME/Applications/Sagi AI.app"
+          for i in $(seq 20); do curl -fsS -m 2 http://localhost:8765/ping && exit 0; sleep 1; done; exit 1
+
+  # Computers with Apple chips are sometimes not free, so a release does not wait for this one.
+  mac-apple:
+    runs-on: macos-latest
     timeout-minutes: 30
     env: { SAGI_NO_OPEN: "1" }
     steps:

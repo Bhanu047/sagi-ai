@@ -45,7 +45,7 @@
     <textarea id="box" rows="1" placeholder="Message Sagi" aria-label="Message Sagi"></textarea>
     <div class="row">
       <button id="add" type="button" class="ib" data-i="clip" aria-label="Add file" title="Add file"></button>
-      <label class="pill" title="Look things up online. Only your search words leave this PC."><input type="checkbox" id="web"><span data-i="globe">Web</span></label>
+      <label class="pill" title="On: Sagi searches online without asking. Off: it asks first. Only the search words leave this PC."><input type="checkbox" id="web"><span data-i="globe">Web</span></label>
       <label class="pill" title="Slower, but better for hard questions"><input type="checkbox" id="think"><span data-i="spark">Think</span></label>
       <i class="gap"></i>
       <button id="mic" type="button" class="ib" data-i="mic" aria-label="Speak a message" title="Speak a message"></button>
@@ -72,6 +72,8 @@
     <h3>Voice</h3>
     <label class="f">Sagi's voice<select id="voice"></select></label>
     <label class="f">Language you speak<select id="lang"><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option><option value="">Detect it for me</option></select></label>
+    <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click, while Sagi is open. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
+    <div id="teachRow" class="res" hidden><span id="teachT" class="hint" role="status">If Sagi does not hear you, teach it how you say it.</span><button id="teachB" class="quiet">Teach Sagi my voice</button></div>
     <label class="sw"><span>Read every answer aloud<small>Spoken questions always get a spoken answer</small></span><input type="checkbox" id="aloud"></label>
   </section>
   <section>
@@ -148,6 +150,7 @@
 <script src="/files.js"></script>
 <script src="/app.js"></script>
 <script src="/act.js"></script>
+<script src="/wake.js"></script>
 <script src="/more.js"></script>
 </body>
 </html>

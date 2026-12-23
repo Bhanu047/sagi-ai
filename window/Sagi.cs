@@ -134,6 +134,7 @@ class SagiWindow : Form {
   void Reveal() { if (!waiting.Visible) return; waiting.Visible = false; Fit(); view.Focus(); }
   void Message(string m) {
     if (m == "ready") { Reveal(); return; }
+    if (m == "front") { Front(); return; }
     if (m == null || !m.StartsWith("bar:")) return;
     string[] p = m.Substring(4).Split(',');
     try { caption.Paint(ColorTranslator.FromHtml(p[0]), ColorTranslator.FromHtml(p[1])); BackColor = caption.BackColor; } catch { return; }

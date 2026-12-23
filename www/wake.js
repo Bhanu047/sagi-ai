@@ -1,0 +1,75 @@
+'use strict';
+// "Hey Sagi" starts a conversation without a click. It works while Sagi is open, also when the window is minimized.
+// Sound stays in memory for a few seconds and goes only to Sagi's own speech engine on this computer.
+const Wake = (() => {
+  // The speech engine writes "Sagi" in many ways: soggy, saag, saugi, sargi...
+  const HEY = '(?:hey+|hei|hai|hi|high|hello|okay|ok|he|namaste)', NAME = 's[ao][a-z]{0,3}g[a-z]{0,3}';
+  const CALL = new RegExp('^\\W*(?:' + HEY + '\\W+' + NAME + '|(?:hey?|hei|hai|i)' + NAME + ')\\b\\W*', 'i');
+  const NEAR = /^\W*(?:hey|hi|hai|high)\W+(?:saudi|sadi|saddy|soddy|sobby|saad)\W*$/i;
+  const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const COMMON = /^(?:hey|hi|hello|yes|no|ok|okay|you|bye|so|oh|thank you|thanks|he|hmm|i|a|the|um|uh)$/;
+  // Returns null, or what was said after the name ('' when it was only the name).
+  function called(text, learned = []) {
+    const m = text.match(CALL); if (m) return text.slice(m[0].length).trim();
+    return NEAR.test(text) || learned.includes(norm(text)) ? '' : null;
+  }
+  const RATE = 16000;
+  let on = null, teach = null, state = '';
+  const free = () => on && !conv && !rec && !job && !busy();
+  const join = l => { const o = new Float32Array(l.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length; } return o; };
+  const hear = async f => { const r = await fetch('/stt?lang=en', { method: 'POST', body: wav(f) }); if (!r.ok) throw Error(await r.text()); return (await r.text()).replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); };
+  function chime(ctx) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 660; o.frequency.setValueAtTime(880, ctx.currentTime + .09); g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.12, ctx.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .28); o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .3); }
+  async function heard(sound, me) {
+    try {
+      if (teach) return teach(await hear(sound));
+      const head = sound.subarray(0, Math.min(sound.length, 2.4 * RATE)), first = await hear(head);
+      if (on !== me || !free() || called(first, set.wakeWords) === null) return;
+      const rest = head.length === sound.length ? called(first, set.wakeWords) : called(await hear(sound), set.wakeWords) || '';
+      if (on !== me || !free()) return;
+      window.chrome?.webview?.postMessage('front'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      if (rest.replace(/\W/g, '').length < 3) { chime(me.ctx); await wait(320); converse(); } else converse(rest.replace(/^./, c => c.toUpperCase()));
+    } catch { /* one missed call is fine */ }
+  }
+  async function start() {
+    if (on) return; const me = on = {};
+    try {
+      if (await fetch('/voice').then(r => r.text()) !== 'ready') throw Error('Voice is not set up yet. Run the Sagi setup again to download it.');
+      me.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      me.ctx = new AudioContext({ sampleRate: RATE }); await me.ctx.audioWorklet.addModule('/ear.js');
+      if (on !== me) return end(me);
+      const node = new AudioWorkletNode(me.ctx, 'ear', { numberOfOutputs: 0 }); me.ctx.createMediaStreamSource(me.stream).connect(node);
+      let before = [], now = null, quiet = 0, loud = 0, floor = .01, working = false;
+      node.port.onmessage = ({ data }) => { // a tenth of a second
+        let e = 0; for (const x of data) e += x * x; const v = Math.sqrt(e / data.length); floor = Math.min(floor * 1.01 + 1e-6, Math.max(v, .0005));
+        const voice = v > Math.max(.006, floor * 3);
+        if (!teach && !free()) { now = null; before = []; return; }
+        if (!now) { before.push(data); if (before.length > 4) before.shift(); if (voice) { now = before; before = []; quiet = 0; loud = 1; } return; }
+        now.push(data); if (voice) { loud++; quiet = 0; } else quiet++;
+        if (quiet < 7 && now.length < 120) return;
+        const l = now, enough = loud >= 3; now = null; if (!enough || working) return; working = true; heard(join(l), me).finally(() => { working = false; });
+      };
+      me.stream.getTracks()[0].onended = () => { if (on === me) { end(me); on = null; show(); setTimeout(() => { if (set.wake) start(); }, 5000); } };
+      if (me.ctx.state === 'suspended') { const go = () => me.ctx.resume(); addEventListener('pointerdown', go, { once: true }); addEventListener('keydown', go, { once: true }); go(); }
+      fetch('/hear?lang=en', { method: 'POST' }).catch(() => {}); show();
+    } catch (e) {
+      if (on === me) on = null; end(me); show();
+      if (state !== 'told') { state = 'told'; toast(e.name === 'NotAllowedError' ? 'Please allow the microphone for Sagi, then turn on "Hey Sagi" again.' : e.name === 'NotFoundError' ? 'No microphone found. Plug one in and try again.' : e.message); }
+    }
+  }
+  const end = me => { me.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); me.ctx?.close().catch(() => {}); };
+  function stop() { if (on) { end(on); on = null; } teach = null; show(); }
+  function show() { $('box').placeholder = on ? 'Message Sagi, or say "Hey Sagi"' : 'Message Sagi'; $('wake').checked = !!set.wake; $('teachRow').hidden = !set.wake; }
+  async function lesson() {
+    if (conv || rec || job) return toast('Wait for Sagi to finish first.'); if (!on) await start(); if (!on) return;
+    hush(); const words = [], t = $('teachT'), b = $('teachB'), over = m => { teach = null; clearTimeout(timer); b.textContent = 'Teach Sagi my voice'; t.textContent = m; };
+    if (teach) return over(''); let timer = setTimeout(() => over('I did not hear you. Check the microphone and try again.'), 40000);
+    b.textContent = 'Stop'; t.textContent = 'Say "Hey Sagi" now. 1 of 3';
+    teach = text => { const w = norm(text); if (w.length < 3) return; words.push(w); if (words.length < 3) { t.textContent = 'Good. Say it again. ' + (words.length + 1) + ' of 3'; return; }
+      const good = words.filter(x => x.split(' ').length <= 4 && !COMMON.test(x)); set.wakeWords = [...new Set([...good, ...(set.wakeWords || [])])].slice(0, 12); saveSet(); over(good.length > 1 ? 'Done. Sagi knows how you say it. Try it now.' : 'That was hard to hear. Try once more, a little slower.'); };
+  }
+  function begin() {
+    $('wake').onchange = e => { set.wake = e.target.checked; saveSet(); state = ''; if (set.wake) { toast('Say "Hey Sagi" any time Sagi is open'); start(); } else stop(); show(); };
+    $('teachB').onclick = lesson; show(); if (set.wake) start();
+  }
+  return { called, begin, show, get on() { return !!on; } };
+})();

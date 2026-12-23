@@ -110,7 +110,7 @@ async function send(text,spoken){
   const doc=await fileText(chat,text),messages=[{role:'system',content:await system()+More.context(chat)+(doc.cut?'':doc.s)+(conv?'\n\nThis is a spoken conversation. Your answer is read aloud. Reply in one to three short, natural sentences. Do not use lists, tables, headings, symbols or emoji. Ask a short question back when it helps.':'')}];let pics=0;
   for(const m of chat.m){if(m===a)continue;if(m.acts)messages.push(...Act.history(m));if(!m.c)continue;const o={role:m.r,content:m.c},im=[];for(const f of m.f||[])if(f.pic&&f.id)im.push(...(await Files.get(f.id).catch(()=>null))?.images||[]);if(im.length){o.images=im;pics+=im.length}messages.push(o)}
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
-  let tail=doc.cut?doc.s:'';if(set.web&&!chat.mode)tail+=await More.search(messages,text,a,j,paint);if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
+  let tail=doc.cut?doc.s:'';if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
   const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
   messagesOf=messages;let tools=Act.tools(chat),read=0;
   for(let round=0;;round++){const calls=[];let part='';let r=await call({think:set.think&&!conv});
@@ -118,6 +118,8 @@ async function send(text,spoken){
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
   const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);const t=o.message?.content||'';if(t){if(!part&&a.c&&!/\n$/.test(a.c))a.c+='\n\n';part+=t;a.c+=t}calls.push(...(o.message?.tool_calls||[]));a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);paint();speakNew()};
   for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(done){eat(buf);break}}
+  // Small AIs sometimes say they cannot go online, although they can. Then search anyway.
+  if(!calls.length&&tools&&!a.acts&&Act.gaveUp(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
   if(!calls.length||round>=8)break;
   // The AI asked to do something. Act shows a card, does it after a Yes, and the result goes back to the AI.
   speakNew(true);calls.length=Math.min(calls.length,6);messages.push({role:'assistant',content:part,tool_calls:calls});
@@ -195,7 +197,7 @@ $('aloud').checked=set.aloud;$('aloud').onchange=e=>{set.aloud=e.target.checked;
 
 // ---- Voice: listening. The recording goes only to Sagi's own helper on this PC.
 let rec=null;const RATE=16000;
-function mic(t,on){if(conv)cvShow(on?'listen':'think',on?'Listening':t==='Writing...'?'Understanding...':t==='Speak'?null:t);const b=$('mic');$('box').placeholder=t==='Speak'?'Message Sagi':t==='Listening...'?'Listening... click the microphone when you are done':t;b.classList.toggle('on',!!on);b.disabled=t==='Writing...'}
+function mic(t,on){if(conv)cvShow(on?'listen':'think',on?'Listening':t==='Writing...'?'Understanding...':t==='Speak'?null:t);const b=$('mic');if(t==='Speak')Wake.show();else $('box').placeholder=t==='Listening...'?'Listening... click the microphone when you are done':t;b.classList.toggle('on',!!on);b.disabled=t==='Writing...'}
 function wav(f){const b=new ArrayBuffer(44+f.length*2),d=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');d.setUint32(4,36+f.length*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,RATE,true);d.setUint32(28,RATE*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,f.length*2,true);for(let i=0;i<f.length;i++)d.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);return b}
 // Cut long speech into pieces under 28 seconds, at the quietest moment.
 function pieces(f){const out=[];let s=0;const M=28*RATE,W=RATE/10;while(f.length-s>M){let best=Infinity,at=s+M;for(let p=s+M*.6;p+W<=s+M;p+=W){let e=0;p=Math.floor(p);for(let i=p;i<p+W;i++)e+=f[i]*f[i];if(e<best){best=e;at=p+W/2}}out.push(f.subarray(s,at));s=at}out.push(f.subarray(s));return out}

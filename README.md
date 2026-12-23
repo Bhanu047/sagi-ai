@@ -13,12 +13,13 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 ## What Sagi can do
 
 - Chat, with saved and searchable chats
+- Say "Hey Sagi" to start talking (turn it on in settings)
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
 - Remember notes about you, and ask before saving new ones
 - Keep a to-do list and show reminders
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
-- Search the web when you turn it on
+- Search the web and check the weather
 - Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
 - Find, read, open, make, move and delete files, and open apps and websites
 - Save answers as Word or PDF
@@ -64,11 +65,11 @@ Sagi shows a card and waits for your **Yes** before it reads, opens, sends, chan
 
 ## Web search
 
-Web search needs a free Ollama account. Run `ollama signin` once.
+Web search needs a free Ollama account. Ask Sagi something about today, then press **Set up web search** and sign in once. When **Web** is on, Sagi searches without asking. When it is off, it asks first.
 
 ## Privacy
 
-Chats, notes, files and voice stay on your computer. When **Web** is on, only the search words (or the town, for weather) go online. Email goes straight between your computer and your email company. Sagi also asks GitHub if there is a new version.
+Chats, notes, files and voice stay on your computer. When Sagi searches the web, only the search words (or the town, for weather) go online. Email goes straight between your computer and your email company. Sagi also asks GitHub if there is a new version.
 
 ## How it is built
 

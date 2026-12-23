@@ -88,6 +88,21 @@ test('every action that sends, deletes or changes something always asks', () => 
   for (const name of ['find_files', 'read_file', 'open_file', 'open_app', 'list_emails', 'read_email']) assert.match(code.slice(code.indexOf(`    ${name}: {`)).split(/\n    \},?\n/)[0], /safe: true/, name);
 });
 
+const Wake = vm.runInNewContext(read('wake.js') + ';Wake', {});
+test('"Hey Sagi" is recognized in the ways the speech engine writes it', () => {
+  for (const t of ['Hey, soggy.', 'Hey Sagi!', 'Hey, Saag.', 'Hi, soggy.', 'Heisagi', 'Hai Saugi', 'Hey, Sargi', 'Hey, Saudi.']) assert.equal(Wake.called(t), '', t);
+  assert.equal(Wake.called('Hey soggy, what is the weather today?'), 'what is the weather today?');
+  assert.equal(Wake.called('Hey, Saagyi, what is the weather today?'), 'what is the weather today?');
+  assert.equal(Wake.called('He saw the', ['he saw the']), '');
+});
+test('ordinary talk does not wake Sagi', () => {
+  for (const t of ['Hey Sally, come here.', 'Hey Siri.', 'Say it again.', 'The socks are soggy.', 'Hey, sorry about that.', 'Hey Sandy.', 'He said he is sorry.', 'Okay, thank you.', 'He saw the dog', 'Hi, so good to see you', 'I saw you.', 'Hello, some guy called']) assert.equal(Wake.called(t), null, t);
+});
+test('an AI that says it cannot go online is noticed', () => {
+  for (const t of ["I cannot search the live internet. My training data ends before today, and I don't have access to real-time websites or news.", 'I do not have access to real-time information.', "I can't browse the web."]) assert.ok(Act.gaveUp(t), t);
+  for (const t of ['The capital of France is Paris.', 'You cannot check in online after 5.', 'I could not find that file.', 'You can search the web for more.']) assert.ok(!Act.gaveUp(t), t);
+});
+
 const Files = vm.runInNewContext(read('files.js') + ';Files', { console });
 test('a short file is sent whole', () => {
   const r = Files.fit([{ name: 'a.txt', text: 'hello there' }], 'what is this');

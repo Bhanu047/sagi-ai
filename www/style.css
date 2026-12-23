@@ -38,7 +38,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;bac
 #scroll{flex:1;overflow:auto;padding:0 24px;scrollbar-width:thin}
 #welcome{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 0 24px}
 #welcome img{display:block;flex:none;max-width:86vw;height:auto}
-[data-theme=dark] #welcome img{background:#f6f5ee;border-radius:50%;box-shadow:0 0 90px #ecc96a2e}
+[data-theme=dark] #welcome{background:radial-gradient(300px 300px at 50% 196px,#ecc96a2b 50%,#ecc96a00)}[data-theme=dark] #welcome img{background:#f6f5ee;border-radius:50%}
 h1{font:400 40px/1.15 var(--display);margin:16px 0 20px;text-wrap:balance}
 #today{color:var(--mute);margin:-12px 0 20px;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--gold)}#today:hover{color:var(--ink)}
 .starts,.jb{display:grid;gap:12px;grid-template-columns:1fr 1fr;width:min(640px,100%)}
@@ -106,17 +106,19 @@ iframe.pr{position:fixed;width:0;height:0;border:0;visibility:hidden}
 background:repeating-radial-gradient(circle at 50% 36%,#ffffff07 0 1px,#0000 1px 64px),radial-gradient(60vmax 46vmax at 50% 34%,#474ea8 0,#262b63 42%,#0000 78%),linear-gradient(#0d1030,#14173a 60%,#2a2148)}
 #cv[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;animation:fade .4s}@keyframes fade{from{opacity:0}}
 .moon{--d:min(44vh,400px,78vw);width:var(--d);height:var(--d);position:relative;flex:none;margin:22px 0 60px}
-.moon img{position:relative;width:100%;height:100%;display:block;border-radius:50%;background:#f6f5ee;box-shadow:0 0 0 7px #f6f5ee,0 0 70px #ecc96a80,0 0 170px #ecc96a40;transition:transform .12s}
+.moon img{position:relative;width:100%;height:100%;display:block;border-radius:50%;background:#f6f5ee;box-shadow:0 0 0 7px #f6f5ee;transition:transform .12s}
+/* The glow is one round gradient. A very wide shadow is drawn in tiles, which shows as faint squares on some screens. */
+.moon::before{content:"";position:absolute;inset:-52%;border-radius:50%;background:radial-gradient(closest-side,#ecc96a00 46%,#ecc96a73 49%,#ecc96a42 56%,#ecc96a1f 67%,#ecc96a0b 82%,#ecc96a00);pointer-events:none}
 .moon i{position:absolute;inset:0;border-radius:50%;border:2px solid #ecc96a;opacity:0}
 .moon u{position:absolute;inset:-22px;border-radius:50%;opacity:0;transition:opacity .3s;background:conic-gradient(#0000 0 55%,#ecc96a);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px))}
 #cv[data-s=listen] .moon img{transform:scale(calc(1 + var(--lv,0)*.045))}
 #cv[data-s=listen] .moon i{opacity:calc(.25 + var(--lv,0)*.6);transition:transform .14s,opacity .14s;transform:scale(calc(1.07 + var(--lv,0)*.11))}#cv[data-s=listen] .moon i:nth-child(2){transform:scale(calc(1.12 + var(--lv,0)*.21));opacity:calc(.15 + var(--lv,0)*.45)}#cv[data-s=listen] .moon i:nth-child(3){transform:scale(calc(1.17 + var(--lv,0)*.3));opacity:calc(.07 + var(--lv,0)*.3)}
 #cv[data-s=think] .moon u{opacity:1;animation:turn 1.3s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
 #cv[data-s=speak] .moon i{animation:out 2.7s ease-out infinite}#cv[data-s=speak] .moon i:nth-child(2){animation-delay:.9s}#cv[data-s=speak] .moon i:nth-child(3){animation-delay:1.8s}@keyframes out{from{transform:scale(1.02);opacity:.75}to{transform:scale(1.5);opacity:0}}
-#cv[data-s=speak] .moon img{animation:sing 1s ease-in-out infinite alternate}@keyframes sing{to{transform:scale(1.018);box-shadow:0 0 0 7px #f6f5ee,0 0 100px #ecc96ab0,0 0 200px #ecc96a60}}
+#cv[data-s=speak] .moon img{animation:sing 1s ease-in-out infinite alternate}@keyframes sing{to{transform:scale(1.018)}}#cv[data-s=speak] .moon::before{animation:halo 1s ease-in-out infinite alternate}@keyframes halo{to{transform:scale(1.07)}}
 #cvState{margin:0;color:#ecc96a;font-size:19px}#cvYou{margin:8px 0 0;max-width:640px;max-height:3.2em;overflow:auto;color:#c5c8e6;min-height:1.6em}
 #cvSagi{font:400 29px/1.35 var(--display);margin:8px 0 26px;max-width:780px;min-height:2.7em;max-height:5.5em;overflow:auto;text-wrap:balance}
-.steps{padding-left:22px;margin:0 0 14px}.steps li{margin:7px 0}.steps li::marker{color:var(--gold);font-weight:600}.steps a{color:var(--link);font-weight:600}.steps small{display:block;color:var(--mute);font-size:15px}#mailForm:not([hidden]){border-top:1px solid var(--line);margin-top:18px;padding-top:18px}#mailForm .quiet{background:none;color:var(--ink)}#mailForm .quiet:hover{background:var(--soft)}#mailForm .hint,#mailForm .err{margin:10px 0}
+#teachRow{margin:12px 0 0}#teachRow .hint{margin:0}#teachRow button{flex:none}.steps{padding-left:22px;margin:0 0 14px}.steps li{margin:7px 0}.steps li::marker{color:var(--gold);font-weight:600}.steps a{color:var(--link);font-weight:600}.steps small{display:block;color:var(--mute);font-size:15px}#mailForm:not([hidden]){border-top:1px solid var(--line);margin-top:18px;padding-top:18px}#mailForm .quiet{background:none;color:var(--ink)}#mailForm .quiet:hover{background:var(--soft)}#mailForm .hint,#mailForm .err{margin:10px 0}
 #cvAsk{width:min(560px,100%)}#cvAsk .card{max-height:56vh;overflow:auto}#cv:has(.card) .moon{--d:120px;margin:4px 0 26px}#cv:has(.card) #cvSagi{display:none}
 .cvb{display:flex;gap:12px}.cvb button{min-width:158px;padding:12px 26px;border-radius:30px;font-weight:600}#cvTap{background:linear-gradient(180deg,var(--goldt),var(--gold));color:#1c1f44}#cvTap:hover{filter:brightness(1.07)}#cvEnd{color:#f5f3ea;border:1px solid #8d92cf}#cvEnd:hover{background:#ffffff1a}
 .cvh{color:#b2b5da;font-size:15px;margin:16px 0 0}
