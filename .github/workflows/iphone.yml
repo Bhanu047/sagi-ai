@@ -6,14 +6,17 @@ permissions: { contents: read }
 jobs:
   iphone:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
-      - uses: actions/cache@v4
+      - id: engine
+        uses: actions/cache/restore@v4
         with: { path: ios/Frameworks, key: engine-b12939 }
-      - uses: actions/cache@v4
-        with: { path: /tmp/qwen.gguf, key: qwen35-2b-q4km }
+      - run: tests/iphone.sh engine
+      - if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: ios/Frameworks, key: engine-b12939 }
       - run: tests/iphone.sh
       - uses: actions/upload-artifact@v4
         with: { name: Sagi-iPhone, path: /tmp/ipa/Sagi-iPhone.ipa }
