@@ -25,7 +25,7 @@ const Phone = (() => {
     $('awayQr').replaceChildren(...(away.length ? [code(away[0])] : [])); $('awayYes').hidden = !away.length; $('awayNo').hidden = !!away.length; const b = $('phoneQr'); b.textContent = ''; if (!where.length) { b.append(el('p', 'err', 'This computer is not on Wi-Fi or a home network now.')); return; }
     b.append(code(where[0]));
   }
-  let chat = null;
+  let chat = null; const waits = new Map();
   // The phone asks for the list of chats, or for one of them, so both show the same.
   function look(m) {
     let o = null; if (m.kind === 'sync') { try { o = share(JSON.parse(m.text)); } catch { } } else if (m.kind === 'chats') o = chats().slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t })); else if (m.kind === 'open') { const c = cur?.id === m.chat ? cur : chats().find(c => c.id === m.chat); if (c) o = { id: c.id, title: c.title, m: c.m.filter(x => x.c && !x.live).slice(-40).map(x => x.r === 'user' ? { u: x.c.slice(0, 6000) } : { a: x.c.slice(0, 12000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n'), done: true }) }; }
@@ -47,13 +47,17 @@ const Phone = (() => {
   }
   async function next() {
     let m; if (next.on) return; next.on = true; try { m = await (await post('/phone/next')).json(); } catch { } finally { next.on = false; }
-    if (m?.id) { if (m.kind) look(m); else line.push(m); } if (busy1 || job || conv || rec || !line.length) return; m = line.shift(); busy1 = true;
+    if (m?.id) { if (m.kind === 'yes' || m.kind === 'no') { waits.get(m.chat)?.(m.kind === 'yes'); post('/phone/out', { id: m.id, text: '{}', done: true }).catch(() => {}); } else if (m.kind) look(m); else line.push(m); } if (busy1 || job || conv || rec || !line.length) return; m = line.shift(); busy1 = true;
     const out = (o) => post('/phone/out', { id: m.id, chat: chat?.id || '', ...o }).catch(() => {}); let sent = 0, last = '';
     try {
       const old = m.chat && !m.fresh && (cur?.id === m.chat ? cur : chat?.id === m.chat ? chat : chats().find(c => c.id === m.chat)); if (old && !old.mode) { chat = old; if (chat.m.at(-1)?.r === 'user' && chat.m.at(-1).c === m.text) chat.m.pop(); } // the app has already sent this question with the chat
       else if (m.fresh || !chat || chat.m.length > 40 || Date.now() - chat.t > 432e5) chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: m.text.replace(/\s+/g, ' ').slice(0, 60), m: [], t: Date.now() };
       const say1 = a => { const t = (a.acts || []).filter(x => x.line).map(x => x.line).join('\n'), k = t + '\u0001' + a.c; if (Date.now() - sent < 350 || k === last) return; sent = Date.now(); last = k; out({ text: a.c, did: t || a.wait || '', done: false }); };
-      const a = await send(m.text, false, { chat, local: true, aloud: false, on: say1, note: '\n\nThis message comes from the owner\'s phone, at home. Keep the answer short, because the screen is small. You still work on the computer: opening apps or websites happens there, not on the phone.' });
+      // A Yes for simple things can be given on the phone itself.
+      const ask = p => new Promise(ok => { waits.set(m.id, ok); setTimeout(() => ok(null), 12e4); last = ''; out({ text: chat.m.at(-1)?.c || '', did: '', ask: { q: p.ask, rows: [...p.rows.filter(Boolean).map(r => r.map(String)), ...(p.fields || []).map(([, l, v]) => [String(l), String(v).slice(0, 1500)])], yes: p.yes }, done: false }); }).then(y => { waits.delete(m.id); out({ text: '', did: 'One moment...', done: false }); return y ? Object.fromEntries((p.fields || []).map(([k, , v]) => [k, v])) : null; });
+      // Sending and deleting: the card opens on the computer, in this chat, with a message on the desktop.
+      const here = async (p, a) => { out({ text: '', did: 'Please press Yes on your computer: ' + p.ask, done: false }); if (cur?.id !== chat.id) { cur = chat; draw(); } document.querySelectorAll('dialog[open]').forEach(d => d.close()); window.chrome?.webview?.postMessage('front'); More.notify('Your phone asks: ' + p.ask); const c = new AbortController(), t = setTimeout(() => c.abort(), 12e4); try { return await Act.card(p, a, () => { const n = job?.node; if (n) fill(n, a); }, c.signal); } catch { return null; } finally { clearTimeout(t); } };
+      const a = await send(m.text, false, { chat, local: true, ask, here, aloud: false, on: say1, note: '\n\nThis message comes from the owner\'s phone, at home. Keep the answer short, because the screen is small. You still work on the computer: opening apps or websites happens there, not on the phone.' });
       out({ text: a?.err ? a.err : a?.c || 'Sagi did not answer. Please try again.', did: (a?.acts || []).filter(x => x.line).map(x => x.line).join('\n'), done: true });
     } catch (e) { out({ text: 'Something went wrong: ' + e.message, done: true }); } finally { busy1 = false; }
   }

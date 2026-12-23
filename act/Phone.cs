@@ -25,7 +25,7 @@ public static class SagiPhone {
   // Tells Windows that somebody still uses the computer, so it does not go to sleep. The screen may still turn off.
   [DllImport("kernel32")] static extern uint SetThreadExecutionState(uint f);
   static bool awake; static DateTime stirred;
-  class Answer { public int n; public string text = "", did = "", chat = ""; public bool done; public DateTime at = DateTime.UtcNow; }
+  class Answer { public int n; public string text = "", did = "", chat = ""; public object ask; public bool done; public DateTime at = DateTime.UtcNow; }
   static readonly Queue<Dictionary<string, object>> questions = new Queue<Dictionary<string, object>>();
   static readonly Dictionary<string, Answer> answers = new Dictionary<string, Answer>();
   static readonly Dictionary<string, List<DateTime>> wrong = new Dictionary<string, List<DateTime>>();
@@ -54,7 +54,7 @@ public static class SagiPhone {
     if (path == "/phone/next" && awake && DateTime.UtcNow - stirred > TimeSpan.FromSeconds(40)) { stirred = DateTime.UtcNow; SetThreadExecutionState(1); }
     if (path == "/phone/next") lock (Lock) return questions.Count == 0 ? "{}" : Json.Serialize(questions.Dequeue());
     if (path == "/phone/out") {
-      lock (Lock) { Answer x; if (answers.TryGetValue(S(a, "id"), out x)) { x.n++; x.text = S(a, "text"); x.did = S(a, "did"); x.chat = S(a, "chat"); x.done = S(a, "done") == "True"; } }
+      lock (Lock) { Answer x; if (answers.TryGetValue(S(a, "id"), out x)) { x.n++; x.text = S(a, "text"); x.did = S(a, "did"); x.chat = S(a, "chat"); x.ask = a.ContainsKey("ask") ? a["ask"] : null; x.done = S(a, "done") == "True"; } }
       return "{\"ok\":true}";
     }
     throw new Exception("not found");
@@ -149,7 +149,7 @@ public static class SagiPhone {
       DateTime until = DateTime.UtcNow.AddSeconds(20);
       while (true) {
         string o = null;
-        lock (Lock) { Answer x; if (!answers.TryGetValue(id, out x)) o = ""; else if (x.n > seen || DateTime.UtcNow > until) o = Json.Serialize(new { n = x.n, text = x.text, did = x.did, chat = x.chat, done = x.done }); }
+        lock (Lock) { Answer x; if (!answers.TryGetValue(id, out x)) o = ""; else if (x.n > seen || DateTime.UtcNow > until) o = Json.Serialize(new { n = x.n, text = x.text, did = x.did, chat = x.chat, ask = x.ask, done = x.done }); }
         if (o == "") { No(s, 404); return; }
         if (o != null) { Reply(s, 200, "application/json", Utf8.GetBytes(o)); return; }
         Thread.Sleep(150);

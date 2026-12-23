@@ -285,7 +285,7 @@ const Act = (() => {
       y.onclick = e => { if (!e.isTrusted) return; const v = vals(), bad = 'account' in get && !v.account ? 'Choose which email to use.' : p.check?.(v); if (bad) { err.textContent = bad; err.hidden = false; return; } end(v); };
       b.append(y, n); c.append(err, b);
       signal.addEventListener('abort', stop); if (signal.aborted) return stop();
-      asking = c; cards.set(m, c); show(c); if (!conv) c.scrollIntoView({ block: 'nearest' });
+      asking = c; cards.set(m, c); card.last = c; show(c); if (!conv) c.scrollIntoView({ block: 'nearest' });
     });
   }
   // Runs one request from the AI and returns what the AI should know. x: { text, signal, paint }
@@ -298,8 +298,12 @@ const Act = (() => {
       x.m = m; const p = await t.plan(args || {}, x), choice = p.account && p.account[0].length > 1 && !p.account[1];
       let v = { account: p.account && (p.account[1] || p.account[0][0]).email };
       const card1 = p.quiet ? false : p.web ? !set.web : !p.safe || set.ask !== 'change' || choice;
-      // A daily job or the phone: reading is fine, because the owner asked for it. Anything else waits for the owner at the computer.
-      if (x.auto && !p.quiet && !p.web && (!p.safe || choice)) { entry.no = true; entry.line = 'This needs your Yes on the computer: ' + p.ask.replace(/\?$/, ''); return entry.r = 'Not done. This needs the owner\'s Yes at the computer, and this request came while nobody was there. Say that in one short sentence and go on with the rest.'; }
+      // A daily job or the phone: reading is fine, because the owner asked for it. The phone can ask for a Yes there; sending and
+      // deleting show the card on the computer. A daily job has nobody to ask.
+      const named = name === 'open_website' && String(args?.url || '').toLowerCase().split(/[^a-z0-9]+/).some(w => w.length > 3 && !/^(https?|www|html)$/.test(w) && x.text.toLowerCase().includes(w));
+      if (x.auto && x.ask && !p.quiet && !p.web && (!p.safe || choice) && !named) {
+        m.wait = 'Waiting for your Yes...'; x.paint(); const v2 = /^(?:send_email|delete_email|delete_file|move_file)$/.test(name) || choice ? await x.here(p, m) : await x.ask(p); if (!v2) { entry.line = 'Not done: ' + p.ask.replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no, or did not answer in time. Do not try this again. Say so in one short sentence.'; } v = { ...v, ...v2 };
+      } else if (x.auto && !p.quiet && !p.web && (!p.safe || choice) && !named) { entry.no = true; entry.line = 'This needs your Yes on the computer: ' + p.ask.replace(/\?$/, ''); return entry.r = 'Not done. This needs the owner\'s Yes at the computer, and this request came while nobody was there. Say that in one short sentence and go on with the rest.'; }
       if (card1 && !x.auto) { if (conv) hush(); v = await card(p, m, x.paint, x.signal); }
       if (!v) { entry.line = 'You said no: ' + p.ask.replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no. Do not try this again. Ask what they would like instead.'; }
       m.wait = p.doing; x.paint(); entry.r = await p.run(v, x.signal);
@@ -358,5 +362,5 @@ const Act = (() => {
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => start(b.dataset.go, true); }); document.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => start(b.dataset.put); });
     document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const t = $('wText').value.trim(); if (!t) { toast('Paste or type your text first.'); return $('wText').focus(); } const k = b.dataset.w; $('wText').value = ''; start((k === 'to' ? 'Translate this text to ' + $('wLang').value + '. Give only the translation' : WRITE[k]) + ':\n\n' + t, true); }; });
   }
-  return { kit: { call, json, str, need, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, browser, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
+  return { card, kit: { call, json, str, need, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, browser, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
 })();
