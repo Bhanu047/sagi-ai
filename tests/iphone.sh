@@ -13,7 +13,7 @@ which xcodegen > /dev/null || brew install -q xcodegen; xcodegen -q
 xcodebuild -version | sed -n 1p
 build() { xcodebuild -project Sagi.xcodeproj -scheme Sagi -configuration Release -derivedDataPath /tmp/dd "$@" > /tmp/build.log 2>&1 || { grep -E "error:|error " /tmp/build.log | sort -u | sed -n 1,60p; tail -5 /tmp/build.log; exit 1; }; }
 if [ "${1:-}" != ipa ]; then
-  build -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO; echo "built for the simulator"
+  build -destination 'generic/platform=iOS Simulator' ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO; echo "built for the simulator"
   M=/tmp/qwen/qwen.gguf; mkdir -p /tmp/qwen; [ -f $M ] || curl -fsSL -o $M https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf; shasum -a 256 $M
   D=$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE "[0-9A-F-]{36}" | sed -n 1p); xcrun simctl list devices available | grep "$D"; xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" > /dev/null
   A=/tmp/dd/Build/Products/Release-iphonesimulator/Sagi.app; xcrun simctl install "$D" $A; B=com.bhanuvejendla.sagi

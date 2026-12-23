@@ -5,18 +5,19 @@ on:
 permissions: { contents: read }
 jobs:
   iphone:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
       - id: engine
         uses: actions/cache/restore@v4
-        with: { path: ios/Frameworks, key: engine-b12939 }
+        with: { path: ios/Frameworks, key: 'engine-b12939-${{ matrix.os }}' }
       - run: tests/iphone.sh engine
       - if: steps.engine.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
-        with: { path: ios/Frameworks, key: engine-b12939 }
+        with: { path: ios/Frameworks, key: 'engine-b12939-${{ matrix.os }}' }
       - run: tests/iphone.sh
       - uses: actions/upload-artifact@v4
-        with: { name: Sagi-iPhone, path: /tmp/ipa/Sagi-iPhone.ipa }
+        with: { name: 'Sagi-iPhone-${{ matrix.os }}', path: /tmp/ipa/Sagi-iPhone.ipa }
