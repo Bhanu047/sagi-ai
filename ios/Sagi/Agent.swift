@@ -59,6 +59,15 @@ import Foundation
   /// A small AI falls back to English easily, so the language is named when the letters show it.
   static func language(_ s: String) -> String? {
     for (l, a, b) in [("Telugu", 0x0C00, 0x0C7F), ("Hindi", 0x0900, 0x097F), ("Tamil", 0x0B80, 0x0BFF), ("Kannada", 0x0C80, 0x0CFF), ("Malayalam", 0x0D00, 0x0D7F), ("Bengali", 0x0980, 0x09FF), ("Gujarati", 0x0A80, 0x0AFF), ("Punjabi", 0x0A00, 0x0A7F)] { if s.unicodeScalars.filter({ $0.value >= UInt32(a) && $0.value <= UInt32(b) }).count > 3 { return l } }; return nil }
+  /// Weather and news are looked up at once, before the AI thinks. That is quicker, and a small AI cannot choose wrong.
+  func sure(_ text: String) -> Call? {
+    let t = text.trimmingCharacters(in: CharacterSet(charactersIn: " ?.!\n")), o: String.CompareOptions = [.regularExpression, .caseInsensitive]; if t.count > 110 || t.contains("\n") { return nil }
+    if t.range(of: #"\b(weather|forecast|umbrella|raining|snowing)\b|\b(?:will|is|does|did|going to|chance of) .{0,20}\b(?:rain|snow)\b|\bhow (?:hot|cold|warm) (?:is it|will it|is the weather)\b"#, options: o) != nil {
+      var place = store.settings.town; if let m = t.range(of: #"\b(?:in|for|at) (?!the\b|my\b|a\b|an\b|this\b|next\b|today\b|tomorrow\b|tonight\b|\d)[^\d?!]{2,50}$"#, options: o) { place = String(t[m]).replacingOccurrences(of: #"^\w+ |\s+(?:today|tomorrow|tonight|now|right now|this week|this weekend|next week|on \w+day)$"#, with: "", options: o) }
+      return place.isEmpty ? nil : Call(name: "get_weather", args: ["place": place]) }
+    if t.range(of: #"\b(news|headlines)\b"#, options: o) != nil {
+      let w = t.replacingOccurrences(of: #"\b(?:what(?:'s| is| are)?|whats|tell me|give me|show me|read me|can you|please|sagi|hey|the|any|some|latest|today'?s?|headlines|news|about|from|on|for|in|happening|me|of)\b|[?,.!]"#, with: " ", options: o).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces); return Call(name: "web_search", args: ["words": w.isEmpty ? "top news" : w + " news", "kind": "news"]) }
+    return nil }
   static func claims(_ s: String) -> Bool { s.range(of: #"\bi(?:'ve|\u2019ve| have)? (?:added|saved|set|put|created|scheduled|checked off)\b|\bi(?:'ll|\u2019ll| will| am going to) (?:remind you|remember|add|save|set|put)\b|\b(?:added|saved) (?:it |that |this )?(?:to|on|in) (?:your|the)\b|\b(?:reminder|it) (?:is|has been) (?:set|saved|added)\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
   struct Call { var name: String; var args: [String: String] }
   static func call(_ s: String) -> Call? {
@@ -89,6 +98,8 @@ import Foundation
     let room = Int(Brain.window) - (await brain.count(head)) - 1500; var sum = 0, keep = 0; for t in turns.reversed() { sum += await brain.count(t); if sum > room, keep > 0 { break }; keep += 1 } // the oldest messages make room for new ones
     turns = Array(turns.suffix(keep)); while turns.count > 1, turns[0].hasPrefix("<|im_start|>assistant") { turns.removeFirst() }
     var rest = turns.joined(), did: [String] = [], text = "", acted = false, warned = false
+    if let c = sure(chat.m.last?.c ?? "") { show("", c.name == "get_weather" ? "Checking the weather..." : "Looking online..."); let (r, line) = await run(c); did.append(line); acted = true
+      rest += "<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n<function=" + c.name + ">\n" + c.args.sorted { $0.key < $1.key }.map { "<parameter=" + $0.key + ">\n" + Self.clean($0.value) + "\n</parameter>\n" }.joined() + "</function>\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n" + Self.clean(String(r.prefix(6000))) + "\n</tool_response><|im_end|>\n" }
     for round in 0..<4 {
       rest += "<|im_start|>assistant\n<think>\n\n</think>\n\n"; var part = "", before = did, last = Date.distantPast
       let out = try await brain.answer(system: head, rest: rest) { p in Task { @MainActor in part += p; if Date().timeIntervalSince(last) < 0.08 { return }; last = Date(); let v = part.components(separatedBy: "<tool_call>")[0]; show(v, before.joined(separator: "\n")) } }

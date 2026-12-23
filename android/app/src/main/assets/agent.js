@@ -24,6 +24,14 @@ const Agent = (() => {
   const claims = s => /\bi(?:['\u2019]ve| have)? (?:added|saved|set|put|created|scheduled|checked off)\b|\bi(?:['\u2019]ll| will| am going to) (?:remind you|remember|add|save|set|put)\b|\b(?:added|saved) (?:it |that |this )?(?:to|on|in) (?:your|the)\b|\b(?:reminder|it) (?:is|has been) (?:set|saved|added)\b/i.test(s);
   function call(s) { const f = /<function=([^>\s]+)>/.exec(s); if (!f) return null; const args = {}; for (const m of s.matchAll(/<parameter=([^>\s]+)>\s*([\s\S]*?)\s*(?:<\/parameter>|(?=<parameter=)|<\/function>|$)/g)) args[m[1]] = m[2]; return { name: f[1], args }; }
 
+  // Weather and news are looked up at once, before the AI thinks. That is quicker, and a small AI cannot choose wrong.
+  function sure(text, town) {
+    const t = text.replace(/^[ ?.!\n]+|[ ?.!\n]+$/g, ''); if (t.length > 110 || /\n/.test(t)) return null;
+    if (/\b(weather|forecast|umbrella|raining|snowing)\b|\b(?:will|is|does|did|going to|chance of) .{0,20}\b(?:rain|snow)\b|\bhow (?:hot|cold|warm) (?:is it|will it|is the weather)\b/i.test(t)) { const m = /\b(?:in|for|at) (?!the\b|my\b|a\b|an\b|this\b|next\b|today\b|tomorrow\b|tonight\b|\d)[^\d?!]{2,50}$/i.exec(t), place = m ? m[0].replace(/^\w+ /, '').replace(/\s+(?:today|tomorrow|tonight|now|right now|this week|this weekend|next week|on \w+day)$/i, '') : town; return place ? { name: 'get_weather', args: { place } } : null; }
+    if (/\b(news|headlines)\b/i.test(t)) { const w = t.replace(/\b(?:what(?:'s| is| are)?|whats|tell me|give me|show me|read me|can you|please|sagi|hey|the|any|some|latest|today'?s?|headlines|news|about|from|on|for|in|happening|me|of)\b|[?,.!]/gi, ' ').replace(/\s+/g, ' ').trim(); return { name: 'web_search', args: { kind: 'news', words: w ? w + ' news' : 'top news' } }; }
+    return null;
+  }
+
   // Requests that need no AI: they are quicker and never go wrong.
   function local(text, S) {
     let t = text.trim(); if (t.length > 300 || /\n/.test(t)) return null;
@@ -76,6 +84,8 @@ const Agent = (() => {
     const head = system(S.set); let turns = msgs.map(m => m.r !== 'user' ? I + 'assistant\n<think>\n\n</think>\n\n' + clean(m.c) + E : I + 'user\n' + clean(m.c) + (language(m.c) ? '\n\n(Write the whole answer in ' + language(m.c) + '.)' : '') + (spoken ? '\n\n(Spoken: answer in one to three short sentences, without lists or symbols.)' : '') + E);
     const room = 6144 - Phone.count(head) - 1500; let sum = 0, keep = 0; for (const t of [...turns].reverse()) { sum += Phone.count(t); if (sum > room && keep) break; keep++; } turns = turns.slice(-keep); while (turns.length > 1 && turns[0].startsWith(I + 'assistant')) turns.shift();
     let rest = turns.join(''), text = '', acted = false, warned = false; const did = [];
+    const s = sure(msgs.at(-1)?.c || '', S.set.town);
+    if (s) { show('', s.name === 'get_weather' ? 'Checking the weather...' : 'Looking online...'); const [r, line] = await run(s, S); did.push(line); acted = true; rest += I + 'assistant\n<think>\n\n</think>\n\n<tool_call>\n<function=' + s.name + '>\n' + Object.keys(s.args).sort().map(k => '<parameter=' + k + '>\n' + clean(s.args[k]) + '\n</parameter>\n').join('') + '</function>\n</tool_call>' + E + I + 'user\n<tool_response>\n' + clean(r.slice(0, 6000)) + '\n</tool_response>' + E; }
     for (let round = 0; round < 4; round++) {
       rest += I + 'assistant\n<think>\n\n</think>\n\n'; let part = ''; const lines = did.join('\n');
       const out = await Phone.think(head, rest, p => { part += p; show(part.split('<tool_call>')[0], lines); }), c = round < 3 ? call(out) : null;
@@ -93,5 +103,5 @@ const Agent = (() => {
     }
     return { c: text || (did.length ? 'Done.' : 'I have no answer to that. Please say it in another way.'), did: did.join('\n') };
   }
-  return { answer, local, system, language, claims, call };
+  return { answer, local, sure, system, language, claims, call };
 })();
