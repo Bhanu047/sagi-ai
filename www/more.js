@@ -143,7 +143,10 @@ const More=(()=>{
  const dark=matchMedia('(prefers-color-scheme:dark)');function theme(){document.documentElement.dataset.theme=set.theme==='dark'||(set.theme==='auto'&&dark.matches)?'dark':'light'}dark.onchange=theme;
  const context=chat=>{const l=openT().slice(0,25);return(l.length?'\n\nYour owner\'s to-do list and reminders (the app keeps this list, you can read it here):\n'+l.map(t=>'- '+t.text+(t.due?' ('+nice(t.due)+')':'')).join('\n'):'')+'\nThe app itself sets reminders and list items when the owner types "remind me ..." or "add ... to my list". You cannot set them, so never claim that you did; suggest that wording instead.'+(chat.extra?'\n\n'+chat.extra:'')};
  function bar(){const on=cur?.mode==='interview'&&cur.m.length>0;$('bar').hidden=!on}
+ // A click outside a panel closes it. Press and release must both be outside, so selecting text never closes it.
+ function outside(d){let down=false;const out=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};d.addEventListener('pointerdown',e=>{down=out(e)});d.addEventListener('click',e=>{if(down&&out(e))d.close();down=false})}
  function start(){
+  document.querySelectorAll('dialog.sheet').forEach(outside);
   if(!Array.isArray(set.tasks))set.tasks=[];theme();
   $('openTodo').onclick=$('today').onclick=()=>{document.body.classList.remove('nav');todo();$('todo').showModal()};$('closeTodo').onclick=()=>$('todo').close();
   $('addTask').onsubmit=e=>{e.preventDefault();const v=$('taskIn').value.trim(),w=$('taskAt').value;if(!v)return;const d=w?new Date(w).getTime():0;if(d&&d<=Date.now())return toast('Pick a time that is still to come.');addT(v,d);$('taskIn').value=$('taskAt').value='';$('taskIn').focus()};

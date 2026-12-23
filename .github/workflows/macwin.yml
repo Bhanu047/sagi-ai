@@ -14,24 +14,11 @@ jobs:
           for a in x86_64 arm64; do swiftc -O -target $a-apple-macos13.0 window/Sagi.swift -o w-$a; done; lipo -create w-x86_64 w-arm64 -output mac/SagiWindow; ls -la mac
           ./install.sh > i.log 2>&1 || cat i.log
           D="$HOME/Library/Application Support/Sagi"; cat > "$D/www/probe.js" <<'P'
-          addEventListener('error',e=>fetch('/PROBE-error-'+encodeURIComponent(e.message)));setTimeout(async()=>{const r={secure:isSecureContext,media:!!navigator.mediaDevices,mic:'?',own:document.documentElement.className,worklet:typeof AudioWorkletNode,pop:'popover' in HTMLElement.prototype,zip:typeof DecompressionStream};try{const s=await navigator.mediaDevices.getUserMedia({audio:true});r.mic='ok '+s.getTracks().length;await Wake.begin}catch(e){r.mic=e.name+' '+e.message}try{const c=new AudioContext({sampleRate:16000});await c.audioWorklet.addModule('/ear.js');r.ear='ok'}catch(e){r.ear=e.name+e.message}fetch('/PROBE-'+encodeURIComponent(JSON.stringify(r)))},4000)
+          const errs=[];addEventListener('error',e=>errs.push(e.message));setTimeout(async()=>{const r={secure:isSecureContext,media:!!navigator.mediaDevices,own:document.documentElement.className,pop:'popover' in HTMLElement.prototype,zip:typeof DecompressionStream,errs};r.mic=await Promise.race([navigator.mediaDevices?.getUserMedia({audio:true}).then(s=>'ok '+s.getTracks().length,e=>e.name+' '+e.message),new Promise(k=>setTimeout(k,3000,'waiting for the owner'))]);try{const c=new AudioContext({sampleRate:16000});await c.audioWorklet.addModule('/ear.js');r.ear='ok'}catch(e){r.ear=e.name+e.message}fetch('/reminders',{method:'POST',body:JSON.stringify([{id:'probe',text:JSON.stringify(r),due:4e12}])})},5000)
           P
           sed -i '' 's#</body>#<script src="/probe.js"></script></body>#' "$D/www/index.html"
           pkill -f sagi-helper || true; sleep 1
-          python3 - <<'P' &
-          # a stand-in helper that shows what the page reports
-          import http.server,os,urllib.parse
-          W=os.path.expanduser('~/Library/Application Support/Sagi/www')
-          class H(http.server.SimpleHTTPRequestHandler):
-            def __init__(s,*a): super().__init__(*a,directory=W)
-            def log_message(s,*a): pass
-            def do_GET(s):
-              if s.path=='/ping': s.send_response(200);s.end_headers();s.wfile.write(b'sagi-ok');return
-              if s.path.startswith('/PROBE'): print('PROBE',urllib.parse.unquote(s.path),flush=True)
-              super().do_GET()
-          http.server.ThreadingHTTPServer(('127.0.0.1',8765),H).serve_forever()
-          P
-          sleep 2; open "$HOME/Applications/Sagi AI.app"; sleep 14; pgrep -fl SagiWindow
+          open "$HOME/Applications/Sagi AI.app"; sleep 16; pgrep -fl "SagiWindow|sagi-helper"; echo "PROBE $(cat "$D/reminders.json")"
           screencapture -x s.png; sips -Z 1300 -s format jpeg s.png --out s.jpg > /dev/null; echo "IMG-BEGIN mac"; base64 -i s.jpg | fold -w 2000 | sed 's/^/IMG:/'; echo "IMG-END"
       - uses: actions/upload-artifact@v4
         with: { name: SagiWindow, path: mac/SagiWindow }
