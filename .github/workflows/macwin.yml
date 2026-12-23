@@ -17,7 +17,7 @@ jobs:
           addEventListener('error',e=>fetch('/PROBE-error-'+encodeURIComponent(e.message)));setTimeout(async()=>{const r={secure:isSecureContext,media:!!navigator.mediaDevices,mic:'?',own:document.documentElement.className,worklet:typeof AudioWorkletNode,pop:'popover' in HTMLElement.prototype,zip:typeof DecompressionStream};try{const s=await navigator.mediaDevices.getUserMedia({audio:true});r.mic='ok '+s.getTracks().length;await Wake.begin}catch(e){r.mic=e.name+' '+e.message}try{const c=new AudioContext({sampleRate:16000});await c.audioWorklet.addModule('/ear.js');r.ear='ok'}catch(e){r.ear=e.name+e.message}fetch('/PROBE-'+encodeURIComponent(JSON.stringify(r)))},4000)
           P
           sed -i '' 's#</body>#<script src="/probe.js"></script></body>#' "$D/www/index.html"
-          pkill -f sagi-helper; sleep 1
+          pkill -f sagi-helper || true; sleep 1
           python3 - <<'P' &
           # a stand-in helper that shows what the page reports
           import http.server,os,urllib.parse
