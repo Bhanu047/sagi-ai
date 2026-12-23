@@ -98,6 +98,7 @@ h1{font:400 40px/1.15 var(--display);margin:16px 0 20px;text-wrap:balance}
 #addNote{display:flex;gap:8px}#addNote input{margin:0!important}
 #addTask{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}#addTask input{margin:0!important;flex:1 1 200px;width:auto!important}#taskIn{flex-basis:100%!important}#tasks div{flex:1}#tasks small{display:block;color:var(--mute);font-size:15px}#tasks .late{color:var(--bad)}#tasks input{appearance:none;width:23px;height:23px;margin:2px 0 0;border:2px solid var(--gold);border-radius:50%;flex:none;cursor:pointer}#tasks input:checked{background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231c1f44' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 10.5l3.5 3.5L15 7'/%3E%3C/svg%3E")}.dn{text-decoration:line-through;color:var(--mute)}
 .res{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}.res span{overflow-wrap:anywhere}.jb{margin:16px 0;grid-template-columns:1fr;gap:9px;width:100%}
+.pm{display:none}@media print{.prn>*:not(.pm){display:none!important}.prn .pm{display:block;color:#111;font:12pt/1.5 var(--body)}html:has(.prn),body.prn{display:block;height:auto;overflow:visible;background:#fff}}
 iframe.pr{position:fixed;width:0;height:0;border:0;visibility:hidden}
 #toast{position:fixed;inset:22px auto auto 50%;margin:0;border:0;width:max-content;max-width:90vw;transform:translateX(-50%);background:var(--night);color:#fff;border-radius:14px;padding:11px 20px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 10px 34px #0005}#toast.on{opacity:1;pointer-events:auto}#toast button{color:var(--goldt);margin-left:14px;font-weight:600}
 
@@ -130,6 +131,8 @@ background:repeating-radial-gradient(circle at 50% 36%,#ffffff07 0 1px,#0000 1px
 .own main::before{content:"";display:block;height:40px;flex:none;margin-right:138px;app-region:drag}
 .own .brand{app-region:drag}.own .brand button,.own #menu{app-region:no-drag}
 .own #menu{position:relative}.own .noside #menu{position:absolute;top:2px}
+/* on Mac the window buttons are on the left */
+.macwin.own main::before{height:28px;margin-right:0}.macwin .brand{padding-top:18px}.macwin .noside #menu{left:78px;top:2px}.macwin body.noside main::before{height:46px}
 .own .sheet{padding-top:52px;border-radius:0}.own #scroll{scrollbar-color:var(--field) transparent}
 @media(max-width:760px){.own main::before{margin-left:60px}.own #menu{position:absolute;top:0;margin:0 0 0 8px;height:40px}}
 @media(max-height:760px){#welcome img{width:auto;height:min(344px,38vh);max-width:none}.moon{--d:min(36vh,78vw);margin:12px 0 40px}#cvSagi{font-size:24px;margin-bottom:16px}}

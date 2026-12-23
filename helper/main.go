@@ -31,6 +31,7 @@ var (
 	dir        string // Sagi's own folder
 	home       string
 	noWindow   = flag.Bool("no-window", false, "only run the server")
+	fromApp    = flag.Bool("app", false, "started by Sagi's own window")
 	background = flag.Bool("background", false, "start quietly, for login")
 	idleFor    = flag.Duration("idle", 15*time.Minute, "stop after this long with no open window")
 	last       atomic.Int64
@@ -42,7 +43,11 @@ func exists(p string) bool   { _, err := os.Stat(p); return err == nil }
 func sub(p ...string) string { return filepath.Join(append([]string{dir}, p...)...) }
 
 func openWindow() {
-	if *noWindow || *background {
+	if *noWindow || *background || *fromApp {
+		return
+	}
+	if app := filepath.Join(home, "Applications", "Sagi AI.app"); runtime.GOOS == "darwin" && exists(filepath.Join(app, "Contents", "MacOS", "SagiWindow")) {
+		_ = exec.Command("open", app).Run()
 		return
 	}
 	if runtime.GOOS != "darwin" {
@@ -133,7 +138,8 @@ func stepReminders() (waiting bool) {
 
 func agentFile() string { return filepath.Join(home, "Library", "LaunchAgents", agent+".plist") }
 
-func setStartup(on bool) error {
+func setStartup(how string) error {
+	on := how == "on" || how == "tray"
 	if runtime.GOOS != "darwin" {
 		return fmt.Errorf("this works on a Mac only")
 	}
@@ -143,12 +149,16 @@ func setStartup(on bool) error {
 		}
 		return nil
 	}
+	run, arg := sub("sagi-helper"), "-background"
+	if w := filepath.Join(home, "Applications", "Sagi AI.app", "Contents", "MacOS", "SagiWindow"); how == "tray" && exists(w) {
+		run, arg = w, "-tray"
+	}
 	esc := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>` + agent + `</string>
-<key>ProgramArguments</key><array><string>` + esc.Replace(sub("sagi-helper")) + `</string><string>-background</string></array>
+<key>ProgramArguments</key><array><string>` + esc.Replace(run) + `</string><string>` + arg + `</string></array>
 <key>RunAtLoad</key><true/>
 </dict></plist>
 `
@@ -210,7 +220,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		plain(w, 200, s)
 	case path == "/startup":
 		if b, ok := body(w, r, 100); ok {
-			if err := setStartup(string(b) == "on"); err != nil {
+			if err := setStartup(string(b)); err != nil {
 				plain(w, 500, err.Error())
 			} else {
 				plain(w, 200, "ok")

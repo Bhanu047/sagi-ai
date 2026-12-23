@@ -35,25 +35,37 @@ xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
 # The app icon in your own Applications folder.
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$SRC/mac/sagi.icns" "$APP/Contents/Resources/sagi.icns"
+RUN=sagi
+if [ -f "$SRC/mac/SagiWindow" ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ]; then
+  pkill -f "$APP/Contents/MacOS/SagiWindow" 2>/dev/null || true
+  cp "$SRC/mac/SagiWindow" "$APP/Contents/MacOS/SagiWindow"; chmod +x "$APP/Contents/MacOS/SagiWindow"; RUN=SagiWindow
+else
+  # Older Macs open Sagi in a browser window.
 cat > "$APP/Contents/MacOS/sagi" <<'APPRUN'
 #!/bin/bash
 nohup "$HOME/Library/Application Support/Sagi/sagi-helper" >/dev/null 2>&1 &
 APPRUN
 chmod +x "$APP/Contents/MacOS/sagi"
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+fi
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Sagi AI</string>
 <key>CFBundleDisplayName</key><string>Sagi AI</string>
 <key>CFBundleIdentifier</key><string>ai.sagi.app</string>
-<key>CFBundleExecutable</key><string>sagi</string>
+<key>CFBundleExecutable</key><string>$RUN</string>
 <key>CFBundleIconFile</key><string>sagi</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
-<key>LSUIElement</key><true/>
+$([ "$RUN" = sagi ] && echo "<key>LSUIElement</key><true/>")
+<key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Sagi listens when you talk to her. The sound stays on this Mac.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+[ "$RUN" = SagiWindow ] && codesign --force --deep -s - "$APP" 2>/dev/null || true
 echo "Added Sagi AI to the Applications folder in your home folder."
 
 # The AI model.
