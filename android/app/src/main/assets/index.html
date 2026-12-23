@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><img src="icon.png" alt=""><b>Sagi</b>
+<header><b>Sagi</b>
  <button id="bNew" aria-label="New chat"><svg viewBox="0 0 24 24"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M18.4 3.2a1.7 1.7 0 0 1 2.4 2.4L13 13.4l-3.2.8.8-3.2z"/></svg></button>
  <button id="bChats" aria-label="Chats"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 8v4l3 2"/></svg></button>
  <button id="bList" aria-label="To-do list"><svg viewBox="0 0 24 24"><path d="M4 7l1.5 1.5L8 6M4 17l1.5 1.5L8 16M12 7h8M12 17h8"/></svg></button>
@@ -25,7 +25,7 @@
  <small id="heard" hidden></small>
 </form>
 <div id="sheet" hidden role="dialog" aria-modal="true"><div class="top"><h1 id="sTitle"></h1><button id="bDone">Done</button></div><div id="s"></div></div>
-<div id="talk" hidden role="dialog" aria-modal="true" aria-label="Talk to Sagi"><div id="orb"><i></i><i></i><i></i><span><img src="icon.png" alt=""></span></div><p id="tState"></p><p id="tMe"></p><div id="tSay"></div><div class="two"><button id="tMid" class="gold">Done talking</button><button id="tEnd">End</button></div><small>Say "Bye Sagi" to finish</small></div>
+<div id="talk" hidden role="dialog" aria-modal="true" aria-label="Talk to Sagi"><div id="orb"><i></i><i></i><i></i><img src="sagi-logo.svg" alt=""></div><p id="tState"></p><p id="tMe"></p><div id="tSay"></div><div class="two"><button id="tMid" class="gold">Done talking</button><button id="tEnd">End</button></div><small>Say "Bye Sagi" to finish</small></div>
 <div id="ask" hidden role="alertdialog" aria-modal="true"><div><b id="aQ"></b><p id="aRows"></p><div class="two"><button id="aNo">No</button><button id="aYes" class="gold"></button></div></div></div>
 <script src="when.js"></script><script src="agent.js"></script><script src="app.js"></script>
 </body>
