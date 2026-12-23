@@ -8,7 +8,7 @@ import Foundation
   static let tools: [[String: Any]] = [
     tool("web_search", "Look up news, people, places and facts online. Use it for anything recent or that you are not sure of.", ["words": "Short search words", "kind": "news or facts"], ["words", "kind"]),
     tool("get_weather", "The weather now and for the next days.", ["place": "Town, with state or country"], ["place"]),
-    tool("add_reminder", "Put something on the owner's to-do list, with a reminder when a time is given.", ["text": "What to do", "when": "Like: tomorrow at 5 pm. Leave out if there is no time"], ["text"]),
+    tool("add_reminder", "Put something on the owner's to-do list, with a reminder when a time is given.", ["text": "What to do", "when": "Like: tomorrow at 5 pm. Leave this out when the owner gave no time. Never make up a time"], ["text"]),
     tool("show_list", "Read the owner's to-do list and reminders.", [:], []),
     tool("finish_task", "Check off something on the to-do list.", ["text": "Words from the task"], ["text"]),
     tool("remember", "Save a lasting fact about the owner, only when they ask you to remember it.", ["fact": "The fact, starting with I"], ["fact"]),
@@ -33,6 +33,16 @@ import Foundation
     let low = t.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ?.!"))
     if low.range(of: #"^who (created|made|built|developed|designed|owns) (you|sagi( ai)?)$|^who is your (creator|maker|owner|developer)$"#, options: .regularExpression) != nil { return ("Sagi AI was created by Bhanu Vejendla.", "") }
     if low.range(of: #"^(what('s| is)|show( me)?|read( me)?) (on )?(my )?(to-?do( list)?|list|tasks|reminders)$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
+    if low.range(of: #"^what (do|did) i (have|need|want) to do( today)?$|^what('s| is) on my (to-?do list|list|plate)( today)?$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
+    // "put buy milk on my list"
+    if let m = t.range(of: #"^(?:put|add|write) (.+?) (?:on|to|in|into) (?:my |the )?(?:to-?do )?list[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) {
+      let inner = String(t[m]).replacingOccurrences(of: #"^(?:put|add|write) "#, with: "", options: [.regularExpression, .caseInsensitive]).replacingOccurrences(of: #" (?:on|to|in|into) (?:my |the )?(?:to-?do )?list[.! ]*$"#, with: "", options: [.regularExpression, .caseInsensitive]), w = When.find(inner), what = When.tidy(w?.rest ?? inner)
+      if !what.isEmpty { let d = w.flatMap { $0.date > Date() ? $0.date : nil }; store.add(what, d); return ("I added \"" + what + "\" to your list" + (d.map { ". I will remind you " + nice($0) } ?? "") + ".", "") }
+    }
+    // "tomorrow at 9 am i have to call the bank, remind me"
+    if let m = t.range(of: #"[,.;]?\s*(?:and |so |please )*remind me(?: please| about (?:it|that))?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]), m.lowerBound > t.startIndex, let w = When.find(String(t[..<m.lowerBound])), w.date > Date() {
+      let what = When.tidy(w.rest.replacingOccurrences(of: #"\b(?:i|we) (?:have|need|want|got) to\b|\bi must\b"#, with: " ", options: [.regularExpression, .caseInsensitive])); if !what.isEmpty { store.add(what, w.date); return ("Okay. I will remind you " + nice(w.date) + ": " + what + ".", "") }
+    }
     if let m = t.range(of: #"^(remind me\b|(?:set|create|add|make) (?:a |an |me a )?reminder\b)"#, options: [.regularExpression, .caseInsensitive]) {
       let rest = String(t[m.upperBound...]); if rest.range(of: #"^\s*(what|who|how|why|when|where|which)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }; if rest.range(of: #"\bevery\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }
       let w = When.find(rest), what = When.tidy(w?.rest ?? rest); if what.isEmpty { return ("What should I remind you about? For example: \"Remind me at 5 to call Mom.\"", "") }
@@ -42,6 +52,7 @@ import Foundation
     return nil
   }
 
+  static func claims(_ s: String) -> Bool { s.range(of: #"\bi(?:'ve|\u2019ve| have)? (?:added|saved|set|put|created|scheduled|checked off)\b|\bi(?:'ll|\u2019ll| will) (?:remind you|remember)\b|\b(?:reminder|it) (?:is|has been) (?:set|saved|added)\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
   struct Call { var name: String; var args: [String: String] }
   static func call(_ s: String) -> Call? {
     guard let f = s.range(of: #"<function=([^>\s]+)>"#, options: .regularExpression) else { return nil }; let name = String(s[f].dropFirst(10).dropLast()); var args: [String: String] = [:]
@@ -67,11 +78,18 @@ import Foundation
     let head = system(spoken: spoken); var turns = chat.m.map { "<|im_start|>" + ($0.r == "user" ? "user" : "assistant") + "\n" + Self.clean($0.c) + "<|im_end|>\n" }
     let room = Int(Brain.window) - (await brain.count(head)) - 1500; var sum = 0, keep = 0; for t in turns.reversed() { sum += await brain.count(t); if sum > room, keep > 0 { break }; keep += 1 } // the oldest messages make room for new ones
     turns = Array(turns.suffix(keep)); while turns.count > 1, turns[0].hasPrefix("<|im_start|>assistant") { turns.removeFirst() }
-    var rest = turns.joined(), did: [String] = [], text = ""
+    var rest = turns.joined(), did: [String] = [], text = "", acted = false, warned = false
     for round in 0..<4 {
       rest += "<|im_start|>assistant\n<think>\n\n</think>\n\n"; var part = "", before = did
       let out = try await brain.answer(system: head, rest: rest) { p in Task { @MainActor in part += p; let v = part.components(separatedBy: "<tool_call>")[0]; show(v, before.joined(separator: "\n")) } }
-      guard round < 3, let c = Self.call(out) else { text = out.components(separatedBy: "<tool_call>")[0].trimmingCharacters(in: .whitespacesAndNewlines); break }
+      guard round < 3, let c = Self.call(out) else {
+        text = out.components(separatedBy: "<tool_call>")[0].trimmingCharacters(in: .whitespacesAndNewlines)
+        // Qwen sometimes says that it saved something without doing it. Ask once more; if it still did nothing, tell the truth.
+        if !acted, Self.claims(text), !store.todos.contains(where: { text.localizedCaseInsensitiveContains($0.text) }) { if !warned, round < 3 { warned = true; show("", (did + ["One moment..."]).joined(separator: "\n")); rest += out + "<|im_end|>\n<|im_start|>user\n(From the Sagi app, not from the owner) Nothing was saved, because you did not call a tool. If the owner asked for that, call the tool now. If not, answer again without saying that you saved something.<|im_end|>\n"; continue }
+          text = "I did not save that. Please say it like this: \"Remind me tomorrow at 9 to call the bank.\"" }
+        break
+      }
+      if ["add_reminder", "finish_task", "remember"].contains(c.name) { acted = true }
       show("", (did + ["One moment..."]).joined(separator: "\n")); let (r, line) = await run(c); if !line.isEmpty { did.append(line); before = did }
       rest += out + "<|im_end|>\n<|im_start|>user\n<tool_response>\n" + Self.clean(String(r.prefix(6000))) + "\n</tool_response><|im_end|>\n"
     }

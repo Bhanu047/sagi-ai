@@ -23,5 +23,11 @@ targets:
         NSSpeechRecognitionUsageDescription: Sagi turns your voice into words.
         NSCameraUsageDescription: To scan the code on your computer.
         NSLocalNetworkUsageDescription: To reach Sagi on your computer at home.
-        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            10.0.0.0/8: { NSExceptionAllowsInsecureHTTPLoads: true }
+            172.16.0.0/12: { NSExceptionAllowsInsecureHTTPLoads: true }
+            192.168.0.0/16: { NSExceptionAllowsInsecureHTTPLoads: true }
+            100.64.0.0/10: { NSExceptionAllowsInsecureHTTPLoads: true }
         ITSAppUsesNonExemptEncryption: false

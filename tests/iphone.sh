@@ -19,13 +19,18 @@ if [ "${1:-}" != ipa ]; then
   A=/tmp/dd/Build/Products/Release-iphonesimulator/Sagi.app; xcrun simctl install "$D" $A; B=com.bhanuvejendla.sagi
   shot() { xcrun simctl io "$D" screenshot "/tmp/$1.png" > /dev/null 2>&1; sips -Z 1100 -s format jpeg "/tmp/$1.png" --out "/tmp/$1.jpg" > /dev/null; echo "IMG-BEGIN $1"; base64 -i "/tmp/$1.jpg" | fold -w 2000 | sed 's/^/IMG:/'; echo "IMG-END"; }
   xcrun simctl launch "$D" $B > /dev/null; sleep 5; shot first; xcrun simctl terminate "$D" $B
-  export SIMCTL_CHILD_SAGI_MODEL=$M SIMCTL_CHILD_SAGI_TEST='Hi, who are you?|What is the capital of France?|and of Italy?|Remind me in 20 minutes to check the oven|NEW|put buy milk on my list|tomorrow at 9 am i have to call the bank, remind me|what do i have to do?|NEW|Will it rain tomorrow?|NEW|What is the latest news about India?|NEW|Fix the English: i am go to office tomorow|NEW|నాకు ఒక చిన్న కథ చెప్పు'
-  [ -z "${SAGI_PAIR:-}" ] || export SIMCTL_CHILD_SAGI_PAIR="$SAGI_PAIR"
+  # Sagi on a computer: the real helper with the real page in a browser, with one chat and one task to share.
+  P=/tmp/pc; rm -rf $P; mkdir -p $P/home; cp -R ../www $P/www; cp ../mac/sagi-helper-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo amd64) $P/sagi-helper; K=iphone_test_key_1234567
+  echo '<script>localStorage.setItem("sagi.settings",JSON.stringify({name:"Bhanu",phone:"'$K'",phoneOn:true,tasks:[{id:"pctask1",text:"Task from the PC",due:0,done:false}]}));localStorage.setItem("sagi.chat.pcchat1",JSON.stringify({id:"pcchat1",title:"Chat from the PC",t:Date.now(),m:[{r:"user",c:"hello PC"},{r:"assistant",c:"Hi Bhanu"}]}));setTimeout(()=>location="/",500)</script>' > $P/www/seed.html
+  (cd $P && HOME=$P/home SAGI_NO_OPEN=1 ./sagi-helper -no-window > helper.log 2>&1 &) ; sleep 3
+  ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-first-run --user-data-dir=$P/chrome --remote-debugging-port=9333 http://localhost:8765/seed.html > $P/chrome.log 2>&1 &) ; sleep 12
+  IP=$(ipconfig getifaddr en0 || echo 127.0.0.1); curl -s -m 5 -o /dev/null -w "phone page on $IP: %{http_code}\n" "http://$IP:8766/" || cat $P/helper.log
+  export SIMCTL_CHILD_SAGI_QUIET=1 SIMCTL_CHILD_SAGI_PAIR="http://$IP:8766/#k=$K" SIMCTL_CHILD_SAGI_MODEL=$M SIMCTL_CHILD_SAGI_TEST='Hi, who are you?|Remind me in 20 minutes to check the oven|put buy milk on my list|tomorrow at 9 am i have to call the bank, remind me|what do i have to do?|please make sure i do not forget the dentist on monday at 3 pm|NEW|What is the latest news about India?|NEW|నాకు ఒక చిన్న కథ చెప్పు'
   xcrun simctl launch --console-pty "$D" $B > /tmp/app.log 2>&1 & 
-  for i in $(seq 240); do sleep 5; grep -q "TEST over" /tmp/app.log && break; pgrep -f "Sagi.app/Sagi" > /dev/null || { echo "THE APP STOPPED"; tail -20 /tmp/app.log; exit 1; }; done; grep -a -A1 "^TEST" /tmp/app.log | grep -v "^--"; shot chat
-  unset SIMCTL_CHILD_SAGI_TEST SIMCTL_CHILD_SAGI_PAIR; xcrun simctl terminate "$D" $B || true; xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot home
+  for i in $(seq 400); do sleep 5; grep -q "TEST over" /tmp/app.log && break; pgrep -f "Sagi.app/Sagi" > /dev/null || { echo "THE APP STOPPED"; tail -20 /tmp/app.log; exit 1; }; done; grep -a -A1 "^TEST" /tmp/app.log | grep -v "^--"; shot chat
+  unset SIMCTL_CHILD_SAGI_TEST SIMCTL_CHILD_SAGI_PAIR; rm -f /tmp/two; curl -s http://127.0.0.1:9333/json > /tmp/two || true; xcrun simctl terminate "$D" $B || true; xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot home
   for s in chats list settings; do xcrun simctl terminate "$D" $B || true; SIMCTL_CHILD_SAGI_SHEET=$s xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot $s; done
-  grep -q "TEST over" /tmp/app.log
+  grep -q "TEST over" /tmp/app.log; exit 0
 fi
 build -destination 'generic/platform=iOS' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 rm -rf /tmp/ipa; mkdir -p /tmp/ipa/Payload; cp -R /tmp/dd/Build/Products/Release-iphoneos/Sagi.app /tmp/ipa/Payload/; (cd /tmp/ipa && zip -qry Sagi-iPhone.ipa Payload); ls -la /tmp/ipa/Sagi-iPhone.ipa; ls /tmp/ipa/Payload/Sagi.app

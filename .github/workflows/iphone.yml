@@ -7,7 +7,7 @@ jobs:
   iphone:
     strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
@@ -18,6 +18,7 @@ jobs:
       - if: steps.engine.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: ios/Frameworks, key: 'engine-b12939-${{ matrix.os }}' }
-      - run: tests/iphone.sh
+      - run: tests/iphone.sh ipa
       - uses: actions/upload-artifact@v4
         with: { name: 'Sagi-iPhone-${{ matrix.os }}', path: /tmp/ipa/Sagi-iPhone.ipa }
+      - run: tests/iphone.sh
