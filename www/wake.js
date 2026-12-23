@@ -22,7 +22,7 @@ const Wake = (() => {
   const latin = t => t.replace(/[\u0400-\u04ff]/g, c => { const l = RU[c.toLowerCase()] || ''; return c === c.toLowerCase() ? l : l.toUpperCase(); });
   const RATE = 16000;
   let on = null, teach = null, state = '';
-  const free = () => on && !conv && !rec && !job && !busy();
+  const free = () => on && !conv && !rec && !job && !busy() && !Meeting.on;
   const join = l => { const o = new Float32Array(l.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length; } return o; };
   const hear = async f => { const r = await fetch('/stt?lang=en', { method: 'POST', body: wav(f) }); if (!r.ok) throw Error(await r.text()); return latin((await r.text()).replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim()); };
   function chime(ctx) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 660; o.frequency.setValueAtTime(880, ctx.currentTime + .09); g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.12, ctx.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .28); o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .3); }

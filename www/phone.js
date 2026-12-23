@@ -1,0 +1,56 @@
+'use strict';
+// Sagi on the phone. The phone talks to this computer over the home Wi-Fi, and this page answers with the same AI, chats and tools.
+const Phone = (() => {
+  // ---- a QR code, version 4 with low error correction: room for 78 letters
+  function qr(s) {
+    const N = 33, d = [...new TextEncoder().encode(s)]; if (d.length > 78) throw Error('too long'); const bits = []; const add = (v, n) => { while (n--) bits.push(v >> n & 1); };
+    add(4, 4); add(d.length, 8); d.forEach(b => add(b, 8)); add(0, Math.min(4, 640 - bits.length)); while (bits.length % 8) bits.push(0); const w = []; for (let i = 0; i < bits.length; i += 8) w.push(parseInt(bits.slice(i, i + 8).join(''), 2)); for (let p = 0xEC; w.length < 80; p ^= 0xEC ^ 0x11) w.push(p);
+    const E = [], L = []; let x = 1; for (let i = 0; i < 255; i++) { E[i] = x; L[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; } const mul = (a, b) => a && b ? E[(L[a] + L[b]) % 255] : 0;
+    let g = [1]; for (let i = 0; i < 20; i++) { const n = Array(g.length + 1).fill(0); g.forEach((c, k) => { n[k] ^= c; n[k + 1] ^= mul(c, E[i]); }); g = n; } const r = [...w, ...Array(20).fill(0)]; for (let i = 0; i < 80; i++) { const f = r[i]; if (f) g.forEach((c, k) => { r[i + k] ^= mul(c, f); }); } const all = [...w, ...r.slice(80)];
+    const m = Array.from({ length: N }, () => Array(N).fill(0)), u = Array.from({ length: N }, () => Array(N).fill(false)), put = (y, x, v) => { m[y][x] = v ? 1 : 0; u[y][x] = true; };
+    for (const [a, b] of [[0, 0], [0, N - 7], [N - 7, 0]]) for (let y = -1; y < 8; y++) for (let x = -1; x < 8; x++) if (a + y >= 0 && a + y < N && b + x >= 0 && b + x < N) put(a + y, b + x, y >= 0 && y < 7 && x >= 0 && x < 7 && (y % 6 === 0 || x % 6 === 0 || y > 1 && y < 5 && x > 1 && x < 5));
+    for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) put(26 + y, 26 + x, Math.max(Math.abs(y), Math.abs(x)) !== 1); for (let i = 8; i < N - 8; i++) { put(6, i, i % 2 === 0); put(i, 6, i % 2 === 0); }
+    let f = 1 << 3; let c = f << 10; for (let i = 14; i >= 10; i--) if (c >> i & 1) c ^= 0x537 << i - 10; const F = (f << 10 | c) ^ 0x5412, bit = i => F >> i & 1; // low correction, mask 0
+    for (let i = 0; i < 6; i++) put(i, 8, bit(i)); put(7, 8, bit(6)); put(8, 8, bit(7)); put(8, 7, bit(8)); for (let i = 9; i < 15; i++) put(8, 14 - i, bit(i)); for (let i = 0; i < 8; i++) put(8, N - 1 - i, bit(i)); for (let i = 8; i < 15; i++) put(N - 15 + i, 8, bit(i)); put(N - 8, 8, 1);
+    let k = 0; for (let r = N - 1; r > 0; r -= 2) { if (r === 6) r = 5; for (let v = 0; v < N; v++) for (let j = 0; j < 2; j++) { const x = r - j, y = (r + 1 & 2) === 0 ? N - 1 - v : v; if (!u[y][x]) { m[y][x] = (k < 800 ? all[k >> 3] >> 7 - (k & 7) & 1 : 0) ^ ((x + y) % 2 === 0 ? 1 : 0); k++; } } } return m;
+  }
+  function picture(s) { const m = qr(s), c = document.createElement('canvas'), k = 7, q = 4; c.width = c.height = (33 + 2 * q) * k; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#10132e'; m.forEach((r, y) => r.forEach((v, x) => { if (v) g.fillRect((x + q) * k, (y + q) * k, k, k); })); return c; }
+  const post = (p, b) => fetch(p, { method: 'POST', body: JSON.stringify(b || {}) }), key = () => { const b = crypto.getRandomValues(new Uint8Array(16)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); };
+  let timer = null, busy1 = false, where = [], away = []; const line = [];
+  async function turn(on) {
+    const r = await post('/phone', on ? { on: true, key: set.phone, awake: !!set.phoneAwake } : { on: false }); if (!r.ok) throw Error(await r.text()); const o = await r.json(); where = o.addresses || []; away = o.away || []; clearInterval(timer); timer = on ? setInterval(next, 700) : null; if (on) Life.tray(true); show();
+  }
+  function show() {
+    const on = !!timer; $('phoneOff').hidden = on; $('phoneOn').hidden = !on; if (!on) return; const code = a => { const c = picture('http://' + a + ':8766/#k=' + set.phone); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Code to scan with your phone'); return c; };
+    $('awayQr').replaceChildren(...(away.length ? [code(away[0])] : [])); $('awayYes').hidden = !away.length; $('awayNo').hidden = !!away.length; const b = $('phoneQr'); b.textContent = ''; if (!where.length) { b.append(el('p', 'err', 'This computer is not on Wi-Fi or a home network now.')); return; }
+    b.append(code(where[0]));
+  }
+  let chat = null;
+  // The phone asks for the list of chats, or for one of them, so both show the same.
+  function look(m) {
+    let o = null; if (m.kind === 'chats') o = chats().slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t })); else if (m.kind === 'open') { const c = cur?.id === m.chat ? cur : chats().find(c => c.id === m.chat); if (c) o = { id: c.id, title: c.title, m: c.m.filter(x => x.c && !x.live).slice(-40).map(x => x.r === 'user' ? { u: x.c.slice(0, 6000) } : { a: x.c.slice(0, 12000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n'), done: true }) }; }
+    post('/phone/out', { id: m.id, text: JSON.stringify(o), done: true }).catch(() => {});
+  }
+  async function next() {
+    let m; if (next.on) return; next.on = true; try { m = await (await post('/phone/next')).json(); } catch { } finally { next.on = false; }
+    if (m?.id) { if (m.kind) look(m); else line.push(m); } if (busy1 || job || conv || rec || !line.length) return; m = line.shift(); busy1 = true;
+    const out = (o) => post('/phone/out', { id: m.id, chat: chat?.id || '', ...o }).catch(() => {}); let sent = 0, last = '';
+    try {
+      const old = m.chat && !m.fresh && (cur?.id === m.chat ? cur : chat?.id === m.chat ? chat : chats().find(c => c.id === m.chat)); if (old && !old.mode) chat = old;
+      else if (m.fresh || !chat || chat.m.length > 40 || Date.now() - chat.t > 432e5) chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: m.text.replace(/\s+/g, ' ').slice(0, 60), m: [], t: Date.now() };
+      const say1 = a => { const t = (a.acts || []).filter(x => x.line).map(x => x.line).join('\n'), k = t + '\u0001' + a.c; if (Date.now() - sent < 350 || k === last) return; sent = Date.now(); last = k; out({ text: a.c, did: t || a.wait || '', done: false }); };
+      const a = await send(m.text, false, { chat, local: true, aloud: false, on: say1, note: '\n\nThis message comes from the owner\'s phone, at home. Keep the answer short, because the screen is small. You still work on the computer: opening apps or websites happens there, not on the phone.' });
+      out({ text: a?.err ? a.err : a?.c || 'Sagi did not answer. Please try again.', did: (a?.acts || []).filter(x => x.line).map(x => x.line).join('\n'), done: true });
+    } catch (e) { out({ text: 'Something went wrong: ' + e.message, done: true }); } finally { busy1 = false; }
+  }
+  function begin() {
+    $('phoneAwake').checked = !!set.phoneAwake; $('phoneAwake').onchange = e => { set.phoneAwake = e.target.checked; saveSet(); turn(true).catch(x => toast(x.message)); };
+    $('openPhone').onclick = () => { document.body.classList.remove('nav'); show(); $('pPhone').showModal(); }; $('closePhone').onclick = () => $('pPhone').close();
+    $('phoneGo').onclick = async () => { set.phone ||= key(); set.phoneOn = true; saveSet(); try { await turn(true); } catch (e) { set.phoneOn = false; saveSet(); toast('That did not work: ' + e.message); } };
+    $('phoneStop').onclick = async () => { set.phoneOn = false; saveSet(); await turn(false).catch(() => {}); toast('Your phone cannot reach Sagi now'); };
+    $('awayLook').onclick = () => turn(true).then(() => { if (!away.length) toast('Tailscale is not on yet on this computer'); }, e => toast(e.message));
+    $('phoneNew').onclick = async () => { set.phone = key(); saveSet(); await turn(true).catch(e => toast(e.message)); toast('New code. Phones with the old code are out'); };
+    if (set.phoneOn && set.phone) turn(true).catch(() => {});
+  }
+  return { begin, qr };
+})();

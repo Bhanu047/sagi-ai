@@ -142,6 +142,12 @@ test('job applications are added and changed', () => {
   Apply.put({ company: 'Google', role: 'Analytics Engineer' }); assert.equal(appSet.apps.length, 3); assert.match(Apply.csv(), /"'=1\+1"/); assert.equal(Apply.status('they rejected me'), 'Rejected');
 });
 
+const Meeting = vm.runInNewContext(read('meeting.js') + ';Meeting', { Float32Array, Date });
+test('meeting sound is cut at quiet moments', () => {
+  const c = Meeting.cutter(), loud = () => new Float32Array(1600).fill(.1), still = () => new Float32Array(1600).fill(.0001), out = []; const feed = (f, n) => { for (let i = 0; i < n; i++) { const p = c.feed(f()); if (p) out.push(p.length / 16000); } };
+  feed(still, 50); feed(loud, 30); feed(still, 30); assert.equal(out.length, 1); assert.ok(out[0] > 3 && out[0] < 7); feed(loud, 110); feed(still, 6); assert.equal(out.length, 2); feed(loud, 280); assert.equal(out.length, 3); assert.ok(out[2] <= 27.1); assert.equal(Meeting.parts('a\n'.repeat(20)).length, 1); assert.ok(Meeting.parts('some words in a line\n'.repeat(3000)).length > 2);
+});
+
 const Cal = vm.runInNewContext(read('cal.js') + ';Cal', { Intl, Date, Math });
 const ics = (...e) => 'BEGIN:VCALENDAR\r\n' + e.map(x => 'BEGIN:VEVENT\r\n' + x.join('\r\n') + '\r\nEND:VEVENT\r\n').join('') + 'END:VCALENDAR';
 const on = (cal, a, b) => [...Cal.between(Cal.parse(cal), Date.parse(a), Date.parse(b))].map(e => e.title + ' ' + e.start.toISOString().slice(0, 16));

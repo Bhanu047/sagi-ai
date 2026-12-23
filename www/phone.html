@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14173a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sagi">
+<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<title>Sagi</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;height:100dvh;background:#14173a;color:#f1f0e8;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #ffffff1c}header img{width:38px;height:38px;border-radius:10px}header b{flex:1;font:400 25px Georgia,serif}button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}header button{border:1px solid #ffffff3d;border-radius:18px;padding:6px 16px;min-height:44px;font-size:16px}
+#m{flex:1;overflow-y:auto;padding:16px;overscroll-behavior:contain}.u,.a{max-width:88%;width:fit-content;border-radius:18px;padding:10px 15px;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}.u{margin-left:auto;background:#cda53a;color:#1c1f44}.a{background:#ffffff14}.a small{display:block;color:#e6c875;margin-bottom:4px;font-size:15px}.a button{display:block;color:#c5c8e6;font-size:15px;padding:8px 0 0;min-height:36px}.w{color:#b9bcdc}
+#o{position:fixed;inset:0;background:#14173a;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 30px;z-index:2}#o[hidden]{display:none}#o h2{font:400 25px Georgia,serif;margin:0;flex:1}#o .t{display:flex;align-items:center;margin-bottom:12px}#o .t button{border:1px solid #ffffff3d;border-radius:18px;padding:6px 16px;min-height:44px}#o .r{display:block;width:100%;text-align:left;padding:13px 4px;border-bottom:1px solid #ffffff1c;overflow-wrap:anywhere}#o .r small{display:block;color:#a9add2;font-size:15px}
+#e{text-align:center;color:#c5c8e6;padding:12vh 12px 0}#e img{width:120px;border-radius:28px}#e div{display:grid;gap:10px;margin-top:22px}#e div button{border:1px solid #ffffff33;border-radius:16px;padding:13px}
+form{display:flex;gap:10px;align-items:end;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #ffffff1c}textarea{flex:1;resize:none;border:1px solid #ffffff33;border-radius:22px;background:#ffffff12;color:inherit;font:inherit;padding:10px 16px;max-height:140px;outline:0}textarea:focus{border-color:#cda53a}textarea::placeholder{color:#a9add2}form button{width:48px;height:48px;border-radius:50%;background:#cda53a;color:#1c1f44;font-size:24px;flex:none}form button:disabled{opacity:.45}:focus-visible{outline:2px solid #e6c875;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><img src="/icon.png" alt=""><b>Sagi</b><button id="c">Chats</button><button id="n">New</button></header>
+<div id="m" aria-live="polite"></div>
+<div id="o" hidden></div>
+<form id="f"><textarea id="t" rows="1" placeholder="Message Sagi" aria-label="Message Sagi" enterkeyhint="send"></textarea><button id="s" aria-label="Send">&#8593;</button></form>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
+const h=location.hash.match(/k=([\w-]{16,40})/);if(h){store('key',h[1]);history.replaceState(null,'','/')}
+let key=h?h[1]:store('key'),l=store('chat')||[],id0=store('id')||'',fresh=!l.length,busy=false;
+const call=async(p,b)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const r=await fetch(p,{method:'POST',headers:{'X-Sagi-Key':key||''},body:JSON.stringify(b),signal:c.signal});if(r.status===403)throw Error('This phone is not connected any more. Scan the code in Sagi on your computer again.');if(!r.ok)throw Error('Sagi could not answer now.');return await r.json()}finally{clearTimeout(t)}};
+const plain=s=>s.replace(/```/g,'').replace(/^#{1,6}\s+/gm,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/`([^`]+)`/g,'$1').replace(/^\s*[-*]\s+/gm,'\u2022 ').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'$1 ($2)');
+function draw(){const m=$('m');m.textContent='';if(!l.length){const e=mk('div');e.id='e';const i=mk('img');i.src='/icon.png';i.alt='';e.append(i,mk('p','',key?'Sagi answers from your computer at home. To speak, use the microphone on your keyboard.':'Open Sagi on your computer, go to "Sagi on my phone" and scan the code.'));if(key){const d=mk('div');for(const t of['Good morning Sagi','What is on my list?','What is the news today?']){const b=mk('button','',t);b.onclick=()=>send(t);d.append(b)}e.append(d)}m.append(e);return}
+ for(const x of l){if(x.u){m.append(mk('div','u',x.u));continue}const a=mk('div','a'+(x.done?'':' w'));if(x.did)a.append(mk('small','',x.did));a.append(plain(x.a||(x.did?'':'Thinking...')));if(x.done&&x.a&&window.speechSynthesis){const b=mk('button','','Listen');b.onclick=()=>{if(speechSynthesis.speaking)return speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(plain(x.a));u.lang=/[\u0C00-\u0C7F]/.test(x.a)?'te-IN':/[\u0900-\u097F]/.test(x.a)?'hi-IN':'en-US';speechSynthesis.speak(u)};a.append(b)}m.append(a)}m.scrollTop=1e9}
+async function send(t){t=t.trim();if(!t||busy)return;if(!key)return draw();busy=true;$('s').disabled=true;const x={a:'',did:'',done:false};l.push({u:t},x);draw();
+ try{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);await call('/p/send',{id,text:t.slice(0,8000),fresh,chat:id0});fresh=false;let n=0,bad=0;const t0=Date.now();for(;;){let r;try{r=await call('/p/read',{id,n});bad=0}catch(e){if(++bad>4||/scan the code/i.test(e.message))throw e;await new Promise(k=>setTimeout(k,1500));continue}if(r.n>n){n=r.n;x.a=r.text||'';x.did=r.did||'';x.done=!!r.done;if(r.chat&&r.chat!==id0){id0=r.chat;store('id',id0)}draw()}if(x.done)break;if(!n&&Date.now()-t0>90000)throw Error('Sagi did not answer. Is Sagi open on your computer?')}}
+ catch(e){x.a=e.name==='AbortError'||e instanceof TypeError?'I cannot reach your computer. Is it on, and is your phone on the same Wi-Fi?':e.message;x.done=true}
+ l=l.slice(-60);store('chat',l);draw();busy=false;$('s').disabled=false}
+$('f').onsubmit=e=>{e.preventDefault();const t=$('t').value;if(!t.trim()||busy)return;$('t').value='';size();send(t)};const size=()=>{const t=$('t');t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight+2)+'px'};$('t').oninput=size;$('t').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('f').requestSubmit()}};
+$('n').onclick=()=>{if(busy)return;l=[];fresh=true;id0='';store('id','');store('chat',l);draw()};
+// Asks the computer for its chats, so the phone and the computer show the same.
+async function ask(kind,chat){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);await call('/p/send',{id,text:'',kind,chat:chat||''});for(let i=0;i<3;i++){const r=await call('/p/read',{id,n:0});if(r.done)return JSON.parse(r.text)}throw Error('Sagi did not answer. Is Sagi open on your computer?')}
+async function load(chat,quiet){try{const c=await ask('open',chat);if(!c){if(!quiet)throw Error('This chat was deleted.');return}if(busy)return;l=c.m;id0=c.id;fresh=false;store('id',id0);store('chat',l);$('o').hidden=true;draw()}catch(e){if(!quiet)$('o').querySelector('p').textContent=e.message}}
+$('c').onclick=async()=>{if(busy||!key)return;const o=$('o'),t=mk('div','t'),x=mk('button','','Close'),p=mk('p','w','Loading...');o.textContent='';x.onclick=()=>{o.hidden=true};t.append(mk('h2','','Chats'),x);o.append(t,p);o.hidden=false;try{const r=await ask('chats');p.textContent=r.length?'':'No chats yet.';for(const c of r){const b=mk('button','r',c.title);b.append(mk('small','',new Date(c.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));b.onclick=()=>load(c.id);o.append(b)}}catch(e){p.textContent=e instanceof TypeError||e.name==='AbortError'?'I cannot reach your computer. Is it on, and is your phone on the same Wi-Fi?':e.message}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&id0&&!busy)load(id0,true)});if(id0&&key)setTimeout(()=>load(id0,true),300);l.forEach(x=>{if(x.done===false)x.done=true});draw();
+</script>
+</body>
+</html>

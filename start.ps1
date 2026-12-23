@@ -163,7 +163,7 @@ Open-Sagi
 Start-Ollama
 
 # Serve the app's own files. Stop after a while with no open window, unless reminders are waiting or Sagi starts with Windows.
-function Test-Stay { $Background -or ('SagiSpeak' -as [type]) -and [SagiSpeak]::Busy -or $script:reminders.Count -gt 0 -or (Test-Path (Get-StartupLink)) }
+function Test-Stay { $Background -or ('SagiSpeak' -as [type]) -and [SagiSpeak]::Busy -or ('SagiPhone' -as [type]) -and [SagiPhone]::Running -or $script:reminders.Count -gt 0 -or (Test-Path (Get-StartupLink)) }
 $idle = 0
 $next = $server.GetContextAsync()
 while ($idle -lt $IdleSeconds -or (Test-Stay)) {
@@ -211,6 +211,16 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
       else {
         try { if (-not ('SagiSpeak' -as [type])) { Add-Type -Path (Join-Path $speak 'Speak.cs') }; $bytes = [Text.Encoding]::UTF8.GetBytes([SagiSpeak]::Extra($speak, $voice, [string]$c.Request.QueryString['lang'], $go)) }
         catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
+      }
+    } elseif ($path -match '^/phone(/next|/out)?$' -and $c.Request.HttpMethod -eq 'POST') {
+      # Sagi on the phone: turn it on or off, fetch a question, give an answer.
+      $c.Response.ContentType = 'application/json; charset=utf-8'
+      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -gt 1MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      else {
+        try {
+          if (-not ('SagiPhone' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Phone.cs') -ReferencedAssemblies System, System.Core, System.Web.Extensions }
+          $bytes = [Text.Encoding]::UTF8.GetBytes([SagiPhone]::Local($path, (Read-Body $c.Request), $www))
+        } catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
       }
     } elseif ($path -eq '/act' -and $c.Request.HttpMethod -eq 'POST') {
       if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -le 0 -or $c.Request.ContentLength64 -gt 25MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }

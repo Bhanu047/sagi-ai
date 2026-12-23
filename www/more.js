@@ -52,6 +52,7 @@ const More=(()=>{
  // Messages Sagi can handle by itself. Returns the reply, or null.
  function local(text){if(/\b(?:every|each) (?:day|morning|evening|night|afternoon|weekday|work ?day|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(text))return null;const t=text.replace(/^(?:hey|hi|ok|okay|hello)?[ ,]*sagi[ ,.!]+/i,'').replace(/^(?:can|could|will) you (?:please )?|^please /i,'').trim();let m;if(t.length>300||t.includes('\n'))return null;
   if(/^(?:show |open )?(?:my |the )?sagi numbers$/i.test(t.replace(/[?.! ]+$/,''))){Life.openNum();return'Here are your Sagi numbers. They are in the sidebar from now on.'}
+  if(/^(?:(?:please )?(?:start|take|make|open) )?(?:taking )?(?:meeting notes|(?:notes|minutes) (?:of|for|in) (?:my|this|the|our) (?:meeting|call|class))$/i.test(t.replace(/[?.! ]+$/,''))){setTimeout(Meeting.openPanel,50);return'Press Start when the meeting begins.'}
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
   if(m=t.match(/^(?:remind me\b|(?:set|create|add|make) (?:a |an |me a )?reminder\b)(.*)$/i)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim()))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
    if(!w.at){addT(what);return'I added "'+what+'" to your list. It has no time yet. To get a reminder, say the time too, like "Remind me at 5 to '+what[0].toLowerCase()+what.slice(1)+'."'}
@@ -65,7 +66,7 @@ const More=(()=>{
  let ringing=[];
  function ring(){const b=$('ring');b.textContent='';b.hidden=!ringing.length;for(const t of ringing){const r=el('div'),d=el('button','','Done'),s=el('button','','In 10 minutes');d.onclick=()=>{ringing=ringing.filter(x=>x!==t);change(()=>{t.done=true});ring()};s.onclick=()=>{ringing=ringing.filter(x=>x!==t);change(()=>{t.due=Date.now()+6e5;t.fired=false});ring()};r.append(el('span','',(Date.now()-t.due>12e4?'You missed this ('+nice(t.due)+'): ':'Reminder: ')+t.text),d,s);b.append(r)}}
  function tick(){const due=set.tasks.filter(t=>!t.done&&!t.fired&&t.due&&t.due<=Date.now());if(!due.length)return;const fresh=due.filter(t=>Date.now()-t.due<12e4);due.forEach(t=>{t.fired=true});saveSet();ringing.push(...due);ring();if($('todo').open)todo();hello();
-  if(fresh.length&&!conv&&!rec&&!busy())say('Reminder. '+fresh.map(t=>t.text).join('. '))}
+  if(fresh.length&&!conv&&!rec&&!busy()&&!Meeting.on)say('Reminder. '+fresh.map(t=>t.text).join('. '))}
  function hello(){const e=new Date;e.setHours(23,59,59,999);const k=openT().filter(t=>t.due&&t.due<=e).length,all=openT().length;$('today').hidden=!all;$('today').textContent=k?'You have '+k+(k>1?' things':' thing')+' for today':'You have '+all+(all>1?' things':' thing')+' on your list'}
 
  // ---- job helper
@@ -127,6 +128,7 @@ const More=(()=>{
  function sources(d,m){if(m.live)return;if(m.q||m.src?.length){const s=el('div','src');if(m.q)s.append(el('span','','Searched online for: '+m.q));for(const x of m.src||[]){if(!/^https?:\/\//.test(x.url))continue;const a=el('a','',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';s.append(a)}d.append(s)}}
  function extras(d,m){if(m.live)return;
   if(m.note==='signin'){const s=el('div','ask'),b=el('button','','Set up web search');b.onclick=signin;s.append(el('span','','Web search needs a free Ollama account. Sign in once, then ask again.'),b);d.append(s)}else if(m.note)d.append(el('p','hint',m.note));
+  if(m.todos?.length){const s=el('div','ask'),y=el('button','','Add'),n=el('button','','No'),t=m.todos,end=()=>{delete m.todos;if(cur)saveChat(cur);draw()};y.onclick=()=>{t.forEach(x=>addT(x));end();toast(t.length===1?'Added to your list':'Added '+t.length+' things to your list')};n.onclick=end;s.append(el('span','','Add to your to-do list: '+t.join('; ')),y,n);d.append(s)}
   if(m.sug){const s=el('div','ask'),y=el('button','','Remember'),n=el('button','','No');const end=()=>{delete m.sug;if(cur)saveChat(cur);draw()};y.onclick=()=>{set.notes=[...set.notes,m.sug];if(saveSet())toast('Saved to memory');end()};n.onclick=end;s.append(el('span','','Should I remember this? "'+m.sug+'"'),y,n);d.append(s)}}
 
  const saves=m=>[tool('save','Word',()=>word(m)),tool('save','PDF',()=>pdf(m))];
@@ -167,6 +169,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
   tick();sync();setInterval(tick,3000);edge()}
- return{when,dayList,task,notify,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
+ return{ask,when,dayList,task,notify,local,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,nice,theme,ver}
 })();
-Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

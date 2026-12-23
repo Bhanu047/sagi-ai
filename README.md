@@ -30,6 +30,13 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
 - Find, read, open, make, move and delete files, and open apps and websites, in the browser you name
 - Save answers as Word or PDF
+- Answer questions from your own documents: choose a folder, then ask "when does my lease end?"
+- Do daily jobs by itself: "Every morning at 8, read me the news"
+- Keep a list of your job applications, with reminders to follow up
+- Take meeting notes: a summary, the decisions and a to-do list. The sound is never saved
+- Quick key: select text in any program and press Ctrl + Alt + S (Control + Option + S on Mac) to fix, shorten or translate it
+- Change the volume, control music and lock the computer
+- Work on your phone, with the same chats: scan a code once. Your computer must be on
 
 ## Install
 
@@ -76,6 +83,14 @@ Sagi shows a card and waits for your **Yes** before it reads, opens, sends, chan
 
 Web search needs a free Ollama account. Ask Sagi something about today, then press **Set up web search** and sign in once. When **Web** is on, Sagi searches without asking. When it is off, it asks first.
 
+## Your phone
+
+Open **Sagi on my phone** in the sidebar, press **Turn on** and scan the code with your phone. The phone talks straight to your computer over your home Wi-Fi, and needs the secret key inside the code. From the phone, Sagi can read and look things up. Sending, changing and deleting still need your **Yes** at the computer.
+
+To use it away from home, install the free app [Tailscale](https://tailscale.com) on both devices. Sagi then shows a second code that works from anywhere, encrypted.
+
+The phone page is off until you turn it on. Use the home code only on Wi-Fi that you trust.
+
 ## Privacy
 
 Chats, notes, files and voice stay on your computer. When Sagi searches the web, only the search words (or the town, for weather) go online. Email goes straight between your computer and your email company. Sagi also asks GitHub if there is a new version.
@@ -87,6 +102,7 @@ Chats, notes, files and voice stay on your computer. When Sagi searches the web,
 | `www/` | The app: plain HTML, CSS and JavaScript, with no build step |
 | `start.ps1`, `install.ps1` | Windows: local server, reminders, app window and setup |
 | `act/Act.cs` | Windows: files, apps and email, with the safety limits |
+| `act/Phone.cs`, `helper/phone.go` | The small server for your phone |
 | `get.ps1` | Windows: installs or updates Sagi |
 | `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
 | `window/Sagi.swift` | Sagi's own window on Mac. GitHub builds it for each release |
@@ -107,7 +123,7 @@ Chats, notes, files and voice stay on your computer. When Sagi searches the web,
 node --test
 ```
 
-They check how Sagi understands times and reminders, chooses parts of long files, and hears goodbyes. They need Node 22 and nothing else. On GitHub, each change is also installed on real Windows and Mac computers, where Sagi has to listen, speak, save a reminder, work with files, and use a pretend email server. When all of that passes on `main`, a new release is made by itself.
+They check how Sagi understands times and reminders, chooses parts of long files, and hears goodbyes. They need Node 22 and nothing else. On GitHub, each change is also installed on real Windows and Mac computers, where Sagi has to listen, speak, save a reminder, work with files, answer a phone, and use a pretend email server. When all of that passes on `main`, a new release is made by itself.
 
 ## License
 

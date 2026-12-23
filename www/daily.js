@@ -20,7 +20,7 @@ const Daily = (() => {
   }
   let running = false;
   async function tick() {
-    if (running || job || conv || rec || pend.length) return; const j = (set.daily || []).find(j => due(j)); if (!j) return;
+    if (running || job || conv || rec || pend.length || Meeting.on) return; const j = (set.daily || []).find(j => due(j)); if (!j) return;
     running = true; j.last = key(new Date()); saveSet();
     try {
       const chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: 'Daily: ' + j.text.slice(0, 50), m: [], t: Date.now() };

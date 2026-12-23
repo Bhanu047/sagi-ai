@@ -201,7 +201,9 @@ class SagiWindow : Form {
   }
 
   // The page says which color is behind the window buttons.
-  void Reveal() { if (!waiting.Visible) return; waiting.Visible = false; Fit(); view.Focus(); }
+  // Not "waiting.Visible": that is also false while the whole window is hidden near the clock.
+  bool revealed;
+  void Reveal() { if (revealed) return; revealed = true; waiting.Visible = false; Fit(); view.Focus(); }
   void Message(string m) {
     if (m == "ready") { Reveal(); return; }
     if (m == "front") { Front(); return; }
@@ -231,7 +233,7 @@ class SagiWindow : Form {
   void Fit() {
     Rectangle r = ClientRectangle;
     view.Bounds = r; waiting.Bounds = r;
-    if (waiting.Visible) waiting.BringToFront();
+    if (!revealed) waiting.BringToFront();
     float k = DeviceDpi / 96f;
     caption.Bounds = new Rectangle(r.Right - (int)(138 * k), 0, (int)(138 * k), (int)(40 * k));
     caption.BringToFront();

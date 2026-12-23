@@ -38,7 +38,7 @@ const Library = (() => {
       for (const [p, k] of have) if (!want.has(p)) await Files.del(k); let i = 0; state.bad = 0; state.n = 0;
       for (const [p, it] of want) {
         i++; const old = have.has(p) ? await Files.get(P + p) : null; if (old && old.size === it.size && old.time === it.time) { old.text ? state.n++ : state.bad++; continue; }
-        state.busy = 'Reading ' + i + ' of ' + want.size + ': ' + p.split('/').pop(); if ($('pPc').open) show(); while (job || conv || rec) await new Promise(r => setTimeout(r, 1000)); if (again) break;
+        state.busy = 'Reading ' + i + ' of ' + want.size + ': ' + p.split('/').pop(); if ($('pPc').open) show(); while (job || conv || rec || Meeting.on) await new Promise(r => setTimeout(r, 1000)); if (again) break;
         let text = ''; try { const r = await Files.read(new File([await (await call('read', { path: p })).blob()], p.split('/').pop())); text = (r.text || '').slice(0, 600000); } catch { } await Files.put(P + p, { size: it.size, time: it.time, text }); text ? state.n++ : state.bad++; docs = null; await new Promise(r => setTimeout(r, 15));
       }
       docs = null;

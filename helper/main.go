@@ -212,6 +212,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		plain(w, 200, ready(canHear()))
 	case path == "/speak":
 		plain(w, 200, ready(canSpeak()))
+	case post && (path == "/phone" || path == "/phone/next" || path == "/phone/out"):
+		if b, ok := body(w, r, 1<<20); ok {
+			v, err := phoneLocal(path, b)
+			if err != nil {
+				plain(w, 500, err.Error())
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(v)
+		}
 	case path == "/extra" && !post:
 		plain(w, 200, extraState(language(r)))
 	case path == "/extra":

@@ -16,8 +16,10 @@
   <button id="openCal" class="sidebtn" data-i="cal">Calendar</button>
   <button id="openPc" class="sidebtn" data-i="folder">Files and apps</button>
   <button id="openDaily" class="sidebtn" data-i="clock">Daily jobs</button>
+  <button id="openMeet" class="sidebtn" data-i="mic">Meeting notes</button>
   <button id="openWrite" class="sidebtn" data-i="pen">Writing helper</button>
   <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
+  <button id="openPhone" class="sidebtn" data-i="phone">Sagi on my phone</button>
   <button id="openNum" class="sidebtn" data-i="wave" hidden>Sagi numbers</button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
   <nav id="list" aria-label="Saved chats"></nav>
@@ -29,6 +31,7 @@
   <div id="fresh" role="status" hidden><span></span><button></button></div>
   <div id="better" role="status" hidden><span></span><button></button><button class="quiet">Not now</button></div>
   <div id="ring" role="alert" hidden></div>
+  <div id="meetBar" role="status" hidden><span></span><button class="quiet">Open</button><button>Finish</button></div>
   <div id="scroll">
     <section id="welcome">
       <img src="/sagi-logo.svg" alt="Sagi" width="344" height="344">
@@ -199,6 +202,47 @@
   <ul id="appList" class="rows"></ul>
   <button id="appSave" class="quiet" hidden>Save as a table for Excel</button>
 </dialog>
+<dialog id="pMeet" class="sheet" aria-labelledby="meetT">
+  <div class="dhead"><h2 id="meetT">Meeting notes</h2><button id="closeMeet" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div id="meetOff">
+    <p class="hint">Sagi listens to your meeting or class and writes down what is said. At the end you get a summary, the decisions and a to-do list.</p>
+    <label class="sw" id="meetPcRow"><span>Online meeting<small>Also hears the computer, for Teams, Zoom or Meet. Choose your screen and turn on its sound when Windows asks</small></span><input type="checkbox" id="meetPc"></label>
+    <div class="bk" style="margin:18px 0"><button id="meetGo">Start</button></div>
+    <div id="meetOld" class="ask" hidden><span>Your last meeting was not finished.</span><button>Make the notes now</button></div>
+    <p class="hint">Tell the others that you are taking notes. In some places you need their OK. The sound is never saved. Only the words are kept, on this computer.</p>
+  </div>
+  <div id="meetOn" hidden>
+    <p id="meetTime">0:00</p>
+    <p id="meetState" class="hint" role="status"></p>
+    <div id="meetText"></div>
+    <div class="bk"><button id="meetEnd">Finish and make notes</button><button id="meetPause" class="quiet">Pause</button><button id="meetDrop" class="quiet">Stop without notes</button></div>
+    <p class="hint">You can close this panel. Sagi goes on listening.</p>
+  </div>
+</dialog>
+<dialog id="pPhone" class="sheet" aria-labelledby="phoneT">
+  <div class="dhead"><h2 id="phoneT">Sagi on my phone</h2><button id="closePhone" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div id="phoneOff">
+    <p class="hint">Use Sagi from your phone, with the same chats, to-do list and reminders as here. No password is needed: scan a code once. Your computer does the work, so it must be on.</p>
+    <ol class="steps"><li>Your phone and this computer must use the same Wi-Fi.</li><li>Press the button below. If Windows asks about the network, press <b>Allow</b>.</li><li>Scan the code with the camera of your phone.</li></ol>
+    <div class="bk"><button id="phoneGo">Turn on</button></div>
+  </div>
+  <div id="phoneOn" hidden>
+    <p class="hint">Scan this with the camera of your phone. Then add the page to your home screen, so that it opens like an app.</p>
+    <div id="phoneQr"></div>
+    <p class="hint">Anyone with this code can talk to your Sagi at home, so keep it private. Reading works from the phone. Sending, changing and deleting still need your Yes at the computer.</p>
+    <div class="bk"><button id="phoneStop">Turn off</button><button id="phoneNew" class="quiet">Make a new code</button></div>
+    <label class="sw" style="margin-top:20px"><span>Keep this computer awake<small>The screen can turn off, but Sagi stays ready for your phone. Keep a laptop plugged in and open</small></span><input type="checkbox" id="phoneAwake"></label>
+    <section style="border-top:1px solid var(--line);padding-top:18px;margin-top:22px">
+      <h3>Outside your home</h3>
+      <div id="awayNo"><p class="hint">With the free app Tailscale, your phone reaches Sagi from anywhere. Only your own devices can connect, and everything is encrypted.</p>
+        <ol class="steps"><li>Install <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a> on this computer and sign in, for example with Google.</li><li>Install Tailscale on your phone from the app store, and sign in with the same account.</li><li>Press the button. A second code appears.</li></ol><div class="bk"><button id="awayLook" class="quiet">I did this, show the code</button></div></div>
+      <div id="awayYes" hidden><p class="hint">Scan this one to use Sagi from anywhere, also at home. Tailscale must be on, on your phone and here.</p><div id="awayQr"></div></div>
+    </section>
+    <h3 style="margin-top:22px">It does not open?</h3>
+    <ol class="steps"><li>Check that the phone is on the same Wi-Fi, not on mobile data or guest Wi-Fi.</li><li>On Windows, open Settings, Network, your Wi-Fi, and choose <b>Private network</b>.</li><li>Sagi must be open here, or waiting near the clock.</li></ol>
+  </div>
+  <p class="hint">Use the home code only on your own Wi-Fi. On a shared Wi-Fi, other people could read along.</p>
+</dialog>
 <dialog id="pQuick" aria-labelledby="quickT">
   <div class="dhead"><h2 id="quickT">Your text</h2><button id="closeQuick" class="ib" data-i="x" aria-label="Close"></button></div>
   <textarea id="qIn" class="ta" rows="5" aria-label="Your text"></textarea>
@@ -225,6 +269,8 @@
 <script src="/apply.js"></script>
 <script src="/library.js"></script>
 <script src="/quick.js"></script>
+<script src="/meeting.js"></script>
+<script src="/phone.js"></script>
 <script src="/voices.js"></script>
 <script src="/wake.js"></script>
 <script src="/more.js"></script>
