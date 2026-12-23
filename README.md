@@ -65,6 +65,7 @@ Chats, notes, files and voice stay on your computer. When **Web** is on, only th
 |---|---|
 | `www/` | The app: plain HTML, CSS and JavaScript, with no build step |
 | `start.ps1`, `install.ps1` | Windows: local server, reminders, app window and setup |
+| `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
 | `helper/`, `install.sh` | Mac: the same jobs, written in Go. `mac/` holds the built helper |
 | `speak/Speak.cs` | Connects to the speech engine for speaking and listening |
 | `voice/`, `speak/` | Speech engine files for Windows |
@@ -98,6 +99,7 @@ It is built with these projects, which keep their own licenses:
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | Speaking voice | Apache-2.0 |
 | [Whisper](https://github.com/openai/whisper) | Understanding speech | MIT |
 | [purego](https://github.com/ebitengine/purego) | Connects the Mac helper to the speech engine | Apache-2.0 |
+| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Sagi's own window on Windows | Microsoft's BSD-style license |
 | [PDF.js](https://github.com/mozilla/pdf.js) | Reading PDF files | Apache-2.0 |
 | [Marcellus](https://fonts.google.com/specimen/Marcellus) and [Mukta](https://fonts.google.com/specimen/Mukta) | Fonts | OFL-1.1 |
 

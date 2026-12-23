@@ -9,3 +9,9 @@ speak/voices.bin
 data/
 reminders.json
 Sagi backup*.json
+
+# Built on your PC
+/Sagi.exe
+/Microsoft.Web.WebView2.*.dll
+/WebView2Loader.dll
+window-data/
