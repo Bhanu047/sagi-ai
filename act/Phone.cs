@@ -129,7 +129,7 @@ public static class SagiPhone {
     string origin, given, size; int len;
     h.TryGetValue("Origin", out origin); h.TryGetValue("X-Sagi-Key", out given); h.TryGetValue("Content-Length", out size);
     if (first[0] != "POST" || origin != "http://" + host || !Right(from.ToString(), given ?? "")) { No(s, 403); return; }
-    if (!int.TryParse(size, out len) || len < 2 || len > 65536) { No(s, 400); return; }
+    if (!int.TryParse(size, out len) || len < 2 || len > 4194304) { No(s, 400); return; }
     byte[] body = new byte[len]; int have = Math.Min(len, n - end); Array.Copy(b, end, body, 0, have);
     while (have < len) { int k = s.Read(body, have, len - have); if (k <= 0) return; have += k; }
     Dictionary<string, object> q;
@@ -139,7 +139,7 @@ public static class SagiPhone {
     if (first[1] == "/p/send") {
       string text = S(q, "text"), kind = S(q, "kind"), chat = S(q, "chat");
       lock (Lock) {
-        if (text == "" && kind == "" || text.Length > 16000 || kind.Length > 10 || chat.Length > 60 || questions.Count > 5) { No(s, 400); return; }
+        if (text == "" && kind == "" || kind != "sync" && text.Length > 16000 || kind.Length > 10 || chat.Length > 60 || questions.Count > 5) { No(s, 400); return; }
         foreach (string old in answers.Where(x => DateTime.UtcNow - x.Value.at > TimeSpan.FromHours(1)).Select(x => x.Key).ToArray()) answers.Remove(old);
         if (!answers.ContainsKey(id)) { answers[id] = new Answer(); questions.Enqueue(new Dictionary<string, object> { { "id", id }, { "text", text }, { "fresh", S(q, "fresh") == "True" }, { "kind", kind }, { "chat", chat } }); }
       }

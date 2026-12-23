@@ -28,15 +28,29 @@ const Phone = (() => {
   let chat = null;
   // The phone asks for the list of chats, or for one of them, so both show the same.
   function look(m) {
-    let o = null; if (m.kind === 'chats') o = chats().slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t })); else if (m.kind === 'open') { const c = cur?.id === m.chat ? cur : chats().find(c => c.id === m.chat); if (c) o = { id: c.id, title: c.title, m: c.m.filter(x => x.c && !x.live).slice(-40).map(x => x.r === 'user' ? { u: x.c.slice(0, 6000) } : { a: x.c.slice(0, 12000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n'), done: true }) }; }
+    let o = null; if (m.kind === 'sync') { try { o = share(JSON.parse(m.text)); } catch { } } else if (m.kind === 'chats') o = chats().slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t })); else if (m.kind === 'open') { const c = cur?.id === m.chat ? cur : chats().find(c => c.id === m.chat); if (c) o = { id: c.id, title: c.title, m: c.m.filter(x => x.c && !x.live).slice(-40).map(x => x.r === 'user' ? { u: x.c.slice(0, 6000) } : { a: x.c.slice(0, 12000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n'), done: true }) }; }
     post('/phone/out', { id: m.id, text: JSON.stringify(o), done: true }).catch(() => {});
+  }
+  // The iPhone app sends what changed there and gets what changed here. The newer copy of a chat wins. Checked off on one side is
+  // checked off on both, and a task that one side deleted since the last time is deleted on the other.
+  function share(o) {
+    const id = s => /^[A-Za-z0-9]{6,40}$/.test(s), text = (s, n) => String(s ?? '').slice(0, n), took = new Set();
+    for (const c of (o.chats || []).slice(0, 80)) {
+      if (!id(c.id) || !Array.isArray(c.m) || job?.chat.id === c.id) continue; const old = cur?.id === c.id ? cur : get('chat.' + c.id); if (old && old.t >= c.t) continue; took.add(c.id);
+      const l = c.m.slice(-60).map(x => ({ r: x.r === 'user' ? 'user' : 'assistant', c: text(x.c, 20000), ...(x.did ? { note: text(x.did, 500) } : {}) })).filter(x => x.c), mine = old ? old.m.filter(x => x.c) : [], same = mine.slice(-60).every((x, i) => l[i]?.c === x.c);
+      const n = { ...(old || {}), id: c.id, title: text(c.title, 80) || 'From my phone', t: Math.min(+c.t || Date.now(), Date.now()), m: same && mine.length <= 60 ? [...mine, ...l.slice(mine.length)] : l }; if (old) Object.assign(old, n); saveChat(n);
+    }
+    const gone = new Set((o.gone || []).map(String)), had = new Set(set.synced || []), here = new Set(set.tasks.map(t => t.id)); let l = set.tasks.filter(t => !gone.has(t.id));
+    for (const t of (o.tasks || []).slice(0, 500)) { if (!id(t.id) || had.has(t.id) && !here.has(t.id)) continue; const k = l.find(x => x.id === t.id); if (k) k.done ||= !!t.done; else l.push({ id: t.id, text: text(t.text, 200), due: +t.due || 0, done: !!t.done }); }
+    More.tasks(l); set.synced = l.map(t => t.id); saveSet(); list(); if (took.has(cur?.id)) draw(); let size = 0;
+    return { now: Date.now(), tasks: l.map(({ id, text, due, done }) => ({ id, text, due: due || 0, done: !!done })), chats: chats().filter(c => c.t > (+o.since || 0) - 6e4 && !took.has(c.id) && id(c.id)).slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t, m: c.m.filter(x => x.c && !x.live).slice(-60).map(x => ({ r: x.r, c: x.c.slice(0, 20000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n') || (x.note && x.note !== 'signin' ? x.note : '') })) })).filter(c => (size += JSON.stringify(c).length) < 8e5) };
   }
   async function next() {
     let m; if (next.on) return; next.on = true; try { m = await (await post('/phone/next')).json(); } catch { } finally { next.on = false; }
     if (m?.id) { if (m.kind) look(m); else line.push(m); } if (busy1 || job || conv || rec || !line.length) return; m = line.shift(); busy1 = true;
     const out = (o) => post('/phone/out', { id: m.id, chat: chat?.id || '', ...o }).catch(() => {}); let sent = 0, last = '';
     try {
-      const old = m.chat && !m.fresh && (cur?.id === m.chat ? cur : chat?.id === m.chat ? chat : chats().find(c => c.id === m.chat)); if (old && !old.mode) chat = old;
+      const old = m.chat && !m.fresh && (cur?.id === m.chat ? cur : chat?.id === m.chat ? chat : chats().find(c => c.id === m.chat)); if (old && !old.mode) { chat = old; if (chat.m.at(-1)?.r === 'user' && chat.m.at(-1).c === m.text) chat.m.pop(); } // the app has already sent this question with the chat
       else if (m.fresh || !chat || chat.m.length > 40 || Date.now() - chat.t > 432e5) chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: m.text.replace(/\s+/g, ' ').slice(0, 60), m: [], t: Date.now() };
       const say1 = a => { const t = (a.acts || []).filter(x => x.line).map(x => x.line).join('\n'), k = t + '\u0001' + a.c; if (Date.now() - sent < 350 || k === last) return; sent = Date.now(); last = k; out({ text: a.c, did: t || a.wait || '', done: false }); };
       const a = await send(m.text, false, { chat, local: true, aloud: false, on: say1, note: '\n\nThis message comes from the owner\'s phone, at home. Keep the answer short, because the screen is small. You still work on the computer: opening apps or websites happens there, not on the phone.' });

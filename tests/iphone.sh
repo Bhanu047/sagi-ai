@@ -1,0 +1,25 @@
+#!/bin/bash
+# Builds the iPhone app, tries it in a simulator with the real Qwen, and makes the install file. Runs on a Mac.
+set -euo pipefail; cd "$(dirname "$0")/../ios"
+ENGINE=b12939; mkdir -p Frameworks
+if [ ! -d Frameworks/llama.xcframework ]; then curl -fsSL -o /tmp/engine.zip "https://github.com/ggml-org/llama.cpp/releases/download/$ENGINE/llama-$ENGINE-xcframework.zip"; echo "engine $(shasum -a 256 /tmp/engine.zip)"; rm -rf /tmp/engine; unzip -q /tmp/engine.zip -d /tmp/engine; mv "$(find /tmp/engine -name llama.xcframework -type d | head -1)" Frameworks/; fi
+which xcodegen > /dev/null || brew install -q xcodegen; xcodegen -q
+xcodebuild -version | head -1
+build() { xcodebuild -project Sagi.xcodeproj -scheme Sagi -configuration Release -derivedDataPath /tmp/dd "$@" > /tmp/build.log 2>&1 || { grep -E "error:|error " /tmp/build.log | sort -u | head -40; tail -5 /tmp/build.log; exit 1; }; }
+if [ "${1:-}" != ipa ]; then
+  build -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO; echo "built for the simulator"
+  M=/tmp/qwen.gguf; [ -f $M ] || curl -fsSL -o $M https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf; shasum -a 256 $M
+  D=$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE "[0-9A-F-]{36}" | head -1); xcrun simctl list devices available | grep "$D"; xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" > /dev/null
+  A=/tmp/dd/Build/Products/Release-iphonesimulator/Sagi.app; xcrun simctl install "$D" $A; B=com.bhanuvejendla.sagi
+  shot() { xcrun simctl io "$D" screenshot "/tmp/$1.png" > /dev/null 2>&1; sips -Z 1100 -s format jpeg "/tmp/$1.png" --out "/tmp/$1.jpg" > /dev/null; echo "IMG-BEGIN $1"; base64 -i "/tmp/$1.jpg" | fold -w 2000 | sed 's/^/IMG:/'; echo "IMG-END"; }
+  xcrun simctl launch "$D" $B > /dev/null; sleep 5; shot first; xcrun simctl terminate "$D" $B
+  export SIMCTL_CHILD_SAGI_MODEL=$M SIMCTL_CHILD_SAGI_TEST='Hi, who are you?|What is the capital of France?|and of Italy?|Remind me in 20 minutes to check the oven|NEW|put buy milk on my list|tomorrow at 9 am i have to call the bank, remind me|what do i have to do?|NEW|Will it rain tomorrow?|NEW|What is the latest news about India?|NEW|Fix the English: i am go to office tomorow|NEW|నాకు ఒక చిన్న కథ చెప్పు'
+  [ -z "${SAGI_PAIR:-}" ] || export SIMCTL_CHILD_SAGI_PAIR="$SAGI_PAIR"
+  xcrun simctl launch --console-pty "$D" $B > /tmp/app.log 2>&1 & 
+  for i in $(seq 240); do sleep 5; grep -q "TEST over" /tmp/app.log && break; pgrep -f "Sagi.app/Sagi" > /dev/null || { echo "THE APP STOPPED"; tail -20 /tmp/app.log; exit 1; }; done; grep -a -A1 "^TEST" /tmp/app.log | grep -v "^--"; shot chat
+  unset SIMCTL_CHILD_SAGI_TEST SIMCTL_CHILD_SAGI_PAIR; xcrun simctl terminate "$D" $B || true; xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot home
+  for s in chats list settings; do xcrun simctl terminate "$D" $B || true; SIMCTL_CHILD_SAGI_SHEET=$s xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot $s; done
+  grep -q "TEST over" /tmp/app.log
+fi
+build -destination 'generic/platform=iOS' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+rm -rf /tmp/ipa; mkdir -p /tmp/ipa/Payload; cp -R /tmp/dd/Build/Products/Release-iphoneos/Sagi.app /tmp/ipa/Payload/; (cd /tmp/ipa && zip -qry Sagi-iPhone.ipa Payload); ls -la /tmp/ipa/Sagi-iPhone.ipa; ls /tmp/ipa/Payload/Sagi.app

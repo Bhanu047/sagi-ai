@@ -188,7 +188,7 @@ func servePhone(w http.ResponseWriter, r *http.Request) {
 		plain(w, 403, "")
 		return
 	}
-	b, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	b, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
 	var q struct {
 		question
 		N int `json:"n"`
@@ -202,7 +202,7 @@ func servePhone(w http.ResponseWriter, r *http.Request) {
 	case "/p/send":
 		phoneMu.Lock()
 		defer phoneMu.Unlock()
-		if q.Text == "" && q.Kind == "" || len(q.Text) > 32000 || len(q.Kind) > 10 || len(q.Chat) > 60 || len(questions) > 5 {
+		if q.Text == "" && q.Kind == "" || q.Kind != "sync" && len(q.Text) > 32000 || len(q.Kind) > 10 || len(q.Chat) > 60 || len(questions) > 5 {
 			plain(w, 400, "")
 			return
 		}

@@ -24,3 +24,6 @@ speak/te.onnx
 voice/*.part
 speak/*.part
 mac/SagiWindow
+ios/Frameworks/
+ios/Sagi.xcodeproj/
+ios/Sagi/Info.plist
