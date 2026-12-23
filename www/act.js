@@ -241,8 +241,9 @@ const Act = (() => {
       for (const [k, label, value, big] of p.fields || []) { const l = el('label', 'cf', label), i = el(big ? 'textarea' : 'input'); if (big) i.rows = Math.min(12, Math.max(4, Math.ceil(value.length / 65) + value.split('\n').length)); i.value = value; get[k] = i; l.append(i); c.append(l); }
       const err = el('p', 'err'), b = el('div', 'cb'), y = el('button', 'yes', p.yes), n = el('button', 'quiet', 'No'); n.type = 'button'; err.hidden = true;
       n.onclick = () => end(null);
-      // Only a real click or key press counts.
-      c.onsubmit = e => { e.preventDefault(); if (!e.isTrusted) return; const v = vals(), bad = 'account' in get && !v.account ? 'Choose which email to use.' : p.check?.(v); if (bad) { err.textContent = bad; err.hidden = false; return; } end(v); };
+      // Only a real press of the Yes button counts. Enter in a text box, or a script, does nothing.
+      c.onsubmit = e => e.preventDefault(); y.type = 'button';
+      y.onclick = e => { if (!e.isTrusted) return; const v = vals(), bad = 'account' in get && !v.account ? 'Choose which email to use.' : p.check?.(v); if (bad) { err.textContent = bad; err.hidden = false; return; } end(v); };
       b.append(y, n); c.append(err, b);
       signal.addEventListener('abort', stop); if (signal.aborted) return stop();
       asking = c; cards.set(m, c); show(c); if (!conv) c.scrollIntoView({ block: 'nearest' });

@@ -286,16 +286,21 @@ public static class SagiAct {
   class Reply { public string Text = ""; public List<byte[]> Data = new List<byte[]>(); }
 
   class Imap : IDisposable {
-    readonly TcpClient tcp = new TcpClient();
+    readonly TcpClient tcp;
     readonly SslStream s;
     readonly byte[] buf = new byte[16384];
     int have, at, tag;
 
     public Imap(string server) {
       string[] p = server.Split(':');
-      try {
-        if (!tcp.ConnectAsync(p[0], int.Parse(p[1])).Wait(12000)) throw new Exception();
-      } catch { throw new Exception("I could not reach " + p[0] + ". Check your internet connection."); }
+      IPAddress[] all = new IPAddress[0];
+      try { all = Dns.GetHostAddresses(p[0]); } catch { }
+      foreach (IPAddress ip in all.OrderBy(x => x.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)) {
+        TcpClient t = new TcpClient(ip.AddressFamily);
+        try { if (t.ConnectAsync(ip, int.Parse(p[1])).Wait(8000)) { tcp = t; break; } } catch { }
+        t.Close();
+      }
+      if (tcp == null) throw new Exception("I could not reach " + p[0] + ". Check your internet connection.");
       tcp.ReceiveTimeout = tcp.SendTimeout = 30000;
       s = new SslStream(tcp.GetStream());
       s.AuthenticateAsClient(p[0], null, SslProtocols.Tls12, false);
