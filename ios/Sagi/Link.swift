@@ -4,7 +4,11 @@ import Foundation
 @MainActor final class Link: ObservableObject {
   @Published var state = "", online = false; let store: Store; private var busy = false; init(_ s: Store) { store = s }
   var paired: Bool { !store.settings.pcKey.isEmpty }
-  struct Answer: Decodable { var n: Int; var text: String; var did: String; var done: Bool; var chat: String? }
+  struct Question: Decodable, Equatable { var q: String; var rows: [[String]]; var yes: String }
+  struct Answer: Decodable { var n: Int; var text: String; var did: String; var done: Bool; var chat: String?; var ask: Question? }
+  @Published var question: Question?; private var asked = ""
+  /// The computer asks before it does something. Yes or No goes back to it.
+  func reply(_ yes: Bool) { question = nil; let id = asked; Task { _ = try? await ask(["kind": yes ? "yes" : "no", "chat": id]) } }
   enum Trouble: LocalizedError { case away, code; var errorDescription: String? { self == .away ? "I cannot reach your computer. Is it on, with Sagi open, and on the same Wi-Fi?" : "This code does not work any more. Scan the new one in Sagi on your computer." } }
 
   /// http://192.168.1.5:8766/#k=...
@@ -18,7 +22,7 @@ import Foundation
   }
   func ask(_ b: [String: Any], first: Double = 30, show: ((Answer) -> Void)? = nil) async throws -> Answer {
     var b = b; let id = newId() + "0"; b["id"] = id; if b["text"] == nil { b["text"] = "" }; _ = try await post("/p/send", b, wait: 6); var n = 0; let t0 = Date()
-    while true { let a = try JSONDecoder().decode(Answer.self, from: try await post("/p/read", ["id": id, "n": n], wait: 32)); if a.n > n { n = a.n; show?(a) }; if a.done { return a }; if n == 0, Date().timeIntervalSince(t0) > first { throw Trouble.away }; try Task.checkCancellation() }
+    while true { let a = try JSONDecoder().decode(Answer.self, from: try await post("/p/read", ["id": id, "n": n], wait: 32)); if a.n > n { n = a.n; show?(a); if show != nil { asked = id; question = a.done ? nil : a.ask } }; if a.done { return a }; if n == 0, Date().timeIntervalSince(t0) > first { throw Trouble.away }; try Task.checkCancellation() }
   }
 
   /// Both sides send what changed since the last time. The newer copy of a chat wins; a task that one side deleted is deleted on the other.

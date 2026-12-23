@@ -19,6 +19,7 @@ struct Root: View {
     }.background(Color.night.ignoresSafeArea()).foregroundStyle(Color(white: 0.95))
     .sheet(item: $sheet) { s in Group { switch s { case .chats: Chats(); case .list: Todos(); case .settings: Prefs() } }.environmentObject(me).environmentObject(store).environmentObject(download).environmentObject(link).environmentObject(voice).preferredColorScheme(.dark).tint(.gold) }
     .fullScreenCover(isPresented: Binding(get: { me.talking }, set: { if !$0 { me.endTalk() } })) { Talk().environmentObject(me).environmentObject(voice) }
+    .alert(link.question?.q ?? "", isPresented: Binding(get: { link.question != nil }, set: { _ in })) { Button(link.question?.yes ?? "Yes") { link.reply(true) }; Button("No", role: .cancel) { link.reply(false) } } message: { Text((link.question?.rows ?? []).map { $0.joined(separator: ": ") }.joined(separator: "\n")) }
     .onReceive(NotificationCenter.default.publisher(for: .talk)) { _ in if Me.talkSoon { Me.talkSoon = false; me.talk() } }
     .task { let e = ProcessInfo.processInfo.environment; if let s = e["SAGI_SHEET"] { sheet = Page(rawValue: s) }; await Check.run(me) }
   }

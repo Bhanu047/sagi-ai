@@ -2,7 +2,12 @@
 # Builds the iPhone app, tries it in a simulator with the real Qwen, and makes the install file. Runs on a Mac.
 set -euo pipefail; cd "$(dirname "$0")/../ios"
 ENGINE=b12939; mkdir -p Frameworks
-if [ ! -d Frameworks/llama.xcframework ]; then curl -fsSL -o /tmp/engine.zip "https://github.com/ggml-org/llama.cpp/releases/download/$ENGINE/llama-$ENGINE-xcframework.zip"; echo "engine $(shasum -a 256 /tmp/engine.zip)"; rm -rf /tmp/engine; unzip -q /tmp/engine.zip -d /tmp/engine; mv "$(find /tmp/engine -name llama.xcframework -type d | head -1)" Frameworks/; fi
+# The engine, built from a fixed version. The ready-made file has no part for the simulator.
+if [ ! -d Frameworks/llama.xcframework ]; then
+  git clone -q --depth 1 --branch $ENGINE https://github.com/ggml-org/llama.cpp /tmp/engine
+  (cd /tmp/engine && ./build-xcframework.sh ios-sim ios-device > /tmp/engine.log 2>&1) || { tail -30 /tmp/engine.log; exit 1; }
+  cp -R /tmp/engine/build-apple/llama.xcframework Frameworks/; echo "engine built"
+fi
 which xcodegen > /dev/null || brew install -q xcodegen; xcodegen -q
 xcodebuild -version | head -1
 build() { xcodebuild -project Sagi.xcodeproj -scheme Sagi -configuration Release -derivedDataPath /tmp/dd "$@" > /tmp/build.log 2>&1 || { grep -E "error:|error " /tmp/build.log | sort -u | head -40; tail -5 /tmp/build.log; exit 1; }; }
