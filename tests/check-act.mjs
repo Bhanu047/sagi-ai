@@ -35,6 +35,13 @@ await step('a link does not lead into a protected place', async () => {
 });
 await step('main folders cannot be deleted or moved', async () => { for (const p of ['Documents', '~', 'Desktop']) await no('trash', { path: p }, /main folders/); await no('move', { path: 'Documents', to: 'Documents2' }, /main folders/); });
 await step('only real website addresses are opened', async () => { for (const u of ['file:///C:/Windows/win.ini', 'javascript:alert(1)', 'calculator:', 'C:\\Windows']) await no('web', { url: u }, /not a website/); });
+if (WIN) for (const [b, exe] of [['Firefox', 'firefox.exe'], ['Chrome', 'chrome.exe'], ['Edge', 'msedge.exe']]) await step('a website opens in ' + b, async () => {
+  assert.equal((await ok('web', { url: 'https://example.com/?sagi=' + b, browser: b })).j.name.toLowerCase(), exe);
+  const { execFileSync } = await import('node:child_process'); let seen = '';
+  for (let i = 0; i < 10 && !seen.includes('sagi=' + b); i++) { await new Promise(r => setTimeout(r, 500)); seen = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process | Where-Object Name -eq '${exe}').CommandLine`]).toString(); }
+  assert.ok(seen.includes('sagi=' + b), 'the browser did not get the address: ' + seen.slice(0, 300));
+});
+await step('a browser that is not there gives a clear message', () => no('web', { url: 'https://example.com', browser: 'Vivaldi' }, /could not find Vivaldi/i));
 if (process.platform !== 'linux') await step('an unknown app gives a clear message', () => no('app', { name: 'No Such App 123' }, /could not find an app/));
 await step('delete goes to the bin', async () => { await ok('trash', { path: 'Documents/' + t }); assert.ok(!fs.existsSync(path.join(docs, t))); });
 

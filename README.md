@@ -15,15 +15,19 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 ## What Sagi can do
 
 - Chat, with saved and searchable chats
-- Say "Hey Sagi" to start talking (turn it on in settings)
+- Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
 - Remember notes about you, and ask before saving new ones
 - Keep a to-do list and show reminders
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
+- Say "Good morning" for a short summary of your day: weather, calendar, to-do list and new email
+- Read your Google Calendar, and prepare new events
+- Look at your screen and explain what is on it, after your Yes
+- Find what you talked about in older chats
 - Search the web, read a website for you, and check the weather
 - Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
-- Find, read, open, make, move and delete files, and open apps and websites
+- Find, read, open, make, move and delete files, and open apps and websites, in the browser you name
 - Save answers as Word or PDF
 
 ## Install

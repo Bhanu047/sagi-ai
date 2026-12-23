@@ -39,7 +39,7 @@ public static class SagiAct {
       case "find": return Out(Find(S(a, "words"), S(a, "folder")));
       case "read": return Read(Resolve(S(a, "path")));
       case "open": return Open(Resolve(S(a, "path")));
-      case "web": return Web(S(a, "url"));
+      case "web": return Web(S(a, "url"), S(a, "browser"));
       case "write": return Write(Resolve(S(a, "path")), Convert.FromBase64String(S(a, "data")), S(a, "replace") == "True");
       case "move": return Move(Resolve(S(a, "path")), Resolve(S(a, "to")));
       case "trash": { string p = Resolve(S(a, "path")); Own(p); Bin(p); return Ok(p); }
@@ -218,9 +218,29 @@ public static class SagiAct {
     if (Directory.Exists(p)) Process.Start("explorer.exe", "\"" + p + "\""); else Process.Start(new ProcessStartInfo(p) { UseShellExecute = true });
     return Ok(p);
   }
-  static byte[] Web(string url) {
+  // Finds an installed browser by name, the way Windows itself keeps them.
+  static string Browser(string name) {
+    string exe = (name.ToLowerInvariant() == "edge" ? "msedge" : name.ToLowerInvariant()) + ".exe";
+    if (!Regex.IsMatch(exe, "^(brave|chrome|msedge|firefox|opera|vivaldi)\\.exe$")) return null;
+    foreach (RegistryKey root in new[] { Registry.CurrentUser, Registry.LocalMachine }) {
+      foreach (string where in new[] { @"Software\Microsoft\Windows\CurrentVersion\App Paths\" + exe, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\" + exe })
+        using (RegistryKey k = root.OpenSubKey(where)) { string p = k == null ? null : (k.GetValue("") as string ?? "").Trim('"'); if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p; }
+      using (RegistryKey all = root.OpenSubKey(@"Software\Clients\StartMenuInternet")) {
+        if (all != null) foreach (string n in all.GetSubKeyNames())
+          using (RegistryKey k = all.OpenSubKey(n + @"\shell\open\command")) { string p = k == null ? null : (k.GetValue("") as string ?? "").Trim().Trim('"'); if (!string.IsNullOrEmpty(p) && Path.GetFileName(p).ToLowerInvariant() == exe && File.Exists(p)) return p; }
+      }
+    }
+    return null;
+  }
+  static byte[] Web(string url, string browser) {
     Uri u;
     if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("That is not a website address.");
+    if (!string.IsNullOrEmpty(browser)) {
+      string exe = Browser(browser);
+      if (exe == null) throw new Exception("I could not find " + browser + " on this computer.");
+      Process.Start(new ProcessStartInfo(exe, "\"" + u.AbsoluteUri.Replace("\"", "%22") + "\"") { UseShellExecute = false });
+      return Out(new { ok = true, name = Path.GetFileName(exe) });
+    }
     Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
     return Out(new { ok = true });
   }

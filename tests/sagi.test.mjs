@@ -106,6 +106,14 @@ test('an AI that says it cannot go online is noticed', () => {
   for (const t of ['The capital of France is Paris.', 'You cannot check in online after 5.', 'I could not find that file.', 'You can search the web for more.']) assert.ok(!Act.gaveUp(t), t);
 });
 
+test('a browser that the owner names is used', () => {
+  for (const [t, b] of [['open brave browser and open cartoon network website', 'Brave'], ['open cartoon network in brave', 'Brave'], ['Open youtube on Google Chrome', 'Chrome'], ['open microsoft edge and go to bbc.com', 'Edge'], ['Brave Browser', 'Brave'], ['firefox', 'Firefox'], ['open youtube', ''], ['open the edge of tomorrow page', ''], ['brave people of India', '']]) assert.equal(Act.browser(t), b, t);
+});
+test('a promise without any action is noticed', () => {
+  for (const t of ['Let me try opening it one more time. Please wait a moment while I open https://www.cartoonnetwork.com in your current Brave tab.', "I'll open that for you now.", 'I will search for it.']) assert.ok(Act.promised(t), t);
+  for (const t of ['The capital of France is Paris.', 'Opened cartoonnetwork.com in Brave.', 'Should I open it?', 'Let me know if you need more.', 'You can open the file yourself.']) assert.ok(!Act.promised(t), t);
+});
+
 const Cal = vm.runInNewContext(read('cal.js') + ';Cal', { Intl, Date, Math });
 const ics = (...e) => 'BEGIN:VCALENDAR\r\n' + e.map(x => 'BEGIN:VEVENT\r\n' + x.join('\r\n') + '\r\nEND:VEVENT\r\n').join('') + 'END:VCALENDAR';
 const on = (cal, a, b) => [...Cal.between(Cal.parse(cal), Date.parse(a), Date.parse(b))].map(e => e.title + ' ' + e.start.toISOString().slice(0, 16));

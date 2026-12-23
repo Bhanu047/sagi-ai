@@ -24,7 +24,7 @@ import (
 )
 
 type actIn struct {
-	Path, To, Words, Folder, URL, Name, Data               string
+	Path, To, Words, Folder, URL, Name, Data, Browser      string
 	Replace, Unread                                        bool
 	Email, Kind, Password, Imap, SMTP, From, Subject, Body string
 	Reply                                                  string
@@ -347,6 +347,13 @@ func act(op string, body []byte) ([]byte, error) {
 		u, err := url.Parse(a.URL)
 		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 			return nil, errors.New("That is not a website address.")
+		}
+		if a.Browser != "" {
+			app := map[string]string{"brave": "Brave Browser", "chrome": "Google Chrome", "edge": "Microsoft Edge", "firefox": "Firefox", "opera": "Opera", "vivaldi": "Vivaldi", "safari": "Safari"}[strings.ToLower(a.Browser)]
+			if app == "" || launch("-a", app, u.String()) != nil {
+				return nil, fmt.Errorf("I could not find %s on this computer.", a.Browser)
+			}
+			return json.Marshal(map[string]any{"ok": true, "name": app})
 		}
 		if launch(u.String()) != nil {
 			return nil, errors.New("Your Mac could not open it.")

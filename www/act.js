@@ -130,7 +130,7 @@ const Act = (() => {
     open_app: {
       about: 'Start an app that is installed on this computer, by its name.',
       args: { name: str('For example Word, Chrome, Spotify or Calculator') }, must: ['name'],
-      async plan(a) { const n = need(a.name, 'name'); return { ask: 'Open this app?', rows: [['App', n]], yes: 'Yes, open it', safe: true, doing: 'Opening ' + n + '...', done: 'Opened ' + n, run: async () => 'Opened ' + (await json('app', { name: n })).name + '.' }; }
+      async plan(a) { const n = need(a.name, 'name'); return { ask: 'Open this app?', rows: [['App', n]], yes: 'Yes, open it', safe: true, doing: 'Opening ' + n + '...', done: 'Opened ' + n, run: async () => 'Opened ' + (await json('app', { name: n })).name + '.' + (browser(n) ? ' If the owner also wants a website in it, call open_website now with browser ' + browser(n) + '.' : '') }; }
     },
     read_website: {
       about: 'Read the text of a web page, to answer questions about it, sum it up or give feedback. Use this whenever the owner asks what is on a website.',
@@ -143,11 +143,11 @@ const Act = (() => {
       }
     },
     open_website: {
-      about: 'Open a website in the owner\'s browser.',
-      args: { url: str('The full address, starting with https://') }, must: ['url'],
-      async plan(a) {
-        const u = site(a.url);
-        return { ask: 'Open this website?', rows: [['Address', u.href]], yes: 'Yes, open it', doing: 'Opening...', done: 'Opened ' + u.hostname, run: async () => { await call('web', { url: u.href }); return 'Opened in the browser. Tell the owner in one short sentence. If they want to know what the page says, use read_website.'; } };
+      about: 'Open a website for the owner, in one step. It also starts the browser, so do not call open_app first. You know the address of well-known websites.',
+      args: { url: str('The full address, starting with https://'), browser: str('Only if the owner named one: Brave, Chrome, Edge, Firefox, Opera, Vivaldi or Safari') }, must: ['url'],
+      async plan(a, x) {
+        const u = site(a.url), b = browser(a.browser || '') || browser(x.text), at = b ? ' in ' + b : '';
+        return { ask: 'Open this website?', rows: [['Address', u.href], b && ['Browser', b]], yes: 'Yes, open it', doing: 'Opening...', done: 'Opened ' + u.hostname + at, run: async () => { await call('web', { url: u.href, browser: b }); return 'Opened' + (at || ' in the browser') + '. Tell the owner in one short sentence. If they want to know what the page says, use read_website.'; } };
       }
     },
     create_file: {
@@ -248,6 +248,11 @@ const Act = (() => {
     (accounts.length ? 'Connected email: ' + accounts.map(a => a.email + (a.kind === 'outlook' ? ' (Outlook: you can only prepare new emails)' : '')).join(', ') + '.' : 'No email is connected yet. The owner can add one under Email in the sidebar.');
 
   const gaveUp = t => /(?:can(?:no|')t|cannot|unable to|not able to|do(?:n't| not) have|no)\b[^.!?\n]{0,60}\b(?:search|browse|access|look up|check)?\b[^.!?\n]{0,40}\b(?:the (?:live )?(?:internet|web)|real[- ]time|live (?:internet|news|data|websites|information)|current (?:news|events|data)|up[- ]to[- ]date)|training data|knowledge cut[- ]?off/i.test(t);
+
+  // The browser that the owner named, or ''.
+  const browser = t => ({ brave: 'Brave', chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', opera: 'Opera', vivaldi: 'Vivaldi', safari: 'Safari' })[(/^\W*(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)(?: browser)?\W*$/i.exec(t) || /\b(?:in|on|with|using|use|to)\s+(?:the |my )?(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)\b(?! (?:of|people|music|house|singer|park|trip)\b)/i.exec(t) || /\b(?:open|start|launch)\s+(?:up |the |my )*(?:google |microsoft |mozilla )?(brave|chrome|edge|firefox|opera|vivaldi|safari)\b(?! (?:of|people|music|house|singer|park|trip)\b)/i.exec(t) || /\b(brave|chrome|edge|firefox|opera|vivaldi|safari) browser\b/i.exec(t) || [])[1]?.toLowerCase()] || '';
+  // "Let me open it, please wait" without doing anything.
+  const promised = t => t.length < 900 && /\b(?:let me|i(?:'|\u2019)?ll|i will|i(?:'|\u2019)?m going to|i am going to)\s+(?:now\s+)?(?:try|open|start|launch|search|look|check|find|read)\b|\bplease wait\b|\b(?:just )?(?:a|one) moment (?:while|please)\b/i.test(t) && !/\?\s*$/.test(t);
 
   const readable = () => accounts.filter(a => a.kind !== 'outlook');
   // The newest unread emails of one account, for the morning summary.
@@ -350,5 +355,5 @@ const Act = (() => {
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => start(b.dataset.go, true); }); document.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => start(b.dataset.put); });
     document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const t = $('wText').value.trim(); if (!t) { toast('Paste or type your text first.'); return $('wText').focus(); } const k = b.dataset.w; $('wText').value = ''; start((k === 'to' ? 'Translate this text to ' + $('wLang').value + '. Give only the translation' : WRITE[k]) + ':\n\n' + t, true); }; });
   }
-  return { kit: { call, json, str, need, OUTSIDE }, readable, unread, tools, about, gaveUp, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
+  return { kit: { call, json, str, need, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, browser, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
 })();

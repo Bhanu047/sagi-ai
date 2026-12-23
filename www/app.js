@@ -120,6 +120,8 @@ async function send(text,spoken){
   for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(done){eat(buf);break}}}
   // Small AIs sometimes say they cannot go online, although they can. Then search anyway.
   if(!calls.length&&tools&&!a.acts&&Act.gaveUp(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
+  // Or they promise to do something and then do nothing. Then ask once more, so that it really happens.
+  if(!calls.length&&tools&&!a.acts&&!round&&Act.promised(a.c)){messages.push({role:'assistant',content:part},{role:'user',content:'(From the Sagi app, not typed by the owner) You promised something but did not call a tool, so nothing happened. If a tool can do what the owner asked, call it now. If not, say so in one short sentence.'});a.c='';said=0;hush();continue}
   if(!calls.length||round>=8)break;
   // The AI asked to do something. Act shows a card, does it after a Yes, and the result goes back to the AI.
   speakNew(true);calls.length=Math.min(calls.length,6);messages.push({role:'assistant',content:part,tool_calls:calls});
