@@ -38,7 +38,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;bac
 #scroll{flex:1;overflow:auto;padding:0 24px;scrollbar-width:thin}
 #welcome{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 0 24px}
 #welcome img{display:block;flex:none;max-width:86vw;height:auto}
-[data-theme=dark] #welcome{background:radial-gradient(300px 300px at 50% 196px,#ecc96a2b 50%,#ecc96a00)}[data-theme=dark] #welcome img{background:#f6f5ee;border-radius:50%}
+[data-theme=dark] #welcome img{box-sizing:content-box;padding:20px;margin:-20px;border-radius:50%;background:radial-gradient(closest-side,#f6f5ee calc(100% - 20.5px),#ecc96a66 calc(100% - 19.5px),#ecc96a30 calc(100% - 14px),#ecc96a10 calc(100% - 7px),#ecc96a00)}
 h1{font:400 40px/1.15 var(--display);margin:16px 0 20px;text-wrap:balance}
 #today{color:var(--mute);margin:-12px 0 20px;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--gold)}#today:hover{color:var(--ink)}
 .starts,.jb{display:grid;gap:12px;grid-template-columns:1fr 1fr;width:min(640px,100%)}
@@ -141,3 +141,5 @@ background:repeating-radial-gradient(circle at 50% 36%,#ffffff07 0 1px,#0000 1px
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 #better[hidden],#fresh[hidden]{display:none}#better .quiet{padding:6px 10px}#extras .sw{cursor:default}#extras .sw button{flex:none;background:var(--bubble);color:var(--on);font-weight:600;border-radius:10px;padding:8px 16px}#fresh:not([hidden])~#better{display:none}
+/* Dark: a soft blue light behind the whole page and a thin gold rim on the logo. Both fade out before any edge. */
+[data-theme=dark] main,[data-theme=dark].own main{background:radial-gradient(46% 58% at 50% 34%,#3b429a4d,#3b429a26 45%,#3b429a00)}
