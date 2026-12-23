@@ -4,13 +4,12 @@ import SwiftUI
 @main struct SagiApp: App {
   @StateObject private var me = Me()
   @Environment(\.scenePhase) private var phase
-  var body: some Scene { WindowGroup { Root().environmentObject(me).environmentObject(me.store).environmentObject(me.voice).environmentObject(me.download).environmentObject(me.link).preferredColorScheme(.dark).tint(.gold)
+  var body: some Scene { WindowGroup { Root().environmentObject(me).environmentObject(me.store).environmentObject(me.voice).environmentObject(me.download).environmentObject(me.link).environmentObject(me.voice.mouth).tint(.gold)
     .onChange(of: phase) { _, p in if p == .active { me.wake() } else if p == .background { me.rest() } } } }
 }
 struct TalkToSagi: AppIntent { static var title: LocalizedStringResource = "Talk to Sagi"; static var openAppWhenRun = true; @MainActor func perform() async throws -> some IntentResult { Me.talkSoon = true; NotificationCenter.default.post(name: .talk, object: nil); return .result() } }
 struct Shortcuts: AppShortcutsProvider { static var appShortcuts: [AppShortcut] { AppShortcut(intent: TalkToSagi(), phrases: ["Talk to \(.applicationName)", "Hey \(.applicationName)", "Open \(.applicationName)"], shortTitle: "Talk to Sagi", systemImageName: "waveform") } }
 extension Notification.Name { static let talk = Notification.Name("talk") }
-extension Color { static let gold = Color(red: 0.86, green: 0.70, blue: 0.33), night = Color(red: 0.078, green: 0.09, blue: 0.227), ink = Color(red: 0.11, green: 0.122, blue: 0.267), card = Color.white.opacity(0.09), soft = Color(red: 0.76, green: 0.78, blue: 0.90) }
 
 /// The conversation: what is on the screen, who is answering, and hands-free talking.
 @MainActor final class Me: ObservableObject {
@@ -25,13 +24,15 @@ extension Color { static let gold = Color(red: 0.86, green: 0.70, blue: 0.33), n
   func listenForName() { ear?.cancel(); ear = nil; guard store.settings.hey == true, download.ready, UIApplication.shared.applicationState == .active, !talking, !busy, !voice.speaking else { return }
     ear = Task { if let rest = await voice.waitForName(store.settings.language), !Task.isCancelled { ear = nil; talk(first: rest) } } }
   func deaf() { if ear != nil { ear?.cancel(); ear = nil; voice.stop() } }
-  func wake() { agent.brain.paused = false; listenForName(); if download.ready { _ = load() }; store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }
+  func wake() { agent.brain.paused = false; listenForName(); if download.ready { _ = load() }; if voice.mouth.ready { voice.own.warm() }; store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }
   /// Sagi keeps its AI ready while the phone has room for it, so coming back is quick. The memory warning above frees it.
   func rest() { deaf(); endTalk(); agent.brain.paused = true }
   @discardableResult func load() -> Task<Void, Error> { if let l = loading { return l }; let b = agent.brain; let s = agent.system(); let t = Task { try await b.load(Download.file.path); await b.warm(s) }; loading = t; return t }
   func fresh() { stop(); chat = Chat(id: newId(), title: "", t: 0, m: []) }
   func open(_ c: Chat) { stop(); chat = c }
   func delete(_ id: String) { if chat.id == id { fresh() }; store.remove(id); if link.paired { Task { await link.sync() } } }
+  /// Interrupt while Sagi is thinking: the answer stops, the conversation goes on.
+  func stopThinking() { agent.brain.stop() }
   func stop() { agent.brain.stop(); work?.cancel(); voice.hush() }
 
   func send(_ said: String, spoken: Bool = false) async {
@@ -53,13 +54,13 @@ extension Color { static let gold = Color(red: 0.86, green: 0.70, blue: 0.33), n
   func start(_ t: String) { work = Task { await send(t) } }
 
   // ---- hands-free: listen, answer, listen again
-  func talk(first said: String = "") { if talking { return }; deaf(); stop(); talking = true; work = Task { var quiet = 0, first = said
+  func talk(first said: String = "") { if talking { return }; deaf(); stop(); talking = true; voice.calling = true; work = Task { var quiet = 0, first = said
     while talking, !Task.isCancelled { talkState = "Listening"
       do { let s = first.count > 3 ? first : try await voice.listen(store.settings.language); first = ""; if !talking { break }; if s.isEmpty { quiet += 1; if quiet > 1 { break }; continue }; quiet = 0
         if s.lowercased().range(of: #"^(ok(ay)?[, ]+|thank(s| you)[, ]+)*(good ?)?(bye|by|buy|stop|goodbye)( bye)?[, ]*(s[ao]\w{0,3}g\w{0,3})?[.! ]*$"#, options: .regularExpression) != nil { talkState = "Goodbye"; await speak("Bye" + (store.settings.name.isEmpty ? "" : " " + store.settings.name) + ". Talk to you soon."); break }
         talkState = "Thinking"; await send(s, spoken: true); if !talking { break }; talkState = "Speaking"; while voice.speaking, talking { try await Task.sleep(for: .milliseconds(120)) }
       } catch is CancellationError { break } catch { note = error.localizedDescription; break } }
-    talking = false; voice.stop(); listenForName() } }
+    talking = false; voice.calling = false; voice.stop(); listenForName() } }
   private func speak(_ s: String) async { voice.say(s, store.settings.voice); while voice.speaking, talking { try? await Task.sleep(for: .milliseconds(120)) } }
   /// Speaks an answer. Sagi must not hear itself, so it waits for its name again only afterwards.
   func sayIt(_ s: String) { deaf(); voice.say(s, store.settings.voice) { Task { @MainActor in self.listenForName() } } }

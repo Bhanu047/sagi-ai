@@ -13,11 +13,11 @@ jobs:
         with: { persist-credentials: false }
       - id: engine
         uses: actions/cache/restore@v4
-        with: { path: ios/Frameworks, key: 'engine-b12939-${{ matrix.os }}' }
+        with: { path: ios/Frameworks, key: 'engine-b12939-v113-${{ matrix.os }}' }
       - run: tests/iphone.sh engine
       - if: steps.engine.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
-        with: { path: ios/Frameworks, key: 'engine-b12939-${{ matrix.os }}' }
+        with: { path: ios/Frameworks, key: 'engine-b12939-v113-${{ matrix.os }}' }
       - run: tests/iphone.sh ipa
       - uses: actions/upload-artifact@v4
         with: { name: 'Sagi-iPhone-${{ matrix.os }}', path: /tmp/ipa/Sagi-iPhone.ipa }
@@ -37,5 +37,5 @@ jobs:
         with: { path: got }
       - run: |
           f=$(find got -name Sagi-iPhone.ipa | head -1); [ -n "$f" ] || exit 1; unzip -l "$f" | grep -q Sagi.app/Sagi; sha256sum "$f"
-          gh release view ios-1.01 -R $R > /dev/null 2>&1 || gh release create ios-1.01 -R $R --target "$GITHUB_SHA" --prerelease --latest=false --title "Sagi for iPhone 1.01 (test version)" --notes-file docs/iphone.md
-          gh release upload ios-1.01 "$f" -R $R --clobber
+          gh release view ios-1.02 -R $R > /dev/null 2>&1 || gh release create ios-1.02 -R $R --target "$GITHUB_SHA" --prerelease --latest=false --title "Sagi for iPhone 1.02 (test version)" --notes-file docs/iphone.md
+          gh release upload ios-1.02 "$f" -R $R --clobber

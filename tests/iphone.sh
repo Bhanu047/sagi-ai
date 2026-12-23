@@ -8,7 +8,13 @@ if [ ! -d Frameworks/llama.xcframework ]; then
   (cd /tmp/engine && ./build-xcframework.sh ios-sim ios-device > /tmp/engine.log 2>&1) || { tail -30 /tmp/engine.log; exit 1; }
   cp -R /tmp/engine/build-apple/llama.xcframework Frameworks/; echo "engine built"
 fi
+# The speech engine for Sagi's own voice, ready made, and the small files that it needs.
+if [ ! -d Frameworks/sherpa-onnx.xcframework ]; then
+  curl -fsSL -o /tmp/speech.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.0/sherpa-onnx-v1.13.0-ios.tar.bz2; shasum -a 256 /tmp/speech.tar.bz2; mkdir -p /tmp/speech; tar xjf /tmp/speech.tar.bz2 -C /tmp/speech
+  find /tmp/speech -maxdepth 5 -name "*.xcframework"; for x in sherpa-onnx onnxruntime; do cp -RL "$(find /tmp/speech -type d -name $x.xcframework | sed -n 1p)" Frameworks/; ls Frameworks/$x.xcframework; done
+fi
 [ "${1:-}" != engine ] || exit 0
+rm -rf Extra; mkdir -p Extra/speak; cp -R ../speak/espeak-ng-data ../speak/tokens.txt ../speak/lexicon-us-en.txt ../speak/LICENSE-kokoro.txt ../speak/LICENSE-sherpa-onnx.txt ../speak/LICENSE-onnxruntime.txt Extra/speak/
 which xcodegen > /dev/null || brew install -q xcodegen; xcodegen -q
 xcodebuild -version | sed -n 1p
 build() { xcodebuild -project Sagi.xcodeproj -scheme Sagi -configuration Release -derivedDataPath /tmp/dd "$@" > /tmp/build.log 2>&1 || { grep -E "error:|error " /tmp/build.log | sort -u | sed -n 1,60p; tail -5 /tmp/build.log; exit 1; }; }
@@ -25,11 +31,11 @@ if [ "${1:-}" != ipa ]; then
   (cd $P && HOME=$P/home SAGI_NO_OPEN=1 ./sagi-helper -no-window > helper.log 2>&1 &) ; sleep 3
   ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-first-run --use-mock-keychain --disable-component-update --disable-extensions --user-data-dir=$P/chrome --remote-debugging-port=9333 http://localhost:8765/seed.html > $P/chrome.log 2>&1 &)
   IP=$(ipconfig getifaddr en0 || echo 127.0.0.1); W=0; until curl -s -m 5 -o /dev/null "http://$IP:8766/"; do W=$((W+1)); [ $W -lt 30 ] || { echo "no phone page on $IP"; curl -s -m 5 http://localhost:8765/ping; curl -s -m 5 http://127.0.0.1:9333/json | grep '"url"'; cat $P/helper.log; tail -5 $P/chrome.log; break; }; sleep 3; done; echo "phone page on $IP after $W tries"
-  export SIMCTL_CHILD_SAGI_QUIET=1 SIMCTL_CHILD_SAGI_PAIR="http://$IP:8766/#k=$K" SIMCTL_CHILD_SAGI_MODEL=$M SIMCTL_CHILD_SAGI_TEST='Hi, who are you?|What did I just ask you?|Will it rain tomorrow?|NEW|Give me one tip to sleep better|put buy milk on my list|what do i have to do?|NEW|నమస్తే, ఎలా ఉన్నారు?'
+  export SIMCTL_CHILD_SAGI_QUIET=1 SIMCTL_CHILD_SAGI_VOICE=1 SIMCTL_CHILD_SAGI_PAIR="http://$IP:8766/#k=$K" SIMCTL_CHILD_SAGI_MODEL=$M SIMCTL_CHILD_SAGI_TEST='Hi, who are you?|What did I just ask you?|Will it rain tomorrow?|NEW|Give me one tip to sleep better|put buy milk on my list|what do i have to do?|NEW|నమస్తే, ఎలా ఉన్నారు?'
   xcrun simctl launch --console-pty "$D" $B > /tmp/app.log 2>&1 & 
   for i in $(seq 400); do sleep 5; grep -q "TEST over" /tmp/app.log && break; if pgrep -f "Sagi.app/Sagi" > /dev/null; then L=0; else L=$((${L:-0}+1)); fi; [ $L -lt 12 ] || { echo "THE APP STOPPED"; tail -40 /tmp/app.log; ls -t ~/Library/Logs/DiagnosticReports | head -3; for c in $(ls -t ~/Library/Logs/DiagnosticReports/Sagi* 2>/dev/null | head -1); do head -c 5000 "$c"; done; exit 1; }; done; grep -a -A1 "^TEST" /tmp/app.log | grep -v "^--"; shot chat
   unset SIMCTL_CHILD_SAGI_TEST SIMCTL_CHILD_SAGI_PAIR; rm -f /tmp/two; curl -s http://127.0.0.1:9333/json > /tmp/two || true; xcrun simctl terminate "$D" $B || true; xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot home
-  for s in chats list settings; do xcrun simctl terminate "$D" $B || true; SIMCTL_CHILD_SAGI_SHEET=$s xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot $s; done
+  for s in chats list settings; do xcrun simctl terminate "$D" $B || true; SIMCTL_CHILD_SAGI_SHEET=$s xcrun simctl launch "$D" $B > /dev/null; sleep 4; shot $s; done; xcrun simctl ui "$D" appearance dark; xcrun simctl terminate "$D" $B || true; xcrun simctl launch "$D" $B > /dev/null; sleep 5; shot dark
   grep -q "TEST over" /tmp/app.log; exit 0
 fi
 build -destination 'generic/platform=iOS' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
