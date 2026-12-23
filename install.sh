@@ -36,7 +36,8 @@ xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$SRC/mac/sagi.icns" "$APP/Contents/Resources/sagi.icns"
 RUN=sagi
-if [ -f "$SRC/mac/SagiWindow" ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ]; then
+# Someone who already uses Sagi in the browser window keeps it, because their chats are stored there.
+if [ -f "$SRC/mac/SagiWindow" ] && [ ! -f "$APP/Contents/MacOS/sagi" ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ]; then
   pkill -f "$APP/Contents/MacOS/SagiWindow" 2>/dev/null || true
   cp "$SRC/mac/SagiWindow" "$APP/Contents/MacOS/SagiWindow"; chmod +x "$APP/Contents/MacOS/SagiWindow"; RUN=SagiWindow
 else

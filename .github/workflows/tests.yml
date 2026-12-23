@@ -23,6 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
+      - name: Build Sagi's own window
+        run: |
+          for a in x86_64 arm64; do swiftc -O -target $a-apple-macos13.0 window/Sagi.swift -o w-$a; done
+          lipo -create w-x86_64 w-arm64 -output mac/SagiWindow; rm w-x86_64 w-arm64
       - name: Install Sagi the way a person would
         run: ./install.sh
       - name: Check the app and the helper
@@ -46,7 +50,10 @@ jobs:
         run: |
           pkill -f sagi-helper; sleep 1
           open "$HOME/Applications/Sagi AI.app"
-          for i in $(seq 20); do curl -fsS -m 2 http://localhost:8765/ping && exit 0; sleep 1; done; exit 1
+          for i in $(seq 20); do curl -fsS -m 2 http://localhost:8765/ping && break; sleep 1; done
+          curl -fsS http://localhost:8765/ping; pgrep -fl SagiWindow
+      - uses: actions/upload-artifact@v4
+        with: { name: SagiWindow, path: mac/SagiWindow, retention-days: 7 }
 
   # Computers with Apple chips are sometimes not free, so a release does not wait for this one.
   mac-apple:
@@ -56,6 +63,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
+      - name: Build Sagi's own window
+        run: |
+          for a in x86_64 arm64; do swiftc -O -target $a-apple-macos13.0 window/Sagi.swift -o w-$a; done
+          lipo -create w-x86_64 w-arm64 -output mac/SagiWindow; rm w-x86_64 w-arm64
       - name: Install Sagi the way a person would
         run: ./install.sh
       - name: Check the app and the helper
@@ -122,10 +133,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: SagiWindow, path: mac }
       - name: Pack and publish
         env: { GH_TOKEN: "${{ github.token }}", N: "${{ github.run_number }}" }
         run: |
-          echo "$N" > www/version.txt
+          chmod +x mac/SagiWindow; echo "$N" > www/version.txt
           zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
           tar czf Sagi-Mac.tar.gz www mac speak/espeak-ng-data speak/*.txt install.sh Sagi.modelfile LICENSE README.md
           { echo "$(git log -1 --format=%s)"; echo; echo 'If you already have Sagi, open it and press **Update**.'; echo; echo '**Windows:** paste this in PowerShell:'; echo '```powershell'; echo 'irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex'; echo '```'; echo '**Mac:** paste this in Terminal:'; echo '```bash'; echo 'curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash'; echo '```'; } > notes.md

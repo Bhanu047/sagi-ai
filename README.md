@@ -43,7 +43,7 @@ Open **Terminal** and paste:
 curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash
 ```
 
-This adds **Sagi AI** to the Applications folder in your home folder. It works on Macs with Apple chips and on Intel Macs. Chrome or Edge gives the best experience, with Sagi in its own window. Without them, Sagi opens in Safari.
+This adds **Sagi AI** to the Applications folder in your home folder. It works on Macs with Apple chips and on Intel Macs. On macOS 13 or newer, Sagi opens in its own window and asks once if it may use the microphone. On older Macs it opens in your browser.
 
 ### Windows
 
@@ -89,6 +89,7 @@ Chats, notes, files and voice stay on your computer. When Sagi searches the web,
 | `act/Act.cs` | Windows: files, apps and email, with the safety limits |
 | `get.ps1` | Windows: installs or updates Sagi |
 | `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
+| `window/Sagi.swift` | Sagi's own window on Mac. GitHub builds it for each release |
 | `helper/`, `install.sh` | Mac: the same jobs, written in Go. `mac/` holds the built helper |
 | `speak/Speak.cs` | Connects to the speech engine for speaking and listening |
 | `voice/`, `speak/` | Speech engine files for Windows |
