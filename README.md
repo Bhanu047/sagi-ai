@@ -7,6 +7,10 @@ A free, private AI assistant that runs on your own Windows PC. Talk to it, ask a
 
 ![Talking with Sagi](docs/conversation.png)
 
+![Job helper](docs/job-helper.png)
+
+*The answers in these pictures are sample text.*
+
 ## What Sagi can do
 
 - Chat, with saved and searchable chats
@@ -58,6 +62,14 @@ Chats, notes, files and voice stay on your PC. When **Web** is on, only the sear
 - This is an early version. If something breaks, please open an issue and paste the error.
 - Sagi can make mistakes. Check important facts, and ask a professional about health, legal or money decisions.
 - To remove Sagi, delete the `%LOCALAPPDATA%\Sagi` folder and the Sagi AI shortcuts. This also deletes your chats.
+
+## Tests
+
+```bash
+node --test
+```
+
+They check how Sagi understands times and reminders, chooses parts of long files, and hears goodbyes. They need Node 22 and nothing else.
 
 ## License
 
