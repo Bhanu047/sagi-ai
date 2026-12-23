@@ -2,8 +2,8 @@
 // Better listening and more voices. They are large, so nothing is downloaded before the owner presses Download.
 const Extra = (() => {
   const KIND = {
-    en: { size: '670 MB', bar: 'Sagi can understand accents much better.', row: 'Better listening for every accent', small: 'English and Spanish. Downloads once, 670 MB', done: 'Sagi now understands accents better.' },
-    te: { size: '430 MB', bar: '', row: 'Telugu, Hindi and Tamil', small: 'Better listening, and a natural Telugu voice. Downloads once, 430 MB', done: 'Sagi can now listen in Telugu, Hindi and Tamil.' }
+    en: { size: '670 MB', bar: 'Sagi can understand accents much better.', row: 'Better listening for every accent', small: 'English and most languages of Europe. Downloads once, 670 MB', done: 'Sagi now understands accents better.' },
+    te: { size: '430 MB', bar: '', row: 'Better listening for Indian languages', small: 'Telugu, Hindi, Tamil, Kannada, Malayalam and more, and a natural Telugu voice. Downloads once, 430 MB. All other languages work without a download', done: 'Sagi now understands Indian languages better.' }
   };
   const state = { en: '', te: '' }; let asked = false;
   const read = async (k, go) => { const r = await fetch('/extra?lang=' + k, { method: go ? 'POST' : 'GET' }), t = await r.text(); if (!r.ok) throw Error(t); return /^(?:ready|missing|\d+|error: .*)$/.test(t) ? t : ''; };
@@ -15,7 +15,7 @@ const Extra = (() => {
     return l;
   }
   function show() {
-    $('extras').replaceChildren(...['en', 'te'].filter(k => state[k] && (k === 'en' || state.te !== 'missing' || /^(?:te|hi|ta|)$/.test(set.lang))).map(row));
+    $('extras').replaceChildren(...['en', 'te'].filter(k => state[k] && state[k] !== 'ready' && (k === 'en' || state.te !== 'missing' || /^(?:te|hi|ta|)$/.test(set.lang))).map(row));
     const b = $('better'), [s, y, n] = b.children, k = state.en; b.hidden = !(moving('en') && asked) && !(k === 'missing' && !set.noBetter && /^(?:en|es|)$/.test(set.lang)) && !(k.startsWith('error') && asked);
     s.textContent = moving('en') ? 'Downloading better listening, ' + k + '%. You can keep using Sagi.' : k.startsWith('error') ? k.slice(7) : KIND.en.bar + ' It downloads once, ' + KIND.en.size + '.';
     y.hidden = moving('en'); y.textContent = k.startsWith('error') ? 'Try again' : 'Download'; n.hidden = moving('en');

@@ -1,7 +1,7 @@
 'use strict';
-// The code window: code that Sagi writes appears beside the talk screen, line by line, and is never read aloud.
+// Code and written texts in an answer get their name and buttons. They are never read aloud.
 const Code = (() => {
-  const NAMES = { py: 'Python', python: 'Python', js: 'JavaScript', javascript: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript', html: 'Web page', css: 'CSS', sql: 'SQL', sh: 'Shell', bash: 'Shell', powershell: 'PowerShell', ps1: 'PowerShell', java: 'Java', kotlin: 'Kotlin', swift: 'Swift', go: 'Go', rust: 'Rust', c: 'C', cpp: 'C++', 'c++': 'C++', cs: 'C#', csharp: 'C#', 'c#': 'C#', php: 'PHP', ruby: 'Ruby', r: 'R', json: 'JSON', yaml: 'YAML', yml: 'YAML', xml: 'XML', svg: 'Picture (SVG)', scala: 'Scala', dockerfile: 'Dockerfile', terraform: 'Terraform', hcl: 'Terraform', markdown: 'Markdown', md: 'Markdown' };
+  const NAMES = { text: 'Text', txt: 'Text', email: 'Email', list: 'List', py: 'Python', python: 'Python', js: 'JavaScript', javascript: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript', html: 'Web page', css: 'CSS', sql: 'SQL', sh: 'Shell', bash: 'Shell', powershell: 'PowerShell', ps1: 'PowerShell', java: 'Java', kotlin: 'Kotlin', swift: 'Swift', go: 'Go', rust: 'Rust', c: 'C', cpp: 'C++', 'c++': 'C++', cs: 'C#', csharp: 'C#', 'c#': 'C#', php: 'PHP', ruby: 'Ruby', r: 'R', json: 'JSON', yaml: 'YAML', yml: 'YAML', xml: 'XML', svg: 'Picture (SVG)', scala: 'Scala', dockerfile: 'Dockerfile', terraform: 'Terraform', hcl: 'Terraform', markdown: 'Markdown', md: 'Markdown' };
   const END = { python: 'py', py: 'py', javascript: 'js', js: 'js', typescript: 'ts', ts: 'ts', html: 'html', css: 'css', sql: 'sql', bash: 'sh', sh: 'sh', shell: 'sh', powershell: 'ps1', ps1: 'ps1', java: 'java', kotlin: 'kt', swift: 'swift', go: 'go', rust: 'rs', c: 'c', cpp: 'cpp', 'c++': 'cpp', cs: 'cs', csharp: 'cs', 'c#': 'cs', php: 'php', ruby: 'rb', r: 'r', json: 'json', yaml: 'yml', yml: 'yml', xml: 'xml', svg: 'svg', scala: 'scala', terraform: 'tf', hcl: 'tf', markdown: 'md', md: 'md' };
   // All code blocks of an answer. The last one may still be open while Sagi writes.
   function blocks(t) {
@@ -9,6 +9,7 @@ const Code = (() => {
     for (const l of t.replace(/\r/g, '').split('\n')) { const m = /^\s*(`{3,}|~{3,})\s*([\w+#-]*)/.exec(l); if (b && m && !m[2]) { b.open = false; b = null; } else if (!b && m) out.push(b = { lang: m[2].toLowerCase(), code: [], open: true }); else if (b) b.code.push(l); }
     return out.map(x => ({ ...x, code: x.code.join('\n').replace(/\n+$/, '') })).filter(x => x.code || x.open);
   }
+  const words = b => /^(?:text|txt|email|list)$/.test(b.lang);
   const page = b => /^(?:html|svg)$/.test(b.lang) || /^\s*<(?:!doctype html|html|svg)\b/i.test(b.code);
   const title = b => page(b) && b.lang !== 'svg' ? 'Web page' : NAMES[b.lang] || (b.lang ? b.lang[0].toUpperCase() + b.lang.slice(1) : 'Code');
   // Colors for words, text, numbers and notes. Everything is escaped, nothing in the code can run here.
@@ -21,40 +22,44 @@ const Code = (() => {
       return s ? '<i class="cs">' + esc(s) + '</i>' : c ? '<i class="cc">' + esc(c) + '</i>' : n ? '<i class="cn">' + n + '</i>' : w && WORDS.test(w) ? '<b>' + w + '</b>' : esc(m); });
   }
   const copy = b => navigator.clipboard.writeText(b.code).then(() => toast('Copied'), () => toast('Could not copy'));
-  function save(b) { const u = URL.createObjectURL(new Blob([b.code + '\n'], { type: 'text/plain' })), a = el('a'); a.href = u; a.download = 'Sagi code ' + new Date().toLocaleString('sv').replace(/:/g, '.') + '.' + (page(b) ? b.lang === 'svg' ? 'svg' : 'html' : END[b.lang] || 'txt'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast('Saved in your Downloads folder'); }
+  function save(b) { const u = URL.createObjectURL(new Blob([b.code + '\n'], { type: 'text/plain' })), a = el('a'); a.href = u; a.download = 'Sagi ' + (words(b) ? 'text ' : 'code ') + new Date().toLocaleString('sv').replace(/:/g, '.') + '.' + (words(b) ? 'txt' : page(b) ? b.lang === 'svg' ? 'svg' : 'html' : END[b.lang] || 'txt'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast('Saved in your Downloads folder'); }
   // A web page runs in a closed box: it cannot reach Sagi, your files or your sign-ins.
   function frame(b) { const f = el('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals'); f.title = 'The page that Sagi made'; f.srcdoc = b.code; return f; }
 
-  let now = null, shown = '', running = false, closed = '';
-  function show(b) {
-    const p = $('cvCode'), key = b.lang + '|' + b.code + '|' + b.open; if (key === shown || closed && b.code.startsWith(closed)) return; closed = ''; shown = key; now = b; p.hidden = false; $('cv').classList.add('code'); running = false; draw2();
-  }
-  function draw2() {
-    const p = $('cvCode'), b = now, box = p.querySelector('.cw'), [t, bs] = p.firstElementChild.children, old = box.firstElementChild, near = !old || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    t.textContent = title(b) + (b.open ? ', writing...' : '');
-    bs.replaceChildren(...(b.open ? [] : [...(page(b) ? [tool('play', running ? 'Show the code' : 'Run', () => { running = !running; draw2(); })] : []), tool('copy', 'Copy', () => copy(b)), tool('save', 'Save', () => save(b))]), tool('x', 'Close', close));
-    if (running) return box.replaceChildren(frame(b));
-    const pre = el('pre'), c = el('code'); c.innerHTML = paint(b.code, b.lang); pre.append(c); box.replaceChildren(pre); if (b.open && near) box.scrollTop = 1e9; else if (!b.open) box.scrollTop = 0;
-  }
-  function close() { closed = now?.code.slice(0, 200) || ''; $('cvCode').hidden = true; $('cv').classList.remove('code'); shown = ''; running = false; }
-  // While Sagi answers in a conversation. Several blocks: the newest one is shown.
-  function live(m) { if (!conv || !m?.c.includes('```') && !m?.c.includes('~~~')) return; const b = blocks(m.c).pop(); if (b && (b.code.includes('\n') || b.open || b.code.length > 12)) show(m.live ? b : { ...b, open: false }); }
-  // "Copy it", "run it", "save the code": these need no AI. Gives back what to say, or null.
+  // "Copy it", "run it", "save the code": these need no AI. They work on the newest text or code in the window. Gives back what to say, or null.
   function order(t) {
-    if (!now || !conv) return null; t = t.toLowerCase().replace(/^\W*(?:(?:hey |ok |okay )?sagi\W+|please |can you |could you |now |and )+/, '').replace(/[?.! ]+$/, '').replace(/ (?:please|now|for me)$/, '');
-    const it = '(?: (?:it|this|that|(?:the |this |that |my )?(?:code|page|website|web page|file|window|program|script)))?(?: (?:window|for me|on my (?:computer|pc)))?', is = v => new RegExp('^(?:' + v + ')' + it + '$').test(t), open = !$('cvCode').hidden;
-    if (is('copy')) { copy(now); return 'Copied.'; } if (is('save|download')) { save(now); return 'Saved in your Downloads folder.'; }
-    if (is('run|start|show me|test|play') && page(now)) { closed = ''; running = true; $('cvCode').hidden = false; $('cv').classList.add('code'); draw2(); return 'Here it is.'; }
-    if (is('run') && !page(now)) return 'I can only run web pages here. Press Save, and open the file with ' + title(now) + '.';
-    if (open && is('close|hide')) { close(); return 'Closed.'; } if (/^(?:show|open)(?: me)? the code(?: window)?(?: again)?$/.test(t)) { closed = ''; running = false; shown = ''; $('cvCode').hidden = false; $('cv').classList.add('code'); draw2(); return 'Here is the code.'; }
+    if (!conv) return null; t = t.toLowerCase().replace(/^\W*(?:(?:hey |ok |okay )?sagi\W+|please |can you |could you |now |and )+/, '').replace(/[?.! ]+$/, '').replace(/ (?:please|now|for me)$/, '');
+    const it = '(?: (?:it|this|that|(?:the |this |that |my )?(?:code|page|website|web page|file|program|script|text)))?(?: (?:for me|on my (?:computer|pc)))?', is = v => new RegExp('^(?:' + v + ')' + it + '$').test(t), win = '(?: the)?(?: code| chat| small| side)? (?:window|chat)';
+    let m = /^make (?:the )?(?:code |chat |small |side )?window (bigger|larger|smaller)$/.exec(t); if (m) { Win.size(m[1] !== 'smaller'); return 'Done.'; }
+    if (new RegExp('^(?:close|hide)' + win + '$').test(t)) { Win.hide(true); return 'Closed. Say "show the window" to bring it back.'; } if (new RegExp('^(?:show|open)(?: me)?' + win + '(?: again)?$').test(t)) { Win.hide(false); return 'Here it is.'; }
+    const all = [...$('msgs').querySelectorAll('.cbox')], box = all.at(-1); if (!box) return null; const find = (x, k) => [...x.querySelectorAll('.tools button')].find(b => b.textContent === k), press = k => { if (!find(box, k)) return false; if (k !== 'Run') find(box, k).click(); else setTimeout(() => { const x = [...$('msgs').querySelectorAll('.cbox')].at(-1); if (x) { find(x, k)?.click(); setTimeout(() => x.scrollIntoView({ block: 'start' }), 60); } }, 250); return true; };
+    if (is('copy')) return press('Copy') ? 'Copied.' : null; if (is('save|download')) return press('Save') ? 'Saved in your Downloads folder.' : null;
+    if (is('run|start|show me|test|play')) { if (press('Run')) return 'Here it is.'; if (is('run')) return 'I can only run web pages here. Save the file, and open it with its own program.'; }
+    if (/^(?:show|open)(?: me)? the code(?: again)?$/.test(t)) return press('Show the code') || box ? 'Here is the code.' : null;
     return null;
   }
   // Code in the normal chat gets its name, Copy, Save and Run.
   function dress(d, m) {
-    const b = blocks(m.c); [...d.querySelectorAll(':scope > pre')].forEach((p, i) => { const x = b[i]; if (!x) return; if (!m.live || !x.open) p.firstElementChild.innerHTML = paint(x.code, x.lang); if (m.live || !x.code.includes('\n') && x.code.length < 40) return;
+    const b = blocks(m.c); [...d.querySelectorAll(':scope > pre')].forEach((p, i) => { const x = b[i]; if (!x) return; if (!m.live || !x.open) { p.classList.toggle('words', words(x)); if (!words(x)) p.firstElementChild.innerHTML = paint(x.code, x.lang); } if (m.live || !words(x) && !x.code.includes('\n') && x.code.length < 40) return;
       const w = el('div', 'cbox'), h = el('div', 'ch'), t = el('div', 'tools'); let f = null; p.replaceWith(w); const run = tool('play', 'Run', k => { if (f) { f.remove(); f = null; p.hidden = false; k.lastChild.textContent = 'Run'; } else { f = frame(x); p.hidden = true; w.append(f); k.lastChild.textContent = 'Show the code'; } });
       t.append(...(page(x) ? [run] : []), tool('copy', 'Copy', () => copy(x)), tool('save', 'Save', () => save(x))); h.append(el('span', '', title(x)), t); w.append(h, p); });
   }
-  const reset = () => { now = null; closed = ''; if ($('cvCode')) close(); closed = ''; };
-  return { blocks, paint, live, order, dress, reset, title, page };
+  return { blocks, paint, order, dress, title, page };
 })();
+
+// The window beside the talk screen. It is the real chat, moved there while the owner talks, so everything can be seen:
+// answers, reminders, emails before they are sent, results and code.
+const Win = (() => {
+  let home = null, watch = null;
+  const has = () => !!$('msgs').childElementCount, on = () => !!home && !set.noWin && has();
+  function show() { if (!home) return; const p = $('cvWin'); p.hidden = !on(); p.classList.toggle('big', !!set.winBig); $('cv').classList.toggle('win', on()); $('winSize').lastChild.textContent = set.winBig ? 'Smaller' : 'Bigger'; $('winBack').hidden = !set.noWin || !has(); }
+  function open() {
+    if (home) return; const m = $('msgs'), b = $('winBody'); home = document.createComment('chat'); m.replaceWith(home); b.append(m); let near = true; b.onscroll = () => { near = b.scrollHeight - b.scrollTop - b.clientHeight < 120; };
+    watch = new MutationObserver(() => { if (!on() !== $('cvWin').hidden) show(); if (near) b.scrollTop = 1e9; }); watch.observe(m, { childList: true, subtree: true, characterData: true }); show(); b.scrollTop = 1e9;
+  }
+  function back() { if (!home) return; watch.disconnect(); home.replaceWith($('msgs')); home = null; $('cvWin').hidden = true; $('cv').classList.remove('win'); $('scroll').scrollTop = 1e9; }
+  const hide = v => { set.noWin = v; saveSet(); show(); if (!v) $('winBody').scrollTop = 1e9; }, size = big => { set.winBig = big; set.noWin = false; saveSet(); const p = $('cvWin'); p.style.width = p.style.height = ''; show(); $('winBody').scrollTop = 1e9; };
+  function begin() { const lab = (id, k, t, f) => { const b = $(id); b.append(icon(k), t); b.onclick = f; }; lab('winSize', 'panel', 'Bigger', () => size(!set.winBig)); lab('winX', 'x', 'Close', () => hide(true)); $('winBack').onclick = () => hide(false); }
+  return { open, back, hide, size, begin, get on() { return on(); } };
+})();
+if (typeof $ === 'function') Win.begin();

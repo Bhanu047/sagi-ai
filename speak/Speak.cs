@@ -151,7 +151,7 @@ public static class SagiSpeak {
       Start("te"); string t = Words(few ? Quiet(wav) : wav); Letters(Text(t), out all, out top, out pure);
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {
-        string to = few && Near != "" ? Near : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
+        string to = few && Near != "" ? Near : !few || l == top ? top : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
         Lang = to; return Turn(t, to);
       }
       if (p != null && (real || !europe)) { Lang = "en"; return p; }

@@ -216,6 +216,8 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			switch {
 			case few && near != "":
 				to = near
+			case !few || l == top:
+				to = top
 			case in(" te kn ml ", top):
 				to = "te"
 			case top == "ta":

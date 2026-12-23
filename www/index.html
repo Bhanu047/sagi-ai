@@ -68,44 +68,32 @@
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
-  </section>
-  <section>
-    <h3>What Sagi remembers</h3>
-    <p class="hint">Sagi uses these in every chat. Don't save passwords or bank details here.</p>
-    <ul id="notes"></ul>
-    <form id="addNote"><input id="noteIn" aria-label="New note" placeholder="Example: I like short answers" maxlength="400" autocomplete="off"><button>Add</button></form>
-    <label class="sw"><span>Suggest things to remember<small>Sagi always asks before saving</small></span><input type="checkbox" id="suggest"></label>
-  </section>
-  <section>
-    <h3>Voice</h3>
     <label class="f">Sagi's voice<select id="voice"></select></label>
-    <label class="f">Language you speak<select id="lang"><option value="">Every language, Sagi follows me</option><option value="en">Only English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option></select></label>
     <div id="extras"></div>
+    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
+  </section>
+  <section>
     <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
     <div id="teachRow" class="res" hidden><span id="teachT" class="hint" role="status">If Sagi does not hear you, teach it how you say it.</span><button id="teachB" class="quiet">Teach Sagi my voice</button></div>
     <label class="sw"><span>Read every answer aloud<small>Spoken questions always get a spoken answer</small></span><input type="checkbox" id="aloud"></label>
   </section>
-  <section>
-    <h3>Look</h3>
-    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
-  </section>
-  <section>
-    <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it</small></span><input type="checkbox" id="key"></label>
-    <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
+  <details class="more"><summary>What Sagi remembers</summary>
+    <p class="hint">Sagi uses these in every chat. Don't save passwords or bank details here.</p>
+    <ul id="notes"></ul>
+    <form id="addNote"><input id="noteIn" aria-label="New note" placeholder="Example: I like short answers" maxlength="400" autocomplete="off"><button>Add</button></form>
+    <label class="sw"><span>Suggest things to remember<small>Sagi always asks before saving</small></span><input type="checkbox" id="suggest"></label>
+  </details>
+  <details class="more"><summary>More settings</summary>
     <label class="sw"><span><i data-os="Start with @" class="plain">Start with Windows</i><small>Reminders keep working after a restart</small></span><input type="checkbox" id="boot"></label>
+    <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
+    <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it</small></span><input type="checkbox" id="key"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
-  </section>
-  <section>
-    <h3>Updates</h3>
-    <p id="ver" class="hint"></p>
-    <p class="hint">Created by <a href="https://bhanuvejendla.com" target="_blank" rel="noopener noreferrer">Bhanu Vejendla</a></p>
-    <div class="bk"><button id="upCheck" class="quiet">Check for updates</button></div>
-  </section>
-  <section>
-    <h3>Backup</h3>
+    <label class="f">Language you speak<select id="lang"><option value="">Every language, Sagi follows me</option><option value="en">Only English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option></select></label>
+    <p class="f">Backup</p>
     <p class="hint">Keeps your chats, notes and to-do list, but not the files you added.</p>
     <div class="bk"><button id="save">Save backup</button><button id="load" class="quiet">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
-  </section>
+  </details>
+  <div class="foot"><p><span id="ver"></span> <button id="upCheck">Check for updates</button></p><p>Created by <a href="https://bhanuvejendla.com" target="_blank" rel="noopener noreferrer">Bhanu Vejendla</a></p></div>
 </dialog>
 <dialog id="todo" class="sheet" aria-labelledby="todoT">
   <div class="dhead"><h2 id="todoT">To-do and reminders</h2><button id="closeTodo" class="ib" data-i="x" aria-label="Close"></button></div>
@@ -265,8 +253,9 @@
   <div id="cvAsk"></div>
   <div class="cvb"><button id="cvTap">Done talking</button><button id="cvEnd">End</button></div>
   <p class="cvh">Say "Bye Sagi" to finish</p>
+  <button id="winBack" hidden>Show the chat window</button>
   </div>
-  <section id="cvCode" aria-label="Code" hidden><div class="ch"><span></span><div class="tools"></div></div><div class="cw" tabindex="0"></div></section>
+  <section id="cvWin" aria-label="Chat" hidden><div class="ch"><span>Chat</span><div class="tools"><button id="winSize"></button><button id="winX"></button></div></div><div id="winBody" tabindex="0"></div></section>
 </dialog>
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>

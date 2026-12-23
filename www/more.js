@@ -59,6 +59,7 @@ const More=(()=>{
   if(/^(?:show |open )?(?:my |the )?sagi numbers$/i.test(t.replace(/[?.! ]+$/,''))){Life.openNum();return'Here are your Sagi numbers. They are in the sidebar from now on.'}
   if(/^(?:(?:please )?(?:start|take|make|open) )?(?:taking )?(?:meeting notes|(?:notes|minutes) (?:of|for|in) (?:my|this|the|our) (?:meeting|call|class))$/i.test(t.replace(/[?.! ]+$/,''))){setTimeout(Meeting.openPanel,50);return'Press Start when the meeting begins.'}
   if(ABOUT.test(t.replace(/^(?:uh|um|and|so|ok|okay|sure|no|well)[ ,]+/i,'').replace(/[?.! ]+$/,''))){version();return mine?'I am Sagi version '+ver(mine)+'. '+(newest>mine?'Version '+ver(newest)+' is ready. Press Update at the bottom left to get it.':newest?'That is the newest one.':''):'I could not read my version number just now.'}
+  if(/^(?:(?:yes|ok|okay|please|now|go ahead and|install|do|get)[ ,]+)*(?:the |a )?(?:update|upgrade)(?: (?:yourself|sagi|saghi|now|it|the app|please|to the (?:new|newest|latest) version|(?:the |a )?new version))*$|^install (?:the |a )?(?:new |newest |latest )?(?:update|version)(?: now)?$/i.test(t.replace(/[?.! ]+$/,''))){if(newest<=mine){version();return'You already have the newest version, '+ver(mine)+'.'}setTimeout(()=>{if(conv)cvEnd();setTimeout(()=>{ready();ready.go()},400)},4500);return'Updating to version '+ver(newest)+' now. I will close and come back in about a minute.'}
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
   if(m=t.match(REMIND)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&(!/^\W*(?:\w+\W+){0,6}?(?:remind|set|create|add|make)\b/i.test(t)||/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim())))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
    if(!w.at){addT(what);return'I added "'+what+'" to your list. It has no time yet. To get a reminder, say the time too, like "Remind me at 5 to '+what[0].toLowerCase()+what.slice(1)+'."'}
@@ -155,9 +156,9 @@ const More=(()=>{
  // Inside, version 2.03 is the number 203, so that newer is always a bigger number.
  let mine=0,newest=0;const ver=n=>n<200?String(n):Math.floor(n/100)+'.'+String(n%100).padStart(2,'0');
  async function version(asked){try{mine=+(await(await fetch('/version.txt')).text())||0;const r=await fetch('https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest');if(r.status!==404&&!r.ok)throw 0;newest=r.ok?+(String((await r.json()).tag_name).match(/^v(\d+)$/)||[])[1]||0:0;
-   $('ver').textContent=(mine?'You have version '+ver(mine)+'. ':'')+(newest>mine?'Version '+ver(newest)+' is ready.':'This is the newest version.');if(newest>mine)ready();else if(asked)toast('You have the newest version')}
+   $('ver').textContent=(mine?'You have version '+ver(mine)+'. ':'')+(newest>mine?'Version '+ver(newest)+' is ready.':'This is the newest version.');if(newest>mine){ready();if(set.told!==newest){set.told=newest;saveSet();notify('Sagi '+ver(newest)+' is ready. Open Sagi and press Update, or say: Sagi, update yourself.')}}else if(asked)toast('You have the newest version')}
   catch{$('ver').textContent=mine?'You have version '+ver(mine)+'.':'';if(asked)toast('Could not check now. Try again later.')}}
- function ready(){const f=$('fresh'),[s,b]=f.children;f.hidden=false;s.textContent='Sagi '+ver(newest)+' is ready. Your chats stay safe.';b.hidden=false;b.textContent='Update';b.onclick=async()=>{if(job||conv)return toast('Wait for Sagi to finish first.');b.hidden=true;s.textContent='Downloading the new version...';
+ function ready(){const f=$('fresh'),[s,b]=f.children;f.hidden=false;s.textContent='Sagi '+ver(newest)+' is ready. Your chats stay safe.';b.hidden=false;b.textContent='Update';b.onclick=ready.go=async()=>{if(job||conv)return toast('Wait for Sagi to finish first.');b.hidden=true;s.textContent='Downloading the new version...';
    try{const r=await post('/act?op=update','{}');if(!r.ok)throw Error(await r.text());s.textContent='Installing. Sagi will close and open again by itself in about a minute.'}catch(e){b.hidden=false;b.textContent='Try again';s.textContent='The update did not work: '+(e.message||'no connection')}}}
 
  // ---- look
@@ -181,7 +182,7 @@ const More=(()=>{
   $('suggest').checked=set.suggest;$('suggest').onchange=e=>{set.suggest=e.target.checked;saveSet()};
   $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?(set.tray?'tray':'on'):'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
-  $('upCheck').onclick=()=>version(true);version();setInterval(()=>version(),216e5);
+  $('upCheck').onclick=()=>version(true);version();let seen=Date.now();const look=()=>{if(Date.now()-seen>3e5){seen=Date.now();version()}};setInterval(look,12e5);addEventListener('focus',look);
   tick();sync();setInterval(tick,3000);edge()}
  return{mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();

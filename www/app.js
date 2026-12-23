@@ -99,7 +99,7 @@ async function system(){let s=PERSONA;if(/^sagi(:|$)/.test(set.model)){if(!(set.
 // bg: a daily job or a message from the phone. It runs in its own chat and never changes what is on the screen.
 async function send(text,spoken,bg){
  if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();More.stop();const aloud=bg?bg.aloud:set.aloud||spoken;let said=0;
- const speakNew=end=>{if(!aloud||j.gone)return;const t=a.c.slice(said),k=end?t.length:Math.max(t.lastIndexOf('\n'),...['. ','! ','? ','\u0964 '].map(p=>t.lastIndexOf(p)+1));if(k>0&&(end||k>(said?40:12))&&(a.c.slice(0,said+k).match(/```/g)||[]).length%2===0){say(t.slice(0,k));said+=k}};
+ const speakNew=end=>{if(!aloud||j.gone||want&&!again&&!end&&a.c.length<30)return;const t=a.c.slice(said),k=end?t.length:Math.max(t.lastIndexOf('\n'),...['. ','! ','? ','\u0964 '].map(p=>t.lastIndexOf(p)+1));if(k>0&&(end||k>(said?40:12))&&(a.c.slice(0,said+k).match(/```/g)||[]).length%2===0){say(t.slice(0,k));said+=k}};
  const rem=text.match(/^(?:please\s+)?remember\s+(?:that\s+|this:?\s+)?([\s\S]{3,400})$/i);
  if(rem&&!bg&&!/\?\s*$/.test(text)){const old=set.notes;set.notes=[...old,rem[1].trim()];if(saveSet())toast('Saved to memory','Undo',()=>{set.notes=old;saveSet()})}
  if(!bg&&!cur)cur={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:text.replace(/\s+/g,' ').slice(0,60),m:[]};
@@ -108,19 +108,21 @@ async function send(text,spoken,bg){
  const j=job={chat,ctl:new AbortController(),node:null};
  const add=bg?[]:pend.filter(f=>!f.busy).map(({id,name,note,pic})=>({id,name,note,pic}));if(!bg)pend=pend.filter(f=>f.busy);chat.files=[...(chat.files||[]),...add];
  chat.t=Date.now();const um={r:'user',c:text};if(add.length)um.f=add.map(f=>({id:f.id,name:f.name,pic:f.pic}));chat.m.push(um);saveChat(chat);chat.m.push(a);if(cur===chat){draw();for(const e of[...$('msgs').children].slice(-2))e.classList.add('in')}else{list();button()}
- let q=0,messagesOf=null;const paint=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;if(cur!==chat||!j.node)return;const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<120;fill(j.node,a);if(near)s.scrollTop=1e9})};
+ let q=0,messagesOf=null,want='',again=0;const paint=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;if(cur!==chat||!j.node)return;const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<120;fill(j.node,a);if(near)s.scrollTop=1e9})};
  try{
-  const doc=await fileText(chat,text),messages=[{role:'system',content:await system()+More.context(chat)+(doc.cut?'':doc.s)+(conv?'\n\nThis is a spoken conversation. Your answer is read aloud. Reply in one to three short, natural sentences. Do not use lists, tables, headings, symbols or emoji. Ask a short question back when it helps. When the owner wants code, first say in one short sentence what you made, then give the complete code in one code block with its language. The owner sees it in a window beside you, and it is not read aloud, so never ask whether to show it. When they want a change, give the whole new code again.':'')+(bg?.note||'')}];let pics=0;
+  const doc=await fileText(chat,text),messages=[{role:'system',content:await system()+More.context(chat)+(doc.cut?'':doc.s)+(conv?'\n\nThis is a spoken conversation. Your answer is read aloud. Reply in one to three short, natural sentences. Do not use lists, tables, headings, symbols or emoji. Ask a short question back when it helps. The owner also sees the chat in a window beside you. When they want something written, like a list, a plan, a recipe, a message or code: first say in one short sentence what you made, then put the whole text in one block that starts with ```text (or the language of the code) and ends with ```. That block is shown and not read aloud, so never ask whether to show it. When they want a change, give the whole new text again. Emails that should be sent and reminders go through your tools.':'')+(bg?.note||'')}];let pics=0;
   for(const m of chat.m){if(m===a)continue;if(m.acts)messages.push(...Act.history(m));if(!m.c)continue;const o={role:m.r,content:m.c},im=[];for(const f of m.f||[])if(f.pic&&f.id)im.push(...(await Files.get(f.id).catch(()=>null))?.images||[]);if(im.length){o.images=im;pics+=im.length}messages.push(o)}
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
-  const lead=[follow(text,spoken,chat.m.filter(m=>m!==a&&m.r==='assistant'&&m.c).at(-1)?.c),spoken?'(This was spoken and written down by a computer, so words can be wrong. If something makes no sense, use the word that sounds like it: "shut a reminder" is "set a reminder". Do what the owner most likely meant.)':''].filter(Boolean).join('\n');let tail=(lead?'\n'+lead:'')+(doc.cut?doc.s:'');if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
+  const way=follow(text,spoken,chat.m.filter(m=>m!==a&&m.r==='assistant').map(m=>m.c));if(way.line&&messages.at(-1).role==='user')messages.at(-1).content+='\n\n'+way.line;const lead=[spoken?'(This was spoken and written down by a computer, so words can be wrong. If something makes no sense, use the word that sounds like it: "shut a reminder" is "set a reminder". Do what the owner most likely meant.)':''].filter(Boolean).join('\n');let tail=(lead?'\n'+lead:'')+(doc.cut?doc.s:'');if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
   const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
-  messagesOf=messages;let tools=Act.tools(chat),read=0;const start=chat.mode||add.length?null:Life.first(text);
+  messagesOf=messages;want=way.want;let tools=Act.tools(chat),read=0;const start=chat.mode||add.length?null:Life.first(text);
   for(let round=0;;round++){const calls=[];let part='';if(!round&&start)calls.push(start);else{let r=await call({think:set.think&&!conv});
   if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think|support tools/i.test(e)){if(/tools/i.test(e))tools=undefined;r=await call(/think/i.test(e)?{}:{think:set.think&&!conv});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
-  const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);const t=o.message?.content||'';if(t){if(!part&&a.c&&!/\n$/.test(a.c))a.c+='\n\n';part+=t;a.c+=t}calls.push(...(o.message?.tool_calls||[]));a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);paint();speakNew();bg?.on?.(a);if(!bg)Code.live(a)};
-  for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(done){eat(buf);break}}}
+  const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);const t=o.message?.content||'';if(t){if(!part&&a.c&&!/\n$/.test(a.c))a.c+='\n\n';part+=t;a.c+=t}calls.push(...(o.message?.tool_calls||[]));a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);paint();speakNew();bg?.on?.(a)};
+  let stray=false;for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(want&&!again&&!calls.length&&(part.length>=30||done)&&strays(part,want)){stray=true;rd.cancel().catch(()=>{});break}if(done){eat(buf);break}}
+  // The wrong language: once more, without the old answers that pulled the AI into it.
+  if(stray){again=1;a.c=a.c.slice(0,a.c.length-part.length);said=0;hush();paint();for(const m of messages)if(m.role==='assistant'&&!m.tool_calls&&strays(m.content||'',want))m.content='(You answered this in another language.)';messages[0].content+='\n\nIMPORTANT: The owner uses '+TNAME[want]+' now. Write only '+TNAME[want]+'.';continue}}
   // Small AIs sometimes say they cannot go online, although they can. Then search anyway.
   if(!calls.length&&tools&&!a.acts&&Act.gaveUp(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
   // Or they promise to do something and then do nothing. Then ask once more, so that it really happens.
@@ -133,7 +135,7 @@ async function send(text,spoken,bg){
   if(!a.c&&a.acts?.length)a.c=a.acts.at(-1).no?'Okay.':'Done.';
   if(!a.c)a.err='Sagi did not give an answer. Please send your message again.';
  }catch(e){if(e.name==='AbortError')a.stop=true;else{a.err=e instanceof TypeError?'Sagi lost its connection to Ollama. Open the Ollama app, then send your message again.':'Something went wrong: '+e.message;check()}}
- delete a.live;delete a.wait;job=null;if(!bg){Code.live(a);if(conv&&aloud&&a.c&&!a.err&&!plain(a.c))say('The code is on the screen.')}Act.shorten(a);if(!j.gone)saveChat(chat);
+ delete a.live;delete a.wait;job=null;if(!bg&&conv&&aloud&&a.c&&!a.err&&!plain(a.c))say('It is on the screen.');Act.shorten(a);if(!j.gone)saveChat(chat);
  if(cur===chat){const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<160;if(j.node)fill(j.node,a);if(near)s.scrollTop=1e9}list();button();if(!a.acts&&!bg)More.after(chat,a,text,messagesOf);return a}
 
 function notice(t,cmd){const n=$('notice');n.hidden=!t;n.textContent=t||'';if(cmd)n.append(el('br'),el('code','',cmd))}
@@ -187,9 +189,16 @@ const TONGUE={hi:31},TNAME={en:'English',te:'Telugu',hi:'Hindi',ta:'Tamil',es:'S
 let spoke='en';const near=t=>{const l=letters(t);if(/^(?:te|hi|ta)$/.test(l)&&t.length>40&&set.near!==l){set.near=l;saveSet()}};const mine=()=>set.lang||spoke;
 async function stt(body){const r=await fetch('/stt?lang='+set.lang+'&near='+(set.near||''),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);spoke=set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');Extra.need(spoke);near(t);return spoke==='en'?Wake.latin(t):t}
 const letters=t=>{for(const[l,re]of[['te',/[\u0C00-\u0C7F]/g],['hi',/[\u0900-\u097F]/g],['ta',/[\u0B80-\u0BFF]/g],['kn',/[\u0C80-\u0CFF]/g],['ml',/[\u0D00-\u0D7F]/g],['bn',/[\u0980-\u09FF]/g],['gu',/[\u0A80-\u0AFF]/g],['pa',/[\u0A00-\u0A7F]/g],['ar',/[\u0600-\u06FF]/g],['ru',/[\u0400-\u04FF]/g],['ja',/[\u3040-\u30FF]/g],['ko',/[\uAC00-\uD7AF]/g],['zh',/[\u4E00-\u9FFF]/g]])if((t.match(re)||[]).length>2)return l;return''};
-Object.assign(TNAME,{kn:'Kannada',ml:'Malayalam',bn:'Bengali',gu:'Gujarati',pa:'Punjabi'});
-// Small AIs stay in the language of the last answer. This line, only for the AI, makes them follow the owner.
-function follow(text,spoken,last){near(text);const l=letters(text),ask=/\b(?:translat\w*|telugu|hindi|tamil|english|spanish|french|german|italian|portuguese|kannada|malayalam|bengali|marathi|gujarati|punjabi|urdu|arabic|chinese|japanese|korean|russian|language)\b/i.test(text);if(l)return'(Answer in '+TNAME[l]+', like this message.)';if(ask)return'';const s=spoken?mine():'',was=follow.was;follow.was=s;if(s==='en'&&was&&was!=='en')return'(Answer in English, like this message.)';if(s&&s!=='en')return'(Answer in '+(TNAME[s]||'the language of this message')+', like this message.)';if(letters(last||''))return s==='en'?'(Answer in English, like this message.)':'(This message is in a new language. Answer in the language of this message, not in the one from before.)';return''}
+Object.assign(TNAME,{kn:'Kannada',ml:'Malayalam',bn:'Bengali',gu:'Gujarati',pa:'Punjabi',or:'Odia',mr:'Marathi'});
+// The AI likes to stay in the language of its last answer. This finds the language that the owner uses now: {want, line}.
+const LANGS='telugu|hindi|tamil|english|spanish|french|german|italian|portuguese|kannada|malayalam|bengali|marathi|gujarati|punjabi|urdu|arabic|chinese|japanese|korean|russian';
+const plainEnglish=t=>{const w=t.toLowerCase().match(/[a-z']+/g)||[],n=w.filter(x=>/^(?:the|is|are|was|i|i'm|you|your|what|how|why|when|where|who|which|can|could|will|would|to|a|an|in|my|me|do|does|did|of|and|for|it|this|that|not|have|has|be|with|on|if|so|write|give|show|tell|please|need|want)$/.test(x)).length;return w.length>1&&n>=2&&n/w.length>=.25};
+function follow(text,spoken,said){near(text);const l=letters(text),mixed=said.some(c=>letters(c||''));
+ if(!l&&text.split(/\s+/).length<=16&&!/\b(?:if|when|whenever|why|not)\b/i.test(text)&&new RegExp('\\b(?:speak|talk|answer|reply|respond|say|tell|explain|write|translate|communicate|continue|switch|change|convert|know)\\b.{0,80}\\b(?:'+LANGS+')\\b','i').test(text))return{want:'',line:''};
+ const want=l||(spoken&&TNAME[mine()]?mine():plainEnglish(text)?'en':'');if(!want)return{want:'',line:mixed?'(Answer in the language of this message, not in the one from before.)':''};
+ return{want,line:want!=='en'||mixed?'(Write your whole answer in '+TNAME[want]+'.'+(want==='en'?'':' Use everyday spoken '+TNAME[want]+', short and natural, the way friends talk, not bookish. Common English words are fine.')+')':''}}
+// Is this answer in another language than the owner's? Code and names do not count.
+const strays=(t,want)=>{t=t.replace(/```[\s\S]*?(```|$)/g,' ').replace(/`[^`]*`/g,' ');const all=(t.match(/\p{L}/gu)||[]).length,lat=(t.match(/[A-Za-z\u00C0-\u024F]/g)||[]).length;if(all<18)return false;const here=letters(t);return /^(?:te|hi|ta|kn|ml|bn|gu|pa|ar|ur|ru|ja|ko|zh|uk|el)$/.test(want)?lat/all>.85:lat/all<.5&&!!here};
 const tongue=t=>{const l=letters(t);return l==='te'?Extra.ready('te')?'te':'x':l==='hi'?'hi':l?'x':mine()==='en'||/^(?:te|hi|ta)$/.test(mine())?'en':TONGUE[mine()]?mine():'x'};
 const tts=(t,l='en')=>fetch('/tts?sid='+(l==='hi'&&/^k:3[1-4]$/.test(set.voice)?set.voice.slice(2):TONGUE[l]||set.voice.slice(2))+'&lang='+l+'&speed='+set.speed,{method:'POST',body:named(t)}).then(async r=>{if(!r.ok)throw Error(await r.text()||'error '+r.status);return r.blob()});
 async function warm(){fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{});try{natural=(await(await fetch('/speak')).text())==='ready'}catch{}if(isK())tts('Hi').catch(()=>{})}
@@ -260,7 +269,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),busy=()=>job||player.on||queue.l
 function cvShow(s,t){const c=$('cv');c.dataset.s=s;if(t)$('cvState').textContent=t;$('cvTap').textContent=s==='listen'?'Done talking':'Interrupt';$('cvTap').style.visibility=s==='listen'||busy()?'visible':'hidden'}
 async function converse(first){
  if(conv||rec)return;if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job)return toast('Wait for Sagi to finish, or press Stop.');
- const me=conv={},live=()=>conv===me;hush();$('cvYou').textContent=$('cvSagi').textContent='';Code.reset();$('cv').showModal();let quiet=0;
+ const me=conv={},live=()=>conv===me;hush();$('cvYou').textContent=$('cvSagi').textContent='';$('cv').showModal();Win.open();let quiet=0;
  while(live()){
   cvShow('think','Starting...');let r;if(first){send(first,true);first=null;r='sent'}else r=await listen();if(!live())break;
   if(r==='error'||r===undefined)break;
@@ -278,7 +287,7 @@ async function cvYes(live){
   if(ask){cvShow('speak','Yes or no?');say(ask);ask='';while(here()&&(snd||player.on||queue.length||synth?.speaking||synth?.pending))await wait(100);if(!here())return hush()}
   const r=await listen(true);if(!here())return;
   if(r==='error'||r===undefined)return false;if(r==='quiet'){if(++quiet===2)ask='Please say yes or no.';if(quiet>4){while(here()){cvShow('think','Say or press Yes or No');await wait(300)}return}}else if(r?.bad){quiet=0;ask=r.bad}}}
-function cvEnd(){if(!conv)return;conv=null;hush();job?.ctl.abort();rec?.cancel?rec.cancel():rec?.stop();if($('cv').open)$('cv').close();$('box').focus();More.finish()}
+function cvEnd(){if(!conv)return;conv=null;Win.back();hush();job?.ctl.abort();rec?.cancel?rec.cancel():rec?.stop();if($('cv').open)$('cv').close();$('box').focus();More.finish()}
 $('conv').onclick=()=>converse();$('cvEnd').onclick=cvEnd;$('cv').addEventListener('cancel',e=>{e.preventDefault();cvEnd()});
 $('cvTap').onclick=()=>{if($('cv').dataset.s==='listen')return rec?.stop();hush();job?.ctl.abort()};
 setInterval(()=>fetch('/ping').catch(()=>{}),30000);

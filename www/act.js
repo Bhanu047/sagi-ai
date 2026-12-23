@@ -346,8 +346,8 @@ const Act = (() => {
       if (e.setup && !m.live) { const s = el('div', 'ask'), cal = e.setup === 'cal', b = el('button', '', cal ? 'Connect calendar' : 'Add email'); b.onclick = cal ? Life.openCal : openMail; s.append(el('span', '', cal ? 'Connect your calendar first. It takes about two minutes.' : 'Connect your email first. It takes about two minutes.'), b); d.append(s); }
       if (e.line) { const l = el('p', 'did' + (e.no ? ' no' : ''), e.line); l.prepend(icon(e.no ? 'x' : 'tick')); d.append(l); }
     }
-    const c = cards.get(m); if (c && !conv) d.append(c);
-    if (conv) $('cvAsk').replaceChildren(...(c ? [c] : []));
+    const c = cards.get(m); if (c && (!conv || Win.on)) d.append(c);
+    if (conv && !Win.on) $('cvAsk').replaceChildren(...(c ? [c] : []));
   }
 
   // ---- panels in the sidebar
