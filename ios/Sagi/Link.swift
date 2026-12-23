@@ -29,11 +29,12 @@ import Foundation
   func sync() async {
     guard paired, !busy else { return }; busy = true; defer { busy = false }; let s = store.settings, start = Date().timeIntervalSince1970 * 1000
     let chats = store.chats.filter { $0.t > s.lastSync - 60000 }.prefix(60).map { c in ["id": c.id, "title": c.title, "t": c.t, "m": c.m.suffix(60).map { ["r": $0.r, "c": $0.c, "did": $0.did] }] as [String: Any] }
-    let here = Set(store.todos.map(\.id)), body: [String: Any] = ["since": s.lastSync, "chats": Array(chats), "tasks": store.todos.map { ["id": $0.id, "text": $0.text, "due": $0.due, "done": $0.done] as [String: Any] }, "gone": s.synced.filter { !here.contains($0) }]
+    let here = Set(store.todos.map(\.id)), body: [String: Any] = ["since": s.lastSync, "dropped": Array((s.dropped ?? [:]).keys), "chats": Array(chats), "tasks": store.todos.map { ["id": $0.id, "text": $0.text, "due": $0.due, "done": $0.done] as [String: Any] }, "gone": s.synced.filter { !here.contains($0) }]
     do {
       guard let t = String(data: try JSONSerialization.data(withJSONObject: body), encoding: .utf8) else { return }; let a = try await ask(["kind": "sync", "text": t], first: 25)
-      struct Back: Decodable { var now: Double; var chats: [Chat]; var tasks: [Todo] }; let b = try JSONDecoder().decode(Back.self, from: Data(a.text.utf8))
+      struct Back: Decodable { var now: Double; var chats: [Chat]; var tasks: [Todo]; var dropped: [String]? }; let b = try JSONDecoder().decode(Back.self, from: Data(a.text.utf8))
       for c in b.chats where (store.chats.first { $0.id == c.id }?.t ?? 0) < c.t { store.put(c) }
+      if let d = b.dropped { let g = Set(d); if store.chats.contains(where: { g.contains($0.id) }) { store.chats.removeAll { g.contains($0.id) } } }
       let added = store.todos.filter { !here.contains($0.id) }; store.todos = b.tasks + added; store.settings.synced = b.tasks.map(\.id); store.settings.lastSync = min(start, b.now); store.save(); store.ring(); online = true; state = "Synced " + Date().formatted(date: .omitted, time: .shortened)
     } catch { online = false; state = error.localizedDescription }
   }

@@ -7,7 +7,7 @@ struct Message: Codable, Identifiable, Equatable { var id = UUID(); var r: Strin
   init(from d: Decoder) throws { let k = try d.container(keyedBy: CodingKeys.self); r = try k.decode(String.self, forKey: .r); c = try k.decodeIfPresent(String.self, forKey: .c) ?? ""; did = try k.decodeIfPresent(String.self, forKey: .did) ?? "" } }
 struct Chat: Codable, Identifiable, Equatable { var id: String; var title: String; var t: Double; var m: [Message] }
 struct Todo: Codable, Identifiable, Equatable { var id: String; var text: String; var due: Double = 0; var done = false; var date: Date? { due > 0 ? Date(timeIntervalSince1970: due / 1000) : nil } }
-struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-US", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0 }
+struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-US", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0, dropped: [String: Double]? = nil, hey: Bool? = nil }
 
 func newId() -> String { String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 1000...45000), radix: 36) }
 func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date: .omitted, time: .shortened); if c.isDateInToday(d) { return "today at " + t }; if c.isDateInTomorrow(d) { return "tomorrow at " + t }; return d.formatted(.dateTime.weekday(.wide).month().day()) + " at " + t }
@@ -20,8 +20,9 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
   private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }
   private func write<T: Encodable>(_ v: T, _ n: String) { if let d = try? JSONEncoder().encode(v) { try? d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
   func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings") }
-  func put(_ c: Chat) { if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i] = c } else { chats.append(c) }; chats.sort { $0.t > $1.t }; write(chats, "chats") }
-  func remove(_ c: Chat) { chats.removeAll { $0.id == c.id }; write(chats, "chats") }
+  func put(_ c: Chat) { if let d = settings.dropped?[c.id] { if c.t <= d { return }; settings.dropped?[c.id] = nil }; if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i] = c } else { chats.append(c) }; chats.sort { $0.t > $1.t }; write(chats, "chats") }
+  /// A deleted chat is remembered by its number, so that the computer deletes it too and does not send it back.
+  func remove(_ id: String) { chats.removeAll { $0.id == id }; var d = settings.dropped ?? [:]; d[id] = Date().timeIntervalSince1970 * 1000; if d.count > 300, let o = d.min(by: { $0.value < $1.value }) { d[o.key] = nil }; settings.dropped = d; save() }
 
   // ---- to-do list and reminders. iOS shows the reminder, also when Sagi is closed.
   @discardableResult func add(_ text: String, _ date: Date?) -> Todo { let t = Todo(id: "f" + newId(), text: String(text.prefix(200)), due: date.map { $0.timeIntervalSince1970 * 1000 } ?? 0); todos.append(t); save(); ring(); return t }

@@ -34,16 +34,18 @@ const Phone = (() => {
   // The iPhone app sends what changed there and gets what changed here. The newer copy of a chat wins. Checked off on one side is
   // checked off on both, and a task that one side deleted since the last time is deleted on the other.
   function share(o) {
-    const id = s => /^[A-Za-z0-9]{6,40}$/.test(s), text = (s, n) => String(s ?? '').slice(0, n), took = new Set();
+    const id = s => /^[A-Za-z0-9]{6,40}$/.test(s), text = (s, n) => String(s ?? '').slice(0, n), took = new Set(), lost = [];
+    for (const c of (o.dropped || []).slice(0, 300)) if (id(c) && job?.chat.id !== c) { const old = get('chat.' + c); if (old) { lost.push(old); dropChat(c); if (cur?.id === c) fresh(); } }
+    if (lost.length) toast(lost.length > 1 ? lost.length + ' chats deleted on your phone' : 'Deleted on your phone: ' + lost[0].title, 'Undo', () => { for (const c of lost) { delete set.dropped[c.id]; c.t = Date.now(); saveChat(c); } saveSet(); list(); });
     for (const c of (o.chats || []).slice(0, 80)) {
-      if (!id(c.id) || !Array.isArray(c.m) || job?.chat.id === c.id) continue; const old = cur?.id === c.id ? cur : get('chat.' + c.id); if (old && old.t >= c.t) continue; took.add(c.id);
+      if (!id(c.id) || !Array.isArray(c.m) || job?.chat.id === c.id || (set.dropped?.[c.id] || 0) >= c.t) continue; const old = cur?.id === c.id ? cur : get('chat.' + c.id); if (old && old.t >= c.t) continue; took.add(c.id);
       const l = c.m.slice(-60).map(x => ({ r: x.r === 'user' ? 'user' : 'assistant', c: text(x.c, 20000), ...(x.did ? { note: text(x.did, 500) } : {}) })).filter(x => x.c), mine = old ? old.m.filter(x => x.c) : [], same = mine.slice(-60).every((x, i) => l[i]?.c === x.c);
       const n = { ...(old || {}), id: c.id, title: text(c.title, 80) || 'From my phone', t: Math.min(+c.t || Date.now(), Date.now()), m: same && mine.length <= 60 ? [...mine, ...l.slice(mine.length)] : l }; if (old) Object.assign(old, n); saveChat(n);
     }
     const gone = new Set((o.gone || []).map(String)), had = new Set(set.synced || []), here = new Set(set.tasks.map(t => t.id)); let l = set.tasks.filter(t => !gone.has(t.id));
     for (const t of (o.tasks || []).slice(0, 500)) { if (!id(t.id) || had.has(t.id) && !here.has(t.id)) continue; const k = l.find(x => x.id === t.id); if (k) k.done ||= !!t.done; else l.push({ id: t.id, text: text(t.text, 200), due: +t.due || 0, done: !!t.done }); }
     More.tasks(l); set.synced = l.map(t => t.id); saveSet(); list(); if (took.has(cur?.id)) draw(); let size = 0;
-    return { now: Date.now(), tasks: l.map(({ id, text, due, done }) => ({ id, text, due: due || 0, done: !!done })), chats: chats().filter(c => c.t > (+o.since || 0) - 6e4 && !took.has(c.id) && id(c.id)).slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t, m: c.m.filter(x => x.c && !x.live).slice(-60).map(x => ({ r: x.r, c: x.c.slice(0, 20000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n') || (x.note && x.note !== 'signin' ? x.note : '') })) })).filter(c => (size += JSON.stringify(c).length) < 3e5) };
+    return { now: Date.now(), dropped: Object.keys(set.dropped || {}), tasks: l.map(({ id, text, due, done }) => ({ id, text, due: due || 0, done: !!done })), chats: chats().filter(c => c.t > (+o.since || 0) - 6e4 && !took.has(c.id) && id(c.id)).slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t, m: c.m.filter(x => x.c && !x.live).slice(-60).map(x => ({ r: x.r, c: x.c.slice(0, 20000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n') || (x.note && x.note !== 'signin' ? x.note : '') })) })).filter(c => (size += JSON.stringify(c).length) < 3e5) };
   }
   async function next() {
     let m; if (next.on) return; next.on = true; try { m = await (await post('/phone/next')).json(); } catch { } finally { next.on = false; }
