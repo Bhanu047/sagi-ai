@@ -39,11 +39,11 @@ struct Root: View {
       HStack(spacing: 8) {
         if link.paired { Button { store.settings.usePc.toggle(); store.save(); me.note = store.settings.usePc ? "Your computer answers now, with its bigger AI." : "Your phone answers now. It works without internet." } label: { Label("PC", systemImage: "desktopcomputer").font(.subheadline.weight(.semibold)).padding(.horizontal, 12).frame(height: 40).background(store.settings.usePc ? Color.gold.opacity(0.25) : .clear, in: Capsule()).overlay(Capsule().stroke(store.settings.usePc ? Color.gold : Color.white.opacity(0.2))) }.accessibilityValue(store.settings.usePc ? "On" : "Off") }
         Spacer()
-        Button { me.dictate() } label: { Image(systemName: voice.listening ? "stop.fill" : "mic").font(.system(size: 19)).frame(width: 44, height: 44).background(voice.listening ? Color.gold : .clear, in: Circle()).foregroundStyle(voice.listening ? Color.ink : Color(white: 0.92)) }.accessibilityLabel(voice.listening ? "Stop listening" : "Speak a message")
+        Button { me.dictate() } label: { Image(systemName: (voice.listening && !voice.waiting) ? "stop.fill" : "mic").font(.system(size: 19)).frame(width: 44, height: 44).background((voice.listening && !voice.waiting) ? Color.gold : .clear, in: Circle()).foregroundStyle((voice.listening && !voice.waiting) ? Color.ink : Color(white: 0.92)) }.accessibilityLabel((voice.listening && !voice.waiting) ? "Stop listening" : "Speak a message")
         Button { typing = false; me.talk() } label: { Label("Talk", systemImage: "waveform").fontWeight(.semibold).padding(.horizontal, 15).frame(height: 44).overlay(Capsule().stroke(Color.white.opacity(0.25))) }
         Button { if me.busy { me.stop() } else { let t = me.text; me.text = ""; typing = false; me.start(t) } } label: { Image(systemName: me.busy ? "stop.fill" : "arrow.up").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 44).background(Color.gold, in: Circle()).foregroundStyle(Color.ink) }.accessibilityLabel(me.busy ? "Stop" : "Send").disabled(!me.busy && me.text.trimmingCharacters(in: .whitespaces).isEmpty).opacity(!me.busy && me.text.isEmpty ? 0.5 : 1)
       }
-      if voice.listening, !me.talking { Text(voice.words.isEmpty ? "Listening..." : voice.words).font(.subheadline).foregroundStyle(Color.gold).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
+      if voice.listening, !voice.waiting, !me.talking { Text(voice.words.isEmpty ? "Listening..." : voice.words).font(.subheadline).foregroundStyle(Color.gold).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
     }.padding(12).background(Color.card, in: RoundedRectangle(cornerRadius: 24)).overlay(RoundedRectangle(cornerRadius: 24).stroke(typing ? Color.gold : Color.white.opacity(0.14))).padding(.horizontal, 10).padding(.bottom, 8)
   }
 }
@@ -56,7 +56,7 @@ struct Bubble: View {
     else { VStack(alignment: .leading, spacing: 7) {
       if !m.did.isEmpty { Text(m.did).font(.subheadline).foregroundStyle(Color.gold) }
       if m.c.isEmpty, live { HStack(spacing: 10) { ProgressView(); Text("Thinking...").foregroundStyle(Color.soft) } } else { Text(Self.rich(m.c)).textSelection(.enabled).tint(.gold) }
-      if !live, !m.c.isEmpty { HStack(spacing: 22) { Button { UIPasteboard.general.string = m.c } label: { Label("Copy", systemImage: "doc.on.doc") }; Button { me.voice.speaking ? me.voice.hush() : me.voice.say(m.c, store.settings.voice) } label: { Label("Listen", systemImage: "speaker.wave.2") }; ShareLink(item: m.c) { Label("Share", systemImage: "square.and.arrow.up") } }.font(.subheadline).foregroundStyle(Color.soft).frame(minHeight: 34) }
+      if !live, !m.c.isEmpty { HStack(spacing: 22) { Button { UIPasteboard.general.string = m.c } label: { Label("Copy", systemImage: "doc.on.doc") }; Button { me.voice.speaking ? me.voice.hush() : me.sayIt(m.c) } label: { Label("Listen", systemImage: "speaker.wave.2") }; ShareLink(item: m.c) { Label("Share", systemImage: "square.and.arrow.up") } }.font(.subheadline).foregroundStyle(Color.soft).frame(minHeight: 34) }
     }.frame(maxWidth: .infinity, alignment: .leading) }
   }
 }
@@ -89,7 +89,7 @@ struct Talk: View {
 struct Chats: View {
   @EnvironmentObject var me: Me; @EnvironmentObject var store: Store; @Environment(\.dismiss) var close; @State private var find = ""
   var list: [Chat] { find.isEmpty ? store.chats : store.chats.filter { c in c.title.localizedCaseInsensitiveContains(find) || c.m.contains { $0.c.localizedCaseInsensitiveContains(find) } } }
-  var body: some View { NavigationStack { List { ForEach(list) { c in Button { me.open(c); close() } label: { VStack(alignment: .leading, spacing: 3) { Text(c.title).lineLimit(2); Text(Date(timeIntervalSince1970: c.t / 1000).formatted(date: .abbreviated, time: .shortened)).font(.subheadline).foregroundStyle(.secondary) } }.foregroundStyle(.primary) }.onDelete { i in i.map { list[$0] }.forEach { store.remove($0) } } }.overlay { if store.chats.isEmpty { ContentUnavailableView("No chats yet", systemImage: "bubble.left") } }.searchable(text: $find, prompt: "Search chats").navigationTitle("Chats").toolbar { Button("Done") { close() } } } }
+  var body: some View { NavigationStack { List { ForEach(list) { c in Button { me.open(c); close() } label: { VStack(alignment: .leading, spacing: 3) { Text(c.title).lineLimit(2); Text(Date(timeIntervalSince1970: c.t / 1000).formatted(date: .abbreviated, time: .shortened)).font(.subheadline).foregroundStyle(.secondary) } }.foregroundStyle(.primary) }.onDelete { i in i.map { list[$0].id }.forEach { me.delete($0) } } }.overlay { if store.chats.isEmpty { ContentUnavailableView("No chats yet", systemImage: "bubble.left") } }.searchable(text: $find, prompt: "Search chats").navigationTitle("Chats").toolbar { Button("Done") { close() } } } }
 }
 
 struct Todos: View {
@@ -115,7 +115,8 @@ struct Prefs: View {
   var speech: some View {
     Section { Picker("Language you speak", selection: $store.settings.language) { Text("English (US)").tag("en-US"); Text("English (India)").tag("en-IN"); Text("Telugu").tag("te-IN"); Text("Hindi").tag("hi-IN"); Text("Tamil").tag("ta-IN"); Text("Spanish").tag("es-US") }
       Picker("Voice", selection: $store.settings.voice) { Text("Best on this phone").tag(""); ForEach(AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }.sorted { $0.quality.rawValue > $1.quality.rawValue }, id: \.identifier) { Text($0.name + ($0.quality == .default ? "" : " (better)")).tag($0.identifier) } }
-      Toggle("Read every answer aloud", isOn: $store.settings.speak) } header: { Text("Voice") } footer: { Text("For nicer voices: iPhone Settings, Accessibility, Read & Speak, Voices. You can also say \"Hey Siri, talk to Sagi\".") }
+      Toggle("Read every answer aloud", isOn: $store.settings.speak)
+      Toggle("Listen for \"Hey Sagi\" while Sagi is open", isOn: Binding(get: { store.settings.hey == true }, set: { store.settings.hey = $0; $0 ? me.listenForName() : me.deaf() })) } header: { Text("Voice") } footer: { Text("For a natural voice, download a Premium voice: iPhone Settings, Accessibility, Read & Speak, Voices, English. To say \"Hey Sagi\" when Sagi is closed: iPhone Settings, Accessibility, Vocal Shortcuts, choose Talk to Sagi. You can also say \"Hey Siri, talk to Sagi\".") }
   }
   var computer: some View {
     Section { if link.paired { LabeledContent("Computer", value: link.online ? "Connected" : "Not reachable now"); if !link.state.isEmpty { Text(link.state).font(.subheadline).foregroundStyle(.secondary) }; Button("Sync now") { Task { await link.sync() } }; Button("Disconnect", role: .destructive) { link.forget() } }

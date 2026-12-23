@@ -3,22 +3,26 @@ import Speech
 
 /// Listening and speaking, with what iOS already has.
 @MainActor final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
-  @Published var words = ""; @Published var level: Float = 0; @Published var listening = false; @Published var speaking = false
+  @Published var words = ""; @Published var level: Float = 0; @Published var listening = false; @Published var waiting = false; private var turn = 0; @Published var speaking = false
   private let engine = AVAudioEngine(), mouth = AVSpeechSynthesizer(); private var task: SFSpeechRecognitionTask?, request: SFSpeechAudioBufferRecognitionRequest?, after: (() -> Void)?, wait: Task<Void, Never>?
   override init() { super.init(); mouth.delegate = self }
   enum Trouble: LocalizedError { case off, language; var errorDescription: String? { self == .off ? "Please allow the microphone and speech for Sagi in the iPhone settings." : "This language cannot be heard on this phone right now." } }
 
   static func allowed() async -> Bool { let s = await withCheckedContinuation { k in SFSpeechRecognizer.requestAuthorization { k.resume(returning: $0 == .authorized) } }; guard s else { return false }; return await AVAudioApplication.requestRecordPermission() }
+  /// Waits for "Hey Sagi". Gives back what was said after it. Used only while Sagi is open on the screen.
+  static func called(_ s: String) -> String? { guard let r = s.range(of: #"\b(?:hey|hay|hi|hello|ok|okay|a)[ ,]+(?:s[ao]+g+h?(?:i|ee|y|ie|e|a)|sagee|saggy|soggy|sakhi|psyche|sergey|saki|suggy)\b[ ,.!?]*"#, options: [.regularExpression, .caseInsensitive]) else { return nil }; return String(s[r.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines) }
+  func waitForName(_ language: String) async -> String? { waiting = true; defer { waiting = false }
+    while !Task.isCancelled { guard let s = try? await listen(language, quiet: 1.2, patience: 40) else { try? await Task.sleep(for: .seconds(3)); continue }; if Task.isCancelled { return nil }; if let r = Self.called(s) { return r } }; return nil }
   /// Listens until it is quiet for a moment, and gives back what was said.
-  func listen(_ language: String, quiet: Double = 1.4) async throws -> String {
+  func listen(_ language: String, quiet: Double = 1.4, patience: Double = 9) async throws -> String {
     guard await Self.allowed() else { throw Trouble.off }; stop(); guard let ear = SFSpeechRecognizer(locale: Locale(identifier: language)), ear.isAvailable else { throw Trouble.language }
     let a = AVAudioSession.sharedInstance(); try a.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .duckOthers]); try a.setActive(true, options: .notifyOthersOnDeactivation)
     let r = SFSpeechAudioBufferRecognitionRequest(); r.shouldReportPartialResults = true; r.addsPunctuation = true; if ear.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }; r.contextualStrings = ["Sagi", "Hey Sagi", "Bye Sagi"]; request = r; words = ""
     let n = engine.inputNode, f = n.outputFormat(forBus: 0); guard f.sampleRate > 0 else { throw Trouble.off }; n.removeTap(onBus: 0)
     n.installTap(onBus: 0, bufferSize: 2048, format: f) { [weak self] b, _ in r.append(b); guard let d = b.floatChannelData?[0] else { return }; var e: Float = 0; for i in 0..<Int(b.frameLength) { e += d[i] * d[i] }; let v = min(1, sqrt(e / Float(max(1, b.frameLength))) * 9); Task { @MainActor in self?.level = v } }
-    engine.prepare(); try engine.start(); listening = true; defer { stop() }; var last = Date(), said = "", over = false; let begin = Date()
+    engine.prepare(); try engine.start(); listening = true; turn += 1; let mine = turn; defer { if turn == mine { stop() } }; var last = Date(), said = "", over = false; let begin = Date()
     task = ear.recognitionTask(with: r) { res, err in Task { @MainActor in if let s = res?.bestTranscription.formattedString, s != said { said = s; self.words = s; last = Date() }; if err != nil || res?.isFinal == true { over = true } } }
-    while listening, !over { try await Task.sleep(for: .milliseconds(100)); if said.isEmpty ? Date().timeIntervalSince(begin) > 9 : Date().timeIntervalSince(last) > quiet { break } }
+    while listening, !over { try await Task.sleep(for: .milliseconds(100)); if said.isEmpty ? Date().timeIntervalSince(begin) > patience : Date().timeIntervalSince(last) > quiet { break } }
     return said.trimmingCharacters(in: .whitespacesAndNewlines)
   }
   func stop() { listening = false; level = 0; if engine.isRunning { engine.stop() }; engine.inputNode.removeTap(onBus: 0); request?.endAudio(); task?.cancel(); task = nil; request = nil }

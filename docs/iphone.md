@@ -25,6 +25,16 @@ With a free Apple ID, Apple lets an app like this run for 7 days. After that, co
 
 Put the new file on the iPhone the same way, with the same Apple ID, without deleting Sagi first. Your chats and the downloaded AI stay.
 
+## Say "Hey Sagi"
+
+- **While Sagi is open:** open Sagi's settings and turn on **Listen for "Hey Sagi" while Sagi is open**. The orange dot at the top means that the microphone is on.
+- **While Sagi is closed:** Apple does not let other apps listen all the time, but the iPhone can do it. On iOS 18 or newer, open iPhone **Settings, Accessibility, Vocal Shortcuts, Set Up**, choose **Talk to Sagi**, type **Hey Sagi** and say it three times.
+- You can also say "Hey Siri, talk to Sagi".
+
+## A better voice
+
+iPhone **Settings, Accessibility, Read & Speak, Voices, English**: download a voice marked Premium or Enhanced. Sagi then uses it.
+
 ## The same chats on your computer
 
 1. On the computer, open Sagi, then **Sagi on my phone**, and press **Turn on**.
