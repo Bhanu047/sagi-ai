@@ -206,7 +206,9 @@ function near(t){const n=set.tongues={...set.tongues},l=letters(t),by=named1(t);
 // The first time, the old chats tell it. Telugu written in Hindi letters by mistake is why short Hindi ones do not count.
 function tongues0(){if(set.tongues)return;const n={};for(const c of chats())for(const m of c.m||[])if(m.r==='user'){const l=letters(m.c||'');if(isIndian(l)&&m.c.length>(l==='hi'?50:12))n[l]=(n[l]||0)+1}if(n.te)n.te+=2;set.tongues=n;set.near=Object.entries(n).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';saveSet()}
 const mine=()=>set.lang||spoke;
-async function stt(body){const r=await fetch('/stt?lang='+set.lang+'&near='+(set.near||''),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);const l=set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');if(brief(t,l))return Wake.latin(t).replace(/^\W*jah?\b/i,'Yeah');spoke=l;return spoke==='en'?Wake.latin(t):t}
+// What the ears should expect: the language that was asked for, the owner's own one, and others that they really speak.
+const ears=()=>{const n=Object.entries(set.tongues||{}).filter(([l,c])=>c>=3&&isIndian(l)).map(([l])=>l),l=[isIndian(stick)?stick:'',set.near||'',...n].filter(Boolean);return isIndian(l[0])?[...new Set(l)].slice(0,4).join(','):l[0]||''};
+async function stt(body){const r=await fetch('/stt?lang='+set.lang+'&near='+ears(),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);const l=set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');if(brief(t,l))return Wake.latin(t).replace(/^\W*jah?\b/i,'Yeah');spoke=l;return spoke==='en'?Wake.latin(t):t}
 // One to three words are too short to say "now they speak German": "yeah" sounds like "ja". The language stays as it was.
 const brief=(t,l)=>!set.lang&&l!=='en'&&l!==spoke&&!isIndian(l)&&!letters(t)&&t.trim().split(/\s+/).length<4;
 const letters=t=>{for(const[l,re]of[['te',/[\u0C00-\u0C7F]/g],['hi',/[\u0900-\u097F]/g],['ta',/[\u0B80-\u0BFF]/g],['kn',/[\u0C80-\u0CFF]/g],['ml',/[\u0D00-\u0D7F]/g],['bn',/[\u0980-\u09FF]/g],['gu',/[\u0A80-\u0AFF]/g],['pa',/[\u0A00-\u0A7F]/g],['or',/[\u0B00-\u0B7F]/g],['ar',/[\u0600-\u06FF]/g],['ru',/[\u0400-\u04FF]/g],['ja',/[\u3040-\u30FF]/g],['ko',/[\uAC00-\uD7AF]/g],['zh',/[\u4E00-\u9FFF]/g]])if((t.match(re)||[]).length>2)return l;return''};
@@ -226,7 +228,7 @@ const SPEAK="\u0c2e\u0c3e\u0c1f\u0c4d\u0c32\u0c3e\u0c21|\u0c1a\u0c46\u0c2a\u0c4d
 function asked(t){
  if(/\b(?:translat\w*|how (?:do|does|to|can|would)\b.{0,30}\b(?:say|write|call)|what(?:'s| is| does)\b.{0,60}\b(?:mean|called|word)|learn|teach|convert)\b/i.test(t))return'';let best='',at=-1;
  for(const[l,[en,own]]of Object.entries(ASKS)){
-  for(const re of[new RegExp("\\b(?:in|speak|talk|use|to|only|me) (?:only |pure |proper |good |simple )?(?:"+en+")\\b","gi"),own&&new RegExp("(?:"+own+")[\\u0900-\\u0D7F]*?\\s?(?:"+IN+")(?![\\u0900-\\u0D7F])|(?:"+own+")[\\u0900-\\u0D7F]*\\s*(?:"+SPEAK+")|(?:\u0c07\u0c28\u0c4d|\u0b87\u0ba9\u0bcd|\u0907\u0928)\\s+(?:"+own+")","g")])if(re)for(const m of t.matchAll(re)){
+  for(const re of[new RegExp("\\b(?:in|speak|talk|use|to|only|me) (?:only |pure |proper |good |simple )?(?:"+en+")\\b","gi"),own&&new RegExp("(?:"+own+")[\\u0900-\\u0D7F]*?\\s?(?:"+IN+")(?![\\u0900-\\u0D7F])|(?:"+own+")[\\u0900-\\u0D7F]*\\s*(?:(?:\u0c32\u0c3e\u0c02\u0c17\u0c4d\u0c35\u0c47\u0c1c\u0c4d|\u0c2d\u0c3e\u0c37|\u0c2e\u0c4a\u0bb4\u0bbf|\u0cad\u0cbe\u0cb7\u0cc6|\u0cb2\u0ccd\u0caf\u0cbe\u0c82\u0c97\u0ccd\u0cb5\u0cc7\u0c9c\u0ccd|\u0d2d\u0d3e\u0d37|\u092d\u093e\u0937\u093e)[\\u0900-\\u0D7F]*\\s*(?:[\\u0900-\\u0D7F]{1,3}\\s+)?)?(?:"+SPEAK+")|(?:\u0c07\u0c28\u0c4d|\u0b87\u0ba9\u0bcd|\u0907\u0928)\\s+(?:"+own+")","g")])if(re)for(const m of t.matchAll(re)){
    const after=t.slice(m.index+m[0].length,m.index+m[0].length+14);if(/[\u0900-\u0D7F]/.test(m[0])&&NOT.test(after)||/\bnot (?:in |speak )?$/i.test(t.slice(0,m.index)))continue;if(m.index>at){at=m.index;best=l}}}
  return best}
 let stick='';

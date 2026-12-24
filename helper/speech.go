@@ -161,8 +161,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	}
 	hearMu.Lock()
 	defer hearMu.Unlock()
-	if lang == "te" && have("tl") {
-		t, err := hear(quiet(wav), "tl")
+	// "te,kn": the owner's own language first, then others that they also speak.
+	near, also, _ := strings.Cut(near, ",")
+	if k := ownEar[lang]; k != "" && have(k) {
+		t, err := hear(quiet(wav), k)
 		return t, "", err
 	}
 	if lang != "" {
@@ -231,11 +233,18 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 		// Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it:
 		// "kya" and "pesu" are never Telugu.
 		if other, clear := smallTalk(t, near); near != "" && other != "" && (clear || k < 0.75 && other != near) {
-			if other == "te" && have("tl") {
-				t, err = hear(quiet(wav), "tl")
+			if e := ownEar[other]; e != "" && have(e) {
+				t, err = hear(quiet(wav), e)
 				return t, other, err
 			}
 			return turn(t, other), other, nil
+		}
+		if pure >= 0.9 && top != near && in(" "+strings.ReplaceAll(also, ",", " ")+" ", top) {
+			if e := ownEar[top]; e != "" && have(e) {
+				t, err = hear(quiet(wav), e)
+				return t, top, err
+			}
+			return t, top, nil
 		}
 		if pure >= 0.9 && (ind || top == near) || !real && (ind && all >= 0.5 || all >= 0.6 || near != "" && k <= 0.5 && all >= 0.3) {
 			to := "hi"
@@ -251,8 +260,8 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			case top == "ta":
 				to = "ta"
 			}
-			if to == "te" && have("tl") {
-				t, err = hear(quiet(wav), "tl")
+			if e := ownEar[to]; e != "" && have(e) {
+				t, err = hear(quiet(wav), e)
 				return t, to, err
 			}
 			return turn(t, to), to, nil
@@ -402,8 +411,8 @@ func listener(lang string) string {
 	if (lang == "en" || lang == "es") && have("en") {
 		return "parakeet"
 	}
-	if lang == "tl" {
-		return "telugu"
+	if in(" tl hq tq ", lang) {
+		return lang
 	}
 	if (lang == "te" || lang == "hi" || lang == "ta") && have("te") {
 		return "omni"
@@ -436,9 +445,9 @@ func hearing(lang string) error {
 		c.text(24, sub("voice", "en-joiner.int8.onnx"))
 		c.text(104, sub("voice", "en-tokens.txt"))
 		c.text(128, "nemo_transducer")
-	case "telugu":
-		c.text(40, sub("voice", "tl-model.int8.onnx"))
-		c.text(104, sub("voice", "tl-tokens.txt"))
+	case "tl", "hq", "tq":
+		c.text(40, sub("voice", kind+"-model.int8.onnx"))
+		c.text(104, sub("voice", kind+"-tokens.txt"))
 	case "omni":
 		c.text(304, sub("voice", "te-model.int8.onnx"))
 		c.text(104, sub("voice", "te-tokens.txt"))
@@ -458,7 +467,7 @@ func hearing(lang string) error {
 	if made == 0 {
 		return errors.New("Listening could not start.")
 	}
-	if len(earsUsed) > 3 {
+	if len(earsUsed) > 4 {
 		freeEars(ears[earsUsed[0]])
 		delete(ears, earsUsed[0])
 		earsUsed = earsUsed[1:]
@@ -582,6 +591,9 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	}
 	return out.Bytes(), nil
 }
+
+// Languages with a listener of their own, which is better than the one for all.
+var ownEar = map[string]string{"te": "tl", "hi": "hq", "ta": "tq"}
 
 // The voices inside the Indian voice file.
 var indianVoice = map[string]int{"te": 19, "ta": 18, "kn": 8, "ml": 11, "mr": 12, "bn": 2, "pa": 15, "ne": 14}

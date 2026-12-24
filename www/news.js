@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [226, ['When you ask for Kannada, Sagi also listens in Kannada', 'Much better listening for Hindi and Tamil']],
     [225, ['Sagi speaks Tamil, Kannada, Malayalam, Marathi, Bengali and Punjabi', 'Voices for German, French, Spanish, Portuguese, Dutch, Polish and more', 'Say "speak in Kannada", and Sagi stays in Kannada. Say "speak slower" when she is too fast']],
     [224, ['The whole welcome is visible, from the first petal to your name']],
     [223, ['The welcome plays to the end before Sagi opens', 'Switch between Hindi and Telugu while you talk', 'Better with Urdu, Ukrainian, Marathi and Japanese', 'Sagi fits in a small window']],
