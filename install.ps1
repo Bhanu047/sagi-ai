@@ -63,6 +63,8 @@ $files = @(
   @('speak', 'model.onnx',              "$hf/kokoro-multi-lang-v1_0",    'b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11')
 )
 function Test-Hash($path, $hash) { (Test-Path $path) -and ((Get-FileHash $path -Algorithm SHA256).Hash -eq $hash) }
+# Two setups at the same time would write the same file, so the second one waits.
+$one = New-Object Threading.Mutex($false, 'SagiVoiceFiles'); try { [void]$one.WaitOne(900000) } catch { }
 $bad = $false
 foreach ($f in $files) {
   $path = Join-Path (Join-Path $here $f[0]) $f[1]
@@ -72,6 +74,7 @@ foreach ($f in $files) {
   if ($LASTEXITCODE -eq 0 -and (Test-Hash "$path.part" $f[3])) { Move-Item "$path.part" $path -Force }
   else { $bad = $true; Write-Host "Could not get $($f[1])." -ForegroundColor Yellow; Remove-Item "$path.part" -ErrorAction SilentlyContinue }
 }
+try { $one.ReleaseMutex() } catch { }
 if ($bad) { Write-Host 'A voice download did not finish. Sagi still works for typing. Run this setup again to retry.' -ForegroundColor Yellow }
 else { Write-Host 'Voice is ready.' }
 if ($env:SAGI_NO_OPEN) { exit 0 }
