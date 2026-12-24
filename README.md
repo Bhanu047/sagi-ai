@@ -20,7 +20,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Understand many accents and many languages. Sagi finds out by herself which language you speak, and answers in it
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
 - Remember notes about you, and ask before saving new ones
-- Keep a to-do list and show reminders
+- Keep a to-do list, show reminders, and set alarms and timers
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
 - Say "Good morning" for a short summary of your day: weather, calendar, to-do list and new email
 - Read your Google Calendar, and prepare new events

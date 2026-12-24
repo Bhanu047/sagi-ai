@@ -58,7 +58,7 @@ test('a reminder is understood when the first word was misheard', () => {
     const box = load(); assert.match(box.More.local(t) || '', /^Okay\. I will remind you/, t);
     assert.equal(box.set.tasks[0].text, 'Drink some water', t); assert.ok(Math.abs(box.set.tasks[0].due - Date.now() - 6e4) < 5000, t);
   }
-  for (const t of ['a reminder is not working', 'the reminder did not come', 'delete the reminder about water', 'what is a reminder']) assert.equal(load().More.local(t), null, t);
+  for (const t of ['a reminder is not working', 'the reminder did not come', 'delete the email about water', 'what is a reminder']) assert.equal(load().More.local(t), null, t);
 });
 test('a list item can be added and checked off', () => {
   const box = load();
@@ -240,7 +240,7 @@ test('timers and seconds', () => {
   for (const [t, s] of [['Set the timer for fifty seconds.', 50], ["It's in fifteen seconds, set timer for fifteen seconds.", 15], ['set a timer for 5 minutes', 300], ['timer 30 seconds', 30], ['start a twenty five minute timer', 1500], ['Set a timer for one and a half minutes', 90], ['set a timer for half a minute', 30], ['set a 10 minute timer', 600]]) { const box = load(); assert.match(box.More.local(t) || '', /^Timer set for/, t); assert.ok(Math.abs(box.set.tasks[0].due - Date.now() - s * 1e3) < 3000, t + ' ' + (box.set.tasks[0].due - Date.now())); }
   const box = load(); assert.match(box.More.local('Do one thing. Set a reminder for after one minute for drink some water.') || box.More.local('Set a reminder for after one minute for drink some water.'), /Drink some water/);
   assert.match(load().More.local('remind me in 50 seconds to check the rice'), /in (?:50|49) seconds: Check the rice/);
-  for (const t of ['what is a timer', 'stop the timer', 'buy a kitchen timer for mom']) assert.equal(load().More.local(t), null, t);
+  for (const t of ['what is a timer', 'buy a kitchen timer for mom']) assert.equal(load().More.local(t), null, t);
   assert.match(More.local('Yes, Sagi, can you unlock, please?') || More.local('can you unlock the screen please'), /cannot unlock/);
 });
 test('simple orders need no AI', () => {
@@ -283,4 +283,26 @@ test('one wrong guess does not change the language of the owner', () => {
   assert.equal(box.named1('नेनुनेतो तॆलुगुलो माट्लाडा हिंदीलो कादु'), 'te'); assert.equal(box.named1('speak in Telugu, not Hindi'), 'te'); assert.equal(box.named1('can you talk in hindi'), 'hi'); assert.equal(box.named1('how are you'), '');
   box.set = {}; box.near('मेरे साथ हिंदी में बात करो'); assert.equal(box.set.near, 'hi'); box.near('Telugu lo matladu, Hindi kadu'); box.near('తెలుగులో మాట్లాడు'); assert.equal(box.set.near, 'te');
   assert.equal(box.oneTongue('సరే, తెలుగులోనే మాట్లాడతాను.\n\n(Okay, from now on I will speak only in Telugu.)'), 'సరే, తెలుగులోనే మాట్లాడతాను.'); assert.equal(box.oneTongue('సరే. (Okay, from now'), 'సరే.'); assert.equal(box.oneTongue('ఇది (USB) కేబుల్.'), 'ఇది (USB) కేబుల్.');
+});
+test('one time, said in many ways', () => {
+  for (const [t, d] of [['at quarter past 5 to go', '12 23 17 15'], ['at half past 6 to go', '12 23 18 30'], ['at quarter to 7 to go', '12 23 18 45'], ['at 20 to 7 to go', '12 23 18 40'], ['at 5 30 pm to go', '12 23 17 30'], ['at 530 pm to go', '12 23 17 30'], ['in 1 hour 30 minutes to leave', '12 23 12 0'], ['in one hour and 30 minutes to leave', '12 23 12 0'], ['in 1 hour and a half to go', '12 23 12 0'], ['in 3 days to call', '12 26 9 0'], ['in 3 days at 5 pm to call', '12 26 17 0'], ['next week to call', '12 28 9 0'], ['next month to pay', '1 1 9 0'], ['on the 15th to pay', '1 15 9 0'], ['this weekend to clean', '12 26 9 0'], ['christmas to call dad', '12 25 9 0'], ['to go to the 5 pm meeting at 4:30 pm', '12 23 16 30']]) assert.equal(at(t), d, t);
+  assert.match(load().More.local('remind me to go to the 5 pm meeting at 4:30 pm'), /Go to the 5 pm meeting/); assert.match(load().More.local('remind me in 1 hour 30 minutes to leave'), /: Leave\.$/);
+});
+test('alarms and cancelling need no AI', () => {
+  const b = load(), say = t => b.More.local(t);
+  assert.match(say('wake me up at 6 tomorrow'), /tomorrow at 6 AM/); assert.match(say('set alarm for tomorrow 5 30 am'), /tomorrow at 5:30 AM/); say('remind me tomorrow at 10 to call the dentist'); say('remind me tomorrow at 11 to pay rent'); say('set a timer for 10 minutes');
+  assert.match(say('how much time is left on the timer'), /left\.$/); assert.match(say('cancel the timer'), /timer for 10 minutes/); assert.match(say('cancel the reminder'), /Which one/); assert.match(say('the dentist one'), /cancelled "Call the dentist"/i);
+  assert.match(say('delete the 5:30 alarm'), /5:30/); assert.match(say('cancel the rent reminder'), /Pay rent/); assert.match(say('cancel all alarms'), /Wake up/); assert.equal(say('what are my reminders'), 'Your list is empty.');
+  for (const t of ['stop', 'cancel', 'cancel that', 'turn off the lights', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'wake me up at 7 every day', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
+});
+test('the clock, the date and sums are exact', () => {
+  const { More } = load(), say = t => More.local(t);
+  assert.match(say('what time is it'), /^It is \d+:\d\d [AP]M\.$/); assert.match(say('what time is it in India'), /^In India it is .*day\.$/); assert.match(say('what is the date today'), /^Today is /);
+  for (const [t, v] of [['what is 25 percent of 80', '20.'], ["what's 347 x 28", '9,716.'], ['twenty five plus seventeen', '42.'], ['20% off 50', '40.'], ['(3+4)*12', '84.'], ['5 minus 9', '-4.']]) assert.equal(say(t), v, t);
+  for (const t of ['12/25', '24/7', '9-5', 'one and two', 'covid 19', 'what is the time complexity of sorting', 'what is the best time', '2026-12-25', 'what is the capital']) assert.equal(say(t), null, t);
+});
+test('orders for the volume', () => {
+  const Q = vm.runInNewContext(read('quick.js') + ';Quick', { Act: { T: {}, kit: { str: x => x } }, More, window: {}, $: () => ({}) });
+  for (const [t, a] of [['increase volume by 10', 'volume_up'], ['reduce the volume by 20 percent', 'volume_down'], ['mute', 'mute'], ['unmute the computer', 'mute'], ['too loud', 'volume_down'], ['skip this song', 'next_song']]) assert.equal(Q.direct(t)?.args.action, a, t);
+  assert.equal(Q.direct('turn volume up to 80').args.percent, 80);
 });

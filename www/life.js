@@ -38,6 +38,11 @@ const Life = (() => {
         const t = 'Reminder set for ' + More.at(d) + ': ' + text; return { quiet: true, doing: 'Setting the reminder...', done: t, run: async () => { More.addT(text, +d); return t + '. It is saved, nothing else is needed. Say so in one short sentence with the time.'; } };
       }
     },
+    change_list: {
+      about: 'The owner\'s own reminders, alarms, timers and to-do list. Use it to cancel or delete a reminder, alarm or timer, to check something off, or to read what is there.',
+      args: { action: { type: 'string', enum: ['read', 'cancel', 'cancel_all', 'done'], description: 'done means the owner has finished it' }, words: str('Which one, in the words it was saved with. Not needed for read') }, must: ['action'],
+      async plan(a) { return { quiet: true, doing: 'Looking at your list...', done: a.action === 'read' ? 'Looked at your list' : 'Your list is up to date', run: async () => a.action === 'read' ? More.listText() : More.drop(a.words || '', '', a.action === 'cancel_all', a.action === 'done') + '\n\n' + More.listText() }; }
+    },
     add_event: {
       about: 'Put something new in the owner\'s calendar. For a simple reminder without a calendar, use add_reminder.',
       args: { title: str('What it is'), when: str('Day and time, for example "tomorrow at 5 pm" or "2026-12-28 17:00"'), minutes: { type: 'integer', description: 'How long, 60 if not given' }, place: str('Optional place'), whole_day: { type: 'boolean', description: 'true for a birthday, a holiday, or when no time was given' }, repeat: { type: 'string', enum: ['none', 'daily', 'weekly', 'monthly', 'yearly'], description: 'yearly for a birthday' } }, must: ['title', 'when'],

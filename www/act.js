@@ -356,7 +356,7 @@ const Act = (() => {
 
   // ---- panels in the sidebar
   const sheet = (id, open) => { $('open' + id).onclick = async () => { document.body.classList.remove('nav'); await open?.(); $('p' + id).showModal(); }; $('close' + id).onclick = () => $('p' + id).close(); };
-  function start(text, go) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (job) return toast('Wait for Sagi to finish first.'); fresh(); if (go) return send(text); $('box').value = text; grow(); $('box').focus(); }
+  function start(text, go) { if (job) return toast('Wait for Sagi to finish first.'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); fresh(); if (go) return send(text); $('box').value = text; grow(); $('box').focus(); }
   const KIND = {
     gmail: { name: 'Gmail', hint: 'you@gmail.com', steps: ['Open this page and sign in: ', ['Google app passwords', 'https://myaccount.google.com/apppasswords'], 'If the page says it is not available, turn on 2-Step Verification first.', 'Type Sagi as the name and press Create.', 'Copy the 16 letters and paste them below.'] },
     yahoo: { name: 'Yahoo', hint: 'you@yahoo.com', steps: ['Open this page and sign in: ', ['Yahoo account security', 'https://login.yahoo.com/account/security'], '', 'Find App password, type Sagi and create one.', 'Copy it and paste it below.'] },
