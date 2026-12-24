@@ -274,7 +274,7 @@ const More=(()=>{
 
  // ---- updates. Each new release on GitHub has a number. A newer one shows an Update button.
  // Inside, version 2.03 is the number 203, so that newer is always a bigger number.
- let mine=0,newest=0;/* Release 240 is version 1.10. The number inside only ever grows, because the Update button compares it. */const ver=n=>n<200?String(n):Math.floor((n-130)/100)+'.'+String((n-130)%100).padStart(2,'0');
+ let mine=0,newest=0;/* Release 241 is version 1.10. The number inside only ever grows, because the Update button compares it. */const ver=n=>n<200?String(n):Math.floor((n-131)/100)+'.'+String((n-131)%100).padStart(2,'0');
  let greeted=false;async function version(asked){try{mine=+(await(await fetch('/version.txt')).text())||0;if(!greeted){greeted=true;tongues0();setTimeout(()=>(Welcome.over||Promise.resolve()).then(()=>News.begin()),1200)}const r=await fetch('https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest');if(r.status!==404&&!r.ok)throw 0;newest=r.ok?+(String((await r.json()).tag_name).match(/^v(\d+)$/)||[])[1]||0:0;
    $('ver').textContent=(mine?'You have version '+ver(mine)+'. ':'')+(newest>mine?'Version '+ver(newest)+' is ready.':'This is the newest version.');if(newest>mine){ready();if(set.told!==newest){set.told=newest;saveSet();notify('Sagi '+ver(newest)+' is ready. Open Sagi and press Update, or say: Sagi, update yourself.')}}else if(asked)toast('You have the newest version')}
   catch{$('ver').textContent=mine?'You have version '+ver(mine)+'.':'';if(asked)toast('Could not check now. Try again later.')}}
