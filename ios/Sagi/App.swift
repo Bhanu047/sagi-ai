@@ -35,13 +35,13 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
   func stopThinking() { agent.brain.stop() }
   func stop() { agent.brain.stop(); work?.cancel(); voice.hush() }
 
-  func send(_ said: String, spoken: Bool = false) async {
-    let t = said.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty || busy { return }; deaf(); defer { if !talking { listenForName() } }; busy = true; voice.hush(); if chat.title.isEmpty { chat.title = String(t.replacingOccurrences(of: "\n", with: " ").prefix(60)) }
-    chat.m.append(Message(r: "user", c: t)); chat.t = Date().timeIntervalSince1970 * 1000; store.put(chat); let mine = chat.id; var out = ("", "")
+  func send(_ heard: String, spoken: Bool = false) async {
+    let said = spoken ? Tongue.heard(heard) : heard, t = said.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty || busy { return }; deaf(); defer { if !talking { listenForName() } }; busy = true; voice.hush(); if chat.title.isEmpty { chat.title = String(t.replacingOccurrences(of: "\n", with: " ").prefix(60)) }
+    let old = chat.m.last { $0.r == "assistant" }?.c ?? ""; chat.m.append(Message(r: "user", c: t)); chat.t = Date().timeIntervalSince1970 * 1000; store.put(chat); let mine = chat.id; var out = ("", "")
     chat.m.append(Message(r: "assistant", c: "")); let show: (String, String) -> Void = { c, d in if self.chat.id == mine, self.busy, !self.chat.m.isEmpty { self.chat.m[self.chat.m.count - 1].c = c; self.chat.m[self.chat.m.count - 1].did = d } }
     var whole = chat; whole.m.removeLast()
     do {
-      if let l = agent.local(t) { out = l }
+      if spoken, old.count > 30, Tongue.again(t) { out = (old, "") } else if let l = agent.local(t) { out = l }
       else if store.settings.usePc, link.paired { do { out = try await onPc(t, show) } catch Link.Trouble.away where download.ready { note = "Your computer is not reachable, so your phone answers."; out = try await onPhone(whole, spoken, show) } }
       else if download.ready { out = try await onPhone(whole, spoken, show) } else { out = ("Please download the AI first, in the settings.", "") }
     } catch is CancellationError { out = (chat.id == mine ? chat.m.last?.c ?? "" : "", "Stopped") } catch { out = (error.localizedDescription, "") }
@@ -79,5 +79,5 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
   /// Speaks an answer. Sagi must not hear itself, so it waits for its name again only afterwards.
   func sayIt(_ s: String) { deaf(); voice.say(s, store.settings.voice) { Task { @MainActor in self.listenForName() } } }
   func endTalk() { if talking { talking = false; voice.stop(); stop() } }
-  func dictate() { if voice.listening, !voice.waiting { voice.stop(); return }; deaf(); work = Task { defer { listenForName() }; do { let s = try await voice.listen(store.settings.language, also: store.settings.also, quiet: 2); if !s.isEmpty { text = (text.isEmpty ? "" : text + " ") + s } } catch is CancellationError {} catch { note = error.localizedDescription } } }
+  func dictate() { if voice.listening, !voice.waiting { voice.stop(); return }; deaf(); work = Task { defer { listenForName() }; do { let s = try await voice.listen(store.settings.language, also: store.settings.also, quiet: 2); if !s.isEmpty { text = (text.isEmpty ? "" : text + " ") + Tongue.heard(s) } } catch is CancellationError {} catch { note = error.localizedDescription } } }
 }

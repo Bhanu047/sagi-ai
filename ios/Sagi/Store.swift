@@ -16,7 +16,7 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
 @MainActor final class Store: ObservableObject {
   @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings()
   nonisolated static let folder: URL = { let f = URL.applicationSupportDirectory.appending(path: "Sagi"); try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }()
-  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; settings = load("settings") ?? Settings(); if settings.also == nil { settings.also = "te-IN"; if settings.language == "en-US" || settings.language == "te-IN" { settings.language = "en-IN" } } }
+  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; if let s: Settings = load("settings") { settings = s } else { let m = Tongue.mine(); settings.language = m.0; settings.also = m.1 }; settings.speak = false; if settings.also == nil { settings.also = "te-IN"; if settings.language == "en-US" || settings.language == "te-IN" { settings.language = "en-IN" } } }
   private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }
   private func write<T: Encodable>(_ v: T, _ n: String) { if let d = try? JSONEncoder().encode(v) { try? d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
   func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings") }

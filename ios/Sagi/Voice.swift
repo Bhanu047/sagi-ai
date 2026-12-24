@@ -26,11 +26,11 @@ import Speech
     // Which language was it? The same sound is read again in the other language, and the surer one wins.
     if two, let also, !said.isEmpty, turn == mine {
       if engine.isRunning { engine.stop() }; n.removeTap(onBus: 0); level = 0; if !over { r.endAudio(); let t = Date(); while !over, Date().timeIntervalSince(t) < 1.5 { try await Task.sleep(for: .milliseconds(50)) } }
-      if sure < 0.85, let o = await Self.read(heard.all, also), turn == mine, o.1 > sure, !o.0.isEmpty { said = o.0; words = said }
+      if sure < 0.85, let o = await Self.read(heard.all, also), turn == mine, o.1 > sure + (said.split(separator: " ").count < 3 ? 0.15 : 0), !o.0.isEmpty { said = o.0; words = said }
     }
     return said.trimmingCharacters(in: .whitespacesAndNewlines)
   }
-  static let names = ["Sagi", "Hey Sagi", "Bye Sagi", "Set a reminder", "Remind me", "YouTube", "Telugu", "Brave"]
+  static let names = ["Sagi", "Hey Sagi", "Bye Sagi", "Set a reminder", "Remind me", "YouTube", "Telugu", "Brave", "Bhanu Vejendla"]
   /// Keeps the sound of one sentence, in memory only.
   final class Heard: @unchecked Sendable { private var l: [AVAudioPCMBuffer] = []; private let k = NSLock()
     func keep(_ b: AVAudioPCMBuffer) { guard let c = AVAudioPCMBuffer(pcmFormat: b.format, frameCapacity: b.frameLength), let from = b.floatChannelData, let to = c.floatChannelData else { return }; c.frameLength = b.frameLength
@@ -50,12 +50,12 @@ import Speech
   /// Sagi's own voice, and whether this is a spoken conversation. Only then the microphone stays ready while she speaks.
   let mouth = MouthFiles(), own = Mouth(); var calling = false; private var said = 0
   func say(_ s: String, _ id: String = "", _ done: (() -> Void)? = nil) {
-    hush(); let t = s.replacingOccurrences(of: #"https?://\S+|[*_#`>]"#, with: "", options: .regularExpression); let l = t.range(of: "[\u{0C00}-\u{0C7F}]", options: .regularExpression) != nil ? "te-IN" : t.range(of: "[\u{0900}-\u{097F}]", options: .regularExpression) != nil ? "hi-IN" : t.range(of: "[\u{0B80}-\u{0BFF}]", options: .regularExpression) != nil ? "ta-IN" : "en-US"
+    hush(); let t = s.replacingOccurrences(of: #"https?://\S+|[*_#`>]"#, with: "", options: .regularExpression); let code = Tongue.of(t) ?? "en", l = code == "en" ? "en-US" : code
     let a = AVAudioSession.sharedInstance(); if calling { try? a.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .duckOthers]) } else { try? a.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers]) }; try? a.setActive(true)
     after = done; speaking = true; said += 1; let mine = said
-    if l == "en-US", id.isEmpty, mouth.ready { own.say(t) { ok in Task { @MainActor in if self.said == mine, self.speaking { if ok { self.over() } else { self.byApple(t, l, id) } } } } } else { byApple(t, l, id) }
+    if l == "en-US", id.isEmpty, mouth.ready { own.say(t.replacingOccurrences(of: "Vejendla", with: "Vay-jundla")) { ok in Task { @MainActor in if self.said == mine, self.speaking { if ok { self.over() } else { self.byApple(t, l, id) } } } } } else { byApple(t, l, id) }
   }
-  private func byApple(_ t: String, _ l: String, _ id: String) { let u = AVSpeechUtterance(string: t.replacingOccurrences(of: "Sagi", with: "Sah-ghee")); u.voice = Self.voice(l, id); u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.97; apple.speak(u) }
+  private func byApple(_ t: String, _ l: String, _ id: String) { let u = AVSpeechUtterance(string: l.hasPrefix("en") ? t.replacingOccurrences(of: "Sagi", with: "Sah-ghee").replacingOccurrences(of: "Vejendla", with: "Vay-jundla") : Tongue.owner(t, l)); u.voice = Self.voice(l, id); u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.97; apple.speak(u) }
   private func over() { speaking = false; let f = after; after = nil; f?() }
   func hush() { if speaking { said += 1; own.hush() }; let f = after; after = nil; if apple.isSpeaking { apple.stopSpeaking(at: .immediate) }; speaking = false; f?() }
   nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in self.over() } }

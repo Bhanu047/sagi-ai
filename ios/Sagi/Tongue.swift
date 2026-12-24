@@ -1,0 +1,51 @@
+import Foundation
+import NaturalLanguage
+import Speech
+
+/// Which language a text is in, and small repairs of what was heard and what the AI wrote.
+enum Tongue {
+  private static let scripts: [(String, UInt32, UInt32)] = [("te", 0x0C00, 0x0C7F), ("hi", 0x0900, 0x097F), ("ta", 0x0B80, 0x0BFF), ("kn", 0x0C80, 0x0CFF), ("ml", 0x0D00, 0x0D7F), ("bn", 0x0980, 0x09FF), ("gu", 0x0A80, 0x0AFF), ("pa", 0x0A00, 0x0A7F), ("ar", 0x0600, 0x06FF), ("ru", 0x0400, 0x04FF), ("ja", 0x3040, 0x30FF), ("ko", 0xAC00, 0xD7AF), ("zh", 0x4E00, 0x9FFF), ("el", 0x0370, 0x03FF), ("he", 0x0590, 0x05FF), ("th", 0x0E00, 0x0E7F)]
+  /// Two letters like "te", or nil when the text is too short to tell.
+  static func of(_ s: String) -> String? {
+    for (l, a, b) in scripts where s.unicodeScalars.filter({ $0.value >= a && $0.value <= b }).count > 2 {
+      // Some languages share their letters, so the words decide.
+      switch l { case "hi": return guess(s, [.hindi, .marathi], 0.6) ?? l; case "ar": return s.range(of: "[\u{0679}\u{0688}\u{0691}\u{06BA}\u{06C1}\u{06D2}]", options: .regularExpression) != nil ? "ur" : guess(s, [.arabic, .urdu, .persian], 0.6) ?? l; case "ru": return s.range(of: "[\u{0456}\u{0457}\u{0454}\u{0491}]", options: .regularExpression) != nil ? "uk" : guess(s, [.russian, .ukrainian, .bulgarian], 0.6) ?? l; default: return l }
+    }
+    let words = s.split(whereSeparator: { !$0.isLetter && $0 != "'" && $0 != "\u{2019}" }); if words.count < 3 || words.reduce(0, { $0 + $1.count }) < 10 { return nil }
+    return guess(s, [], 0.7) }
+  private static func guess(_ s: String, _ only: [NLLanguage], _ need: Double) -> String? { let r = NLLanguageRecognizer(); if !only.isEmpty { r.languageConstraints = only }; r.processString(s); guard let (l, p) = r.languageHypotheses(withMaximum: 1).first, p >= need else { return nil }; return String(l.rawValue.prefix(2)) }
+  static func name(_ l: String) -> String { Locale(identifier: "en_US").localizedString(forLanguageCode: l) ?? l }
+  static func indian(_ l: String?) -> Bool { ["te", "hi", "ta", "kn", "ml", "bn", "gu", "pa", "mr"].contains(l ?? "") }
+
+  private static func swap(_ s: String, _ p: String, _ t: String) -> String { s.replacingOccurrences(of: p, with: t, options: [.regularExpression, .caseInsensitive]) }
+  /// Words that the phone often hears wrong.
+  static func heard(_ s: String) -> String {
+    let t = swap(s, #"\b(?:tel+ug[ro]o?|tal+ug[ou]|telegu|telugro)\b"#, "Telugu")
+    return swap(t, #"\b((?:speak|talk|answer|reply|respond|continue|explain|say (?:it|this|that))(?: (?:(?:to|with) (?:me|us)|it|this|that|back|only|everything|now))* in )(?:telegram|telegraph[ys]?|telly ?gu)\b"#, "$1Telugu") }
+  /// What the owner wants to hear to the end: a poem, a story, a joke.
+  static func whole(_ s: String) -> Bool { s.range(of: #"\b(?:story|stories|poems?|poetry|verse|joke|song|prayer|shloka|sloka|recite)\b|పద్య|కవిత|కథ|జోక్|పాట|శ్లోక|చదువు|చదివి|చదవ|వినిపించ|कविता|कहानी|चुटकुल|श्लोक|सुना"#, options: [.regularExpression, .caseInsensitive]) != nil }
+  /// "Read it" means the last answer once more.
+  static func again(_ s: String) -> Bool { let t = s.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ?.!\u{0964}\n")); return t.range(of: #"^(?:please )?(?:read|recite|say|repeat)(?: (?:it|this|that|the (?:poem|story|text|verse|message|list|recipe)))(?: (?:to me|for me|aloud|out|out loud|again|loud|loudly|please))*$|^(?:(?:దాన్ని|దానిని|అది|ఇది|ఆ|ఈ|పద్యం|కవిత|కథ|మళ్ళీ|మళ్లీ|ఒకసారి|నాకు|పైకి)[ ,]+)*(?:చదువు|చదవండి|చదవవా|చదివి ?వినిపించు|వినిపించు)$|^(?:(?:इसे|उसे|यह|कविता|कहानी|फिर से|मुझे)[ ,]+)*(?:पढ़ो|पढ़ो|पढ़कर सुनाओ|सुनाओ)$"#, options: .regularExpression) != nil }
+
+  /// Takes out notes that belong to the app, an English copy after an answer in another language, and letters of a neighbour language.
+  static func neat(_ s: String, _ l: String?) -> String {
+    var t = swap(s, #"\s*\(\s*(?:followed by|write (?:the|your) whole answer|answer in the language|from the sagi app|spoken:|this message is in)[^)\n]*(?:\)|$)"#, "")
+    t = swap(t, #"(?:\(\s*)?\[(?:App|Tool|System)[^\]\n:]{0,20}:[^\]\n]*(?:\]\s*\)?|$)"#, ""); t = swap(t, #"(?m)(^|\s)\(\s*\)(?=\s*$)"#, "$1")
+    if indian(l) { t = t.replacingOccurrences(of: #"\s*\((?=[A-Z])[^()\u0900-\u0D7F]{12,}(?:\)|$)"#, with: "", options: .regularExpression); t = swap(t, #"\n+\s*(?:English|Translation)\s*:[\s\S]*$"#, "") }
+    if let (from, to) = ["te": (UInt32(0x900), UInt32(0xC00)), "hi": (UInt32(0xC00), UInt32(0x900))][l ?? ""] {
+      t = String(String.UnicodeScalarView(t.unicodeScalars.compactMap { c -> Unicode.Scalar? in let x = c.value; if x > from, x < from + 0x70, x != 0x964, x != 0x965 { return x - from == 0x3C ? nil : Unicode.Scalar(x - from + to) }; return c })) }
+    return owner(t, l) }
+  /// The creator's name in the letters that say it right.
+  static func owner(_ s: String, _ l: String?) -> String { guard let n = ["te": ("భాను", "వేజండ్ల"), "hi": ("भानु", "वेजंड्ला")][l ?? ""] else { return s }; return s.replacingOccurrences(of: #"\bBhanu(?= Vejendla\b)"#, with: n.0, options: .regularExpression).replacingOccurrences(of: #"\bVejendla\b"#, with: n.1, options: .regularExpression) }
+
+  /// Every language that this iPhone can hear.
+  static let all: [(String, String)] = { let en = Locale(identifier: "en_US"); var seen = Set<String>(); return SFSpeechRecognizer.supportedLocales().map { l -> (String, String) in let i = l.identifier.replacingOccurrences(of: "_", with: "-"); return (i, en.localizedString(forIdentifier: i) ?? i) }.filter { seen.insert($0.0).inserted }.sorted { $0.1 < $1.1 } }()
+  /// The first time: the languages that the owner uses on the phone.
+  static func mine() -> (String, String) {
+    func find(_ p: String) -> String? { let q = p.split(separator: "-"), l = String(q[0]), r = q.count > 1 ? String(q.last!) : ""; return all.first { $0.0 == l + "-" + r }?.0 ?? all.first { $0.0.hasPrefix(l + "-") }?.0 }
+    let l = Locale.preferredLanguages, en = l.first { $0.hasPrefix("en") }.flatMap(find) ?? "en-US", other = l.first { !$0.hasPrefix("en") }.flatMap(find) ?? ""
+    if let a = l.first, !a.hasPrefix("en"), !other.isEmpty { return (other, en) }; return (en, other) }
+
+  private static let hi = ["en": "Good morning|Good afternoon|Good evening", "es": "Buenos d\u{ed}as|Buenas tardes|Buenas noches", "fr": "Bonjour|Bonjour|Bonsoir", "de": "Guten Morgen|Guten Tag|Guten Abend", "it": "Buongiorno|Buon pomeriggio|Buonasera", "pt": "Bom dia|Boa tarde|Boa noite", "nl": "Goedemorgen|Goedemiddag|Goedenavond", "pl": "Dzie\u{144} dobry|Dzie\u{144} dobry|Dobry wiecz\u{f3}r", "sv": "God morgon|God eftermiddag|God kv\u{e4}ll", "tr": "G\u{fc}nayd\u{131}n|\u{130}yi g\u{fc}nler|\u{130}yi ak\u{15f}amlar", "id": "Selamat pagi|Selamat siang|Selamat malam", "ru": "Доброе утро|Добрый день|Добрый вечер", "ja": "おはようございます|こんにちは|こんばんは", "ko": "좋은 아침이에요|안녕하세요|좋은 저녁이에요", "zh": "早上好|下午好|晚上好"]
+  static func hello(_ name: String, _ language: String = "en") -> String { let h = Calendar.current.component(.hour, from: Date()), l = (hi[String(language.prefix(2))] ?? hi["en"]!).components(separatedBy: "|"); return l[h < 12 ? 0 : h < 17 ? 1 : 2] + (name.isEmpty ? "" : ", " + name) }
+}
