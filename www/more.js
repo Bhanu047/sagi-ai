@@ -193,4 +193,4 @@ const More=(()=>{
   tick();sync();setInterval(tick,3000);edge()}
  return{num:s=>NUM[s],at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
-Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();if(shell)Welcome.open();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

@@ -100,13 +100,30 @@ const Welcome = (() => {
   function frame(cv, n, t, o) { const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); ALL[n][1](c, w, h, t, o); }
   // Plays once and ends. "stop" ends it early.
   function play(cv, n, o, end) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let t0 = 0, off = false; const step = now => { if (off) return; t0 ||= now; const t = (now - t0) / 1000; frame(cv, n, still ? LONG : Math.min(t, o.long || LONG), o); if (t < (still ? 1 : o.long || LONG)) requestAnimationFrame(step); else { off = true; end?.(); } }; requestAnimationFrame(step); return () => { off = true; }; }
-  // In Sagi's own window: over everything, until it is over or the owner presses something.
-  const PICK = 0; let open1 = null;
+  // In Sagi's own window this is the first thing on the page, before the app itself. It covers everything until the flower is
+  // open, the greeting was there for a moment and the app is ready. A busy computer makes it slower, but nothing is left out.
+  const PICK = 0, END = 3.9; let over = null, ready = false, on = false;
   function open() {
-    const cv = document.createElement('canvas'), img = new Image(); cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#0b0e2b;transition:opacity .45s'; document.body.append(cv);
-    open1 = new Promise(done => { let stop = null, over = false; const end = () => { if (over) return; over = true; stop?.(); removeEventListener('keydown', end, true); cv.style.opacity = 0; cv.style.pointerEvents = 'none'; setTimeout(() => cv.remove(), 480); done(); };
-      cv.onclick = end; addEventListener('keydown', end, true); setTimeout(end, 9000); img.src = '/mark.webp';
-      Promise.race([Promise.all([img.decode(), document.fonts.load('40px Marcellus')]), new Promise(r => setTimeout(r, 1200))]).catch(() => {}).then(() => { if (!over) stop = play(cv, PICK, { img: img.naturalWidth ? img : null, hello: hello(set.name) }, end); }); });
+    const shell = window.chrome?.webview; if (!shell) return;
+    let name = ''; try { name = JSON.parse(localStorage.getItem('sagi.settings'))?.name || ''; } catch { }
+    const cv = document.createElement('canvas'), img = new Image(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, o = { img: null, hello: hello(name) }; on = true;
+    cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#090b26;transition:opacity .5s'; document.body.prepend(cv); shell.postMessage('bar:#090b26,#f5f3ea');
+    over = new Promise(done => {
+      let t = still ? END - 1 : 0, last = 0, skip = false, told = false, bye = 0; const began = performance.now(), press = () => { skip = true; };
+      cv.onclick = press; addEventListener('keydown', press, true);
+      const step = now => {
+        // Never more than a small step, so that a slow moment does not jump over a part.
+        t += Math.min(.1, last ? (now - last) / 1000 : 0); last = now; frame(cv, PICK, t, o);
+        if (!told) { told = true; requestAnimationFrame(() => shell.postMessage('ready')); }
+        if (!bye && (ready && (skip || t >= END) || performance.now() - began > 15000)) { bye = now; removeEventListener('keydown', press, true); }
+        // First the flower goes into the night, then the night lifts. So two greetings are never on top of each other.
+        if (bye) { const c = cv.getContext('2d'); c.fillStyle = `rgba(9,11,38,${clamp((now - bye) / 380)})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
+        if (bye && now - bye > 430) { on = false; window.edge?.(); cv.style.pointerEvents = 'none'; cv.style.opacity = 0; setTimeout(() => cv.remove(), 550); return done(); }
+        requestAnimationFrame(step);
+      };
+      img.src = '/mark.webp'; Promise.race([Promise.all([img.decode(), document.fonts.load('40px Marcellus')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { }).then(() => { if (img.naturalWidth) o.img = img; requestAnimationFrame(step); });
+    });
   }
-  return { open, get over() { return open1; }, ALL, LONG, hello, frame, play };
+  return { open, get over() { return over; }, get on() { return on; }, free() { ready = true; }, ALL, LONG, hello, frame, play };
 })();
+Welcome.open();

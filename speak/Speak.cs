@@ -154,6 +154,9 @@ public static class SagiSpeak {
         if (real && w > 1 && !indian && Near == "") { Lang = l == "en" || !europe ? "en" : l; return p; }
       }
       Start("te"); string t = Words(few ? Quiet(wav) : wav); Letters(Text(t), out all, out top, out pure);
+      // Somebody who mostly speaks Telugu can say a sentence in Hindi, and the other way round. Then the small words tell it.
+      string other = Near == "" ? "" : SpokenWords(Text(t));
+      if (other != "" && other != Near) { Lang = other; if (other == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); } return Turn(t, other); }
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {
         // Long old Telugu words look like Malayalam. The owner's own language wins, unless the sound and the letters both say another one.
@@ -203,6 +206,18 @@ public static class SagiSpeak {
     int b = 0x900 + 0x80 * Array.IndexOf(Blocks, to); if (to == "ta") return t; StringBuilder o = new StringBuilder();
     foreach (char x in t) { char y = x >= 0x900 && x < 0xD80 && x != 0x964 && x != 0x965 ? (char)(b + (x & 0x7F)) : x; if (y != 0xC3C) o.Append(y); }
     return o.ToString();
+  }
+  static readonly string[] SmallWords = { " \u0915\u094d\u092f\u093e \u0915\u094d\u092f\u094b\u0902 \u0939\u0948 \u0939\u0948\u0902 \u0939\u0947 \u0939\u094b \u092e\u0948\u0902 \u092e\u0947\u0902 \u0915\u094b \u0914\u0930 \u0928\u0939\u0940\u0902 \u092e\u0941\u091d\u0947 \u092e\u0947\u0930\u093e \u092e\u0947\u0930\u0947 \u092e\u0947\u0930\u0940 \u0924\u0941\u092e \u0924\u0941\u092e\u094d\u0939\u093e\u0930\u093e \u0924\u0941\u091d\u0947 \u0924\u0947\u0930\u093e \u0924\u0947\u0930\u0947 \u0924\u0947\u0930\u0940 \u0906\u092a \u0906\u092a\u0915\u093e \u092f\u0939 \u092f\u0947 \u0935\u094b \u0935\u0939 \u091c\u094b \u0915\u093f \u0925\u093e \u0925\u0940 \u0925\u0947 \u0939\u0942\u0902 \u0939\u0942\u0901 \u0915\u0930 \u0915\u0930\u0928\u093e \u0915\u0930\u094b \u0915\u0930\u0915\u0947 \u0930\u0939\u093e \u0930\u0939\u0947 \u0930\u0939\u0940 \u091a\u093e\u0939\u093f\u090f \u091a\u093e\u0939\u0924\u093e \u091a\u093e\u0939\u0924\u0940 \u092c\u094b\u0932\u094b \u092c\u0924\u093e\u0913 \u092c\u093e\u0924 \u092a\u0924\u093e \u0915\u0948\u0938\u0947 \u0915\u0948\u0938\u093e \u0915\u0948\u0938\u0940 \u0915\u0939\u093e\u0902 \u0915\u0939\u093e\u0901 \u0915\u094c\u0928 \u0905\u092d\u0940 \u092c\u0939\u0941\u0924 \u0905\u091a\u094d\u091b\u093e \u092e\u093e\u0932\u0942\u092e \u092c\u093e\u0930\u0947 \u0906\u091c \u0938\u0941\u0928\u093e\u0913 \u0939\u092e\u093e\u0930\u093e \u0939\u092e \u092e\u0924 \u092c\u094b\u0932 \u0938\u093e\u0925 \u0932\u093f\u090f ", " \u0c28\u0c47\u0c28\u0c41 \u0c28\u0c41\u0c35\u0c4d\u0c35\u0c41 \u0c2e\u0c40\u0c30\u0c41 \u0c0f\u0c2e\u0c3f \u0c0f\u0c02\u0c1f\u0c3f \u0c0e\u0c32\u0c3e \u0c0e\u0c02\u0c26\u0c41\u0c15\u0c41 \u0c0e\u0c15\u0c4d\u0c15\u0c21 \u0c0e\u0c35\u0c30\u0c41 \u0c15\u0c3e\u0c26\u0c41 \u0c32\u0c47\u0c26\u0c41 \u0c09\u0c02\u0c26\u0c3f \u0c09\u0c28\u0c4d\u0c28\u0c3e\u0c30\u0c41 \u0c09\u0c28\u0c4d\u0c28\u0c3e\u0c35\u0c41 \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c41 \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f \u0c1a\u0c46\u0c2f\u0c4d\u0c2f\u0c3f \u0c1a\u0c47\u0c2f\u0c3f \u0c28\u0c3e\u0c15\u0c41 \u0c28\u0c40\u0c15\u0c41 \u0c28\u0c40 \u0c2e\u0c40 \u0c08\u0c30\u0c4b\u0c1c\u0c41 \u0c30\u0c47\u0c2a\u0c41 \u0c28\u0c3f\u0c28\u0c4d\u0c28 \u0c15\u0c3e\u0c35\u0c3e\u0c32\u0c3f \u0c12\u0c15 \u0c2e\u0c30\u0c3f \u0c05\u0c28\u0c3f \u0c05\u0c26\u0c3f \u0c07\u0c26\u0c3f \u0c17\u0c41\u0c30\u0c3f\u0c02\u0c1a\u0c3f \u0c24\u0c46\u0c32\u0c41\u0c17\u0c41 \u0c24\u0c46\u0c32\u0c41\u0c17\u0c41\u0c32\u0c4b \u0c2a\u0c46\u0c1f\u0c4d\u0c1f\u0c41 \u0c1a\u0c42\u0c21\u0c41 \u0c05\u0c02\u0c1f\u0c47 " };
+  // "hi" or "te" when enough of the words are small everyday words of that language, or "".
+  static string SpokenWords(string t) {
+    int best = 1; string name = "";
+    for (int i = 0; i < 2; i++) {
+      string l = i == 0 ? "hi" : "te", x = Turn(t, l); if (i == 0) x = x.Replace('\u0946', '\u0947').Replace('\u094a', '\u094b');
+      string[] w = x.Split(new[] { ' ', ',', '.', '?', '\u0964' }, StringSplitOptions.RemoveEmptyEntries); int n = 0;
+      foreach (string y in w) if (SmallWords[i].IndexOf(" " + y + " ", StringComparison.Ordinal) >= 0) n++;
+      if (n > best && n >= 0.3 * w.Length) { best = n; name = l; }
+    }
+    return name;
   }
   // Which language is spoken, as two letters. Without a recording it only gets ready.
   static IntPtr ear0;

@@ -262,13 +262,15 @@ test('unfinished sentences wait for the rest', () => {
 test('poems are heard, notes about tools are not, and "yeah" is not German', () => {
   const src = read('app.js'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
   const box = vm.createContext({ set: { lang: '' } });
-  vm.runInContext('let spoke="en";const isIndian=l=>/^(?:te|hi|ta|kn|ml)$/.test(l);\n' + cut('const brief=', '\n') + '\n' + cut('const letters=', '\nObject.assign') + '\n' + cut('const VERSE=', '// No English copy') + ';Object.assign(this,{brief,clean,unbox,VERSE});', box);
+  vm.runInContext('let spoke="en";const isIndian=l=>/^(?:te|hi|ta|kn|ml)$/.test(l);\n' + cut('const brief=', '\n') + '\n' + cut('const letters=', '\nObject.assign') + '\n' + cut('const VERSE=', '// No English copy') + '\n' + cut('const ownName=', '\n') + ';Object.assign(this,{oneLetters,ownName,brief,clean,unbox,VERSE});', box);
   assert.equal(box.brief('Ja.', 'de'), true); assert.equal(box.brief('Ich spreche jetzt deutsch mit dir', 'de'), false); assert.equal(box.brief('సరే', 'te'), false);
   const poem = 'అటజని కాంచె భూమిసురుడు', f = '```';
   for (const l of ['text', '']) assert.match(box.unbox('ఇదిగో.\n' + f + l + '\n' + poem + '\n' + f), new RegExp('^ఇదిగో.\n' + poem + '\\n?$'));
   assert.equal(box.unbox(f + 'text\none\ntwo\nthree\n' + f), 'one\ntwo\nthree');
   assert.equal(box.unbox(f + 'python\nprint(1)\n' + f), f + 'python\nprint(1)\n' + f);
   assert.equal(box.clean('సరే. ( [App: Tool output: Audio playback of the poem] )').trim(), 'సరే.'); assert.equal(box.clean('Okay ( )').trim(), 'Okay'); assert.equal(box.clean('[App Store](https://a.b) f( )'), '[App Store](https://a.b) f( )'); assert.equal(box.clean(f + '\nx = ( )\n' + f), f + '\nx = ( )\n' + f);
+  assert.equal(box.clean('సరే, చెప్పండి.\n\n(followed by a line in round brackets)'), 'సరే, చెప్పండి.'); assert.equal(box.clean('Hi.\n(followed by a li'), 'Hi.');
+  assert.equal(box.oneLetters('అదే కదా सही పేరు', 'te'), 'అదే కదా సహీ పేరు'); assert.equal(box.ownName('నన్ను Bhanu Vejendla గారు చేశారు', 'te'), 'నన్ను భాను వేజండ్ల గారు చేశారు'); assert.equal(box.ownName('Bhanu Vejendla made me', 'en'), 'Bhanu Vejendla made me');
   for (const t of ['ఆ పద్యం చదువు', 'tell me a story', 'एक कहानी सुनाओ']) assert.ok(box.VERSE.test(t)); assert.ok(!box.VERSE.test('write an email to my manager'));
   for (const t of ['search it', 'వెతుకు', 'Can you search online?']) assert.ok(Act.wants(t), t); for (const t of ['I like research', 'Google Chrome open']) assert.ok(!Act.wants(t), t); assert.ok(Act.wants('busca en internet'));
 });

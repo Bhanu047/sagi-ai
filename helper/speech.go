@@ -220,6 +220,15 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			return "", "", err
 		}
 		all, top, pure := letters(t)
+		// Somebody who mostly speaks Telugu can say a sentence in Hindi, and the other way round. Then the small words
+		// tell it: "kya", "hai", "mere" are never Telugu.
+		if other := spokenWords(t); other != "" && near != "" && other != near {
+			if other == "te" && have("tl") {
+				t, err = hear(quiet(wav), "tl")
+				return t, other, err
+			}
+			return turn(t, other), other, nil
+		}
 		if pure >= 0.9 && (ind || top == near) || !real && (ind && all >= 0.5 || all >= 0.6 || near != "" && k <= 0.5 && all >= 0.3) {
 			to := "hi"
 			switch {
@@ -554,4 +563,35 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 		w(pcm)
 	}
 	return out.Bytes(), nil
+}
+
+var smallWords = map[string]string{
+	"hi": " क्या क्यों है हैं हे हो मैं में को और नहीं मुझे मेरा मेरे मेरी तुम तुम्हारा तुझे तेरा तेरे तेरी आप आपका यह ये वो वह जो कि था थी थे हूं हूँ कर करना करो करके रहा रहे रही चाहिए चाहता चाहती बोलो बताओ बात पता कैसे कैसा कैसी कहां कहाँ कौन अभी बहुत अच्छा मालूम बारे आज सुनाओ हमारा हम मत बोल साथ लिए ",
+	"te": " నేను నువ్వు మీరు ఏమి ఏంటి ఎలా ఎందుకు ఎక్కడ ఎవరు కాదు లేదు ఉంది ఉన్నారు ఉన్నావు చెప్పు చెప్పండి చెయ్యి చేయి నాకు నీకు నీ మీ ఈరోజు రేపు నిన్న కావాలి ఒక మరి అని అది ఇది గురించి తెలుగు తెలుగులో పెట్టు చూడు అంటే ",
+}
+
+// spokenWords says "hi" or "te" when enough of the words are small everyday words of that language, or "".
+func spokenWords(t string) string {
+	best, name := 1, ""
+	for _, l := range []string{"hi", "te"} {
+		x := turn(t, l)
+		if l == "hi" {
+			x = strings.NewReplacer("\u0946", "\u0947", "\u094A", "\u094B").Replace(x)
+		}
+		w, n := strings.Fields(strings.Map(func(r rune) rune {
+			if r == ',' || r == '.' || r == '?' || r == 0x964 {
+				return ' '
+			}
+			return r
+		}, x)), 0
+		for _, y := range w {
+			if in(smallWords[l], y) {
+				n++
+			}
+		}
+		if n > best && float64(n) >= 0.3*float64(len(w)) {
+			best, name = n, l
+		}
+	}
+	return name
 }

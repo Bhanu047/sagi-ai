@@ -19,7 +19,7 @@ public static class SagiPhone {
   static readonly object Lock = new object();
   static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
   static JavaScriptSerializer Json { get { return new JavaScriptSerializer { MaxJsonLength = 8000000 }; } }
-  static TcpListener listener;
+  static volatile TcpListener listener;
   static string key = "", www = "";
   static int open;
   // Tells Windows that somebody still uses the computer, so it does not go to sleep. The screen may still turn off.
@@ -122,6 +122,7 @@ public static class SagiPhone {
     string host; if (!h.TryGetValue("Host", out host)) host = "";
     IPAddress ip; int colon = host.LastIndexOf(':');
     if (first.Length < 3 || colon < 1 || !IPAddress.TryParse(host.Substring(0, colon), out ip) || !Home(from)) { No(s, 403); return; }
+    if (listener == null) return; // turned off a moment ago
     if (first[0] == "GET") {
       string way = first[1].Split('?')[0], f = way == "/" ? "phone.html" : way == "/g2" ? "g2.html" : way == "/g2.js" ? "g2.js" : way == "/icon.png" ? "icon.png" : null;
       if (f == null) { No(s, 404); return; }
