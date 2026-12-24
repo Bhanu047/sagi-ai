@@ -24,7 +24,7 @@
   <button id="openNum" class="sidebtn" data-i="wave" hidden>Sagi numbers</button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
   <nav id="list" aria-label="Saved chats"></nav>
-  <button id="openMem" class="sidebtn" data-i="gear">Memory and settings</button>
+  <button id="openMem" class="sidebtn" data-i="gear">Settings</button>
 </aside>
 <main>
   <button id="menu" data-i="menu" aria-label="Show chats"></button>
@@ -64,7 +64,7 @@
   <div id="drop">Drop your file here</div>
 </main>
 <dialog id="mem" class="sheet" aria-labelledby="memT">
-  <div class="dhead"><h2 id="memT">Memory and settings</h2><button id="closeMem" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div class="dhead"><h2 id="memT">Settings</h2><button id="closeMem" class="ib" data-i="x" aria-label="Close"></button></div>
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
@@ -75,12 +75,6 @@
     <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
     <div id="teachRow" class="res" hidden><span id="teachT" class="hint" role="status">If Sagi does not hear you, teach it how you say it.</span><button id="teachB" class="quiet">Teach Sagi my voice</button></div>
   </section>
-  <details class="more"><summary>What Sagi remembers</summary>
-    <p class="hint">Sagi uses these in every chat. Don't save passwords or bank details here.</p>
-    <ul id="notes"></ul>
-    <form id="addNote"><input id="noteIn" aria-label="New note" placeholder="Example: I like short answers" maxlength="400" autocomplete="off"><button>Add</button></form>
-    <label class="sw"><span>Suggest things to remember<small>Sagi always asks before saving</small></span><input type="checkbox" id="suggest"></label>
-  </details>
   <details class="more"><summary>More settings</summary>
     <label class="sw"><span><i data-os="Start with @" class="plain">Start with Windows</i><small>Reminders keep working after a restart</small></span><input type="checkbox" id="boot"></label>
     <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
@@ -99,6 +93,9 @@
   <ul id="tasks"></ul>
   <p id="noTasks">Nothing here yet. Add your first task above.</p>
   <button id="clearDone" class="quiet" hidden>Clear finished</button>
+  <section style="margin-top:28px"><h3>Bills and important dates</h3>
+    <p class="hint">Say or type it: "My rent is 1,450 dollars on the 1st", "My passport ends in March 2027", "I paid the rent" or "I spent 40 dollars on food". Sagi warns you in time. She never pays anything.</p>
+    <ul id="billList" class="rows"></ul><p id="billSum" class="hint" hidden></p></section>
 </dialog>
 <dialog id="jobs" class="sheet" aria-labelledby="jobsT">
   <div class="dhead"><h2 id="jobsT">Job helper</h2><button id="closeJobs" class="ib" data-i="x" aria-label="Close"></button></div>
@@ -166,6 +163,8 @@
 <dialog id="pDaily" class="sheet" aria-labelledby="dailyT">
   <div class="dhead"><h2 id="dailyT">Daily jobs</h2><button id="closeDaily" class="ib" data-i="x" aria-label="Close"></button></div>
   <p class="hint">Sagi does these by itself, at the time you choose. The computer must be on, with Sagi open or waiting near the clock.</p>
+  <section id="mc"><label class="sw"><span><b>Morning call</b><br><small>Sagi speaks first: weather, calendar, reminders and email</small></span><input type="checkbox" id="mcOn"></label>
+    <div id="mcMore"><div class="two"><label class="f">Time<input id="mcAt" type="time" value="08:00"></label><label class="f">Days<select id="mcDays"><option value="all">Every day</option><option value="work">Monday to Friday</option><option value="end">Weekends</option></select></label></div><button id="mcTry" class="quiet" style="margin-top:12px">Try it now</button></div></section>
   <ul id="dailyList" class="rows"></ul>
   <p id="noDaily" class="hint">Nothing yet. Pick an idea or write your own.</p>
   <section>
@@ -260,10 +259,15 @@
 <script src="/cal.js"></script>
 <script src="/act.js"></script>
 <script src="/life.js"></script>
+<script src="/interpret.js"></script>
+<script src="/bills.js"></script>
+<script src="/morning.js"></script>
 <script src="/daily.js"></script>
 <script src="/apply.js"></script>
 <script src="/library.js"></script>
 <script src="/quick.js"></script>
+<script src="/routine.js"></script>
+<script src="/see.js"></script>
 <script src="/meeting.js"></script>
 <script src="/phone.js"></script>
 <script src="/numbers.js"></script>

@@ -170,3 +170,19 @@ background:repeating-radial-gradient(circle at 50% 36%,#ffffff07 0 1px,#0000 1px
 #hi img{width:128px;height:128px;border-radius:50%;background:#f6f5ee;box-shadow:0 0 0 5px #f6f5ee,0 0 46px 8px #ecc96a66}#hi h2{font:400 34px/1.2 var(--display);margin:22px 0 8px}#hi p{margin:0 0 6px;color:#d5d8f3}#hi form{text-align:left;margin:14px 0 6px}#hi .f{margin-top:12px}#hi input:not([type=checkbox]){display:block;width:100%;margin-top:5px;border:1px solid #6a70b8;background:#0f1231;color:#fff;border-radius:12px;padding:10px 14px}#hi input::placeholder{color:#a4a9d6}#hi .sw{margin-top:16px}#hi .sw small{color:#b9bde4}
 #hi ul{list-style:none;padding:0;margin:18px 0 0;text-align:left}#hi li{display:flex;gap:12px;margin:9px 0;line-height:1.45}#hi li svg{flex:none;width:20px;height:20px;margin-top:3px;color:#ecc96a}#hiGo{margin-top:22px;min-width:170px;padding:12px 28px;border-radius:30px;font-weight:600;background:linear-gradient(180deg,var(--goldt),var(--gold));color:#1c1f44}#hiGo:hover{filter:brightness(1.07)}
 @media(max-width:480px){.row .pill span{font-size:0;gap:0}.row .pill{padding:0 7px}#conv{padding:0 13px}}
+
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0 4px}
+.pics figure{margin:0;min-width:0}
+.pics .pb{display:block;width:100%;padding:0;border:0;background:none;border-radius:12px;cursor:zoom-in}
+.pics figcaption a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+#pic{border:0;padding:0;background:#0b0c22;color:#f4efe0;border-radius:16px;max-width:94vw;max-height:94vh;overflow:hidden}
+#pic::backdrop{background:#05061aee}
+#pic img{display:block;max-width:94vw;max-height:calc(94vh - 60px);min-width:260px;min-height:180px;object-fit:contain;margin:auto}
+#pic div{display:flex;gap:8px;align-items:center;padding:10px 14px}
+#pic span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#pic button{color:inherit;flex:none}
+#pic button:disabled{opacity:.35}
+.pics img{display:block;width:100%;height:130px;object-fit:cover;border-radius:12px;background:var(--line,#0001)}
+.pics figcaption{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px;margin-top:4px;opacity:.85}
+.pics figcaption button{flex:none;white-space:nowrap;padding:2px 4px;font-size:13px}
+.pics figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

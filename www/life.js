@@ -29,14 +29,28 @@ const Life = (() => {
           run: async (_, sig) => { let l = Cal.between(await events(sig), +r.from, +r.to); const k = w.toLowerCase().split(/\s+/).filter(Boolean); if (k.length) l = l.filter(e => k.some(x => (e.title + ' ' + e.place).toLowerCase().includes(x))); return l.length ? OUTSIDE + Cal.words(l.slice(0, 60), +r.from) : 'Nothing is planned for ' + label(r) + '.'; } };
       }
     },
+    weather_now: {
+      hidden: true, about: '', args: {},
+      async plan(a) {
+        const p = String(a.place || set.town || '').trim(); if (!p) throw Error('I do not know your town yet. Say "I live in Dallas, Texas", or ask "What is the weather in Dallas?"');
+        return { quiet: true, doing: 'Checking the weather...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : Error('I could not find the weather for "' + p + '".'); }), l = r.text.split('\n'), k = a.day === 'tomorrow' ? 3 : 2, place = l[0].replace(/^Weather for /, '').split(', ').slice(0, 2).join(', '), day = (l[k] || '').replace(/^[^:]*: ?/, ''); return a.day === 'tomorrow' ? place + ' tomorrow: ' + day + '.' : place + ' now: ' + l[1].replace(/^Now: /, '') + '. Today: ' + day + '.'; } };
+      }
+    },
     add_reminder: {
       about: 'Remind the owner of something at a time. Sagi shows a message and says it aloud, no calendar is needed. Use it for every "remind me", "set a reminder", "wake me", "tell me in 5 minutes to ...". It is saved right away.',
-      args: { text: str('What to do, for example "Drink some water"'), when: str('In English: "in 50 seconds", "in 1 minute", "tomorrow at 5 pm"') }, must: ['text', 'when'],
+      args: { text: str('What to do, for example "Drink some water"'), when: str('In English: "in 50 seconds", "in 1 minute", "tomorrow at 5 pm"'), repeat: str('Only when it should come again, in English: "every day", "every monday", "every 2 hours", "every month on the 1st"') }, must: ['text', 'when'],
       async plan(a, x) {
+        const often = a.repeat && More.repeats((/^(?:every|each|daily|monthly|hourly|on )/i.test(a.repeat) ? '' : 'every ') + a.repeat + ' ' + (a.when || '')) || More.repeats(String(a.when || ''));
+        if (often) { const text = need(a.text, 'text').slice(0, 200).replace(/^./u, c => c.toUpperCase()), t = 'Reminder set, ' + More.often(often.rep) + ': ' + text; return { quiet: true, doing: 'Setting the reminder...', done: t, run: async () => { More.addT(text, 0, often.rep); return t + '. It is saved, nothing else is needed. Say so in one short sentence.'; } }; }
         const text = need(a.text, 'text').slice(0, 200), s = need(a.when, 'when'), m = s.match(/^(\d{4})-(\d\d?)-(\d\d?)[T ](\d\d?):(\d\d)/), soon = /\b(?:second|sec|minute|min|hour|hr)s?\b/i.test(x.text) && More.when(x.text).at, d = soon || (m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : More.when(s).at);
         if (!d || isNaN(d)) throw Error('The time is not clear. Ask the owner when.'); if (d <= new Date()) throw Error('That time has passed. Ask for a new time.');
         const t = 'Reminder set for ' + More.at(d) + ': ' + text; return { quiet: true, doing: 'Setting the reminder...', done: t, run: async () => { More.addT(text, +d); return t + '. It is saved, nothing else is needed. Say so in one short sentence with the time.'; } };
       }
+    },
+    change_list: {
+      about: 'The owner\'s own reminders, alarms, timers and to-do list. Use it to cancel or delete a reminder, alarm or timer, to check something off, or to read what is there.',
+      args: { action: { type: 'string', enum: ['read', 'cancel', 'cancel_all', 'done'], description: 'done means the owner has finished it' }, words: str('Which one, in the words it was saved with. Not needed for read') }, must: ['action'],
+      async plan(a) { return { quiet: true, doing: 'Looking at your list...', done: a.action === 'read' ? 'Looked at your list' : 'Your list is up to date', run: async () => a.action === 'read' ? More.listText() : More.drop(a.words || '', '', a.action === 'cancel_all', a.action === 'done') + '\n\n' + More.listText() }; }
     },
     add_event: {
       about: 'Put something new in the owner\'s calendar. For a simple reminder without a calendar, use add_reminder.',
@@ -121,5 +135,7 @@ const Life = (() => {
     const w = window.chrome?.webview; $('trayRow').hidden = !w; const tell = () => w?.postMessage('stay:' + (set.tray ? 1 : 0)); $('tray').checked = !!set.tray; tell();
     $('tray').onchange = e => { set.tray = e.target.checked; saveSet(); tell(); More.startup?.(); if (set.tray) toast('When you close Sagi, she waits near the clock'); };
   }
-  return { begin, first, openCal, openNum, range, old, tray: on => { if (!window.chrome?.webview || set.tray === on) return; set.tray = on; saveSet(); $('tray').checked = on; window.chrome.webview.postMessage('stay:' + (on ? 1 : 0)); }, get on() { return hasCal; }, set on(v) { hasCal = v; } };
+  // What is still to come today, or null without a calendar.
+  const today = async sig => { if (!hasCal) return null; const r = range('today', 1); return Cal.between(await events(sig), Math.max(+r.from, Date.now() - 36e5), +r.to); };
+  return { today, begin, first, openCal, openNum, range, old, tray: on => { if (!window.chrome?.webview || set.tray === on) return; set.tray = on; saveSet(); $('tray').checked = on; window.chrome.webview.postMessage('stay:' + (on ? 1 : 0)); }, get on() { return hasCal; }, set on(v) { hasCal = v; } };
 })();

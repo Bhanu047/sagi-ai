@@ -2,6 +2,17 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [236, ['Bills and important dates: "My rent is 1,450 dollars on the 1st", "My passport ends in March 2027". Sagi warns you in time', 'Spending: "I spent 40 dollars on food", "How much did I spend this month?"', 'Sagi hears short Telugu and Kannada sentences better', 'Live translator for two people: "Translate between English and Spanish", then just talk']],
+    [235, ['Morning call: say "Call me every morning at 8". Sagi speaks first, with the weather, your calendar, reminders and email']],
+    [234, ['Pictures are really shown, also on the Talk screen, where they were hidden before', 'Sagi no longer says that something is done when it is not', 'One misheard word does not change the language', 'Shorter waits when you talk']],
+    [233, ['"What is the weather?" is answered in about a second', '"Open Notepad" and "Open YouTube" happen at once, without a question', 'Sagi writes your email for you, also when no email account is connected']],
+    [232, ['Sagi answers sooner when you talk: she understands you while you pause', 'Say "Open the first picture" to see it big. Then "next", "save it" or "close it"', 'Ask "Why are you slow?" to see every step, from your words to my voice']],
+    [231, ['Paste a YouTube link and ask "What is this video about?"', 'Say "Show me pictures of the Taj Mahal", and then "Save the second one"']],
+    [230, ['The screen and the computer by voice: "Set brightness to 60", "Take a screenshot", "Shut down the computer"', 'Say "Movie mode", "Work mode" or "Study mode". Make your own: "When I say party mode, set the volume to 80 and play dance music"', 'Sagi types for you: "Type hello in Notepad", "Press Enter"', 'Opens pages of the settings, like "Open Bluetooth settings"']],
+    [229, ['Answers start much sooner, above all when you talk or change the language', 'Say "What do you remember about me?" or "Forget that ...". It is no longer in Settings', 'Ask "Why are you slow?" and Sagi shows how long each step took']],
+    [228, ['Reminders that come again: "Remind me every day at 8 to take my vitamins"', 'Timers with minutes and seconds are exact now', 'Alarms on a day, like "Set an alarm for Monday at 8"', 'Dates like 12/28, "tomorrow night" and "3 days before January 15"']],
+    [227, ['Alarms: say "Set an alarm for 7" or "Wake me up at 6"', 'Say "Cancel the timer" or "Cancel the dentist reminder", and Sagi does it', 'Reminders understand "quarter past 5", "in 1 hour 30 minutes" and "next week"', 'The exact time, date and sums, at once. Also "What time is it in India?"', 'Sagi listens and speaks in Marathi, Bengali and Punjabi']],
+    [226, ['When you ask for Kannada, Sagi also listens in Kannada', 'Much better listening for Hindi and Tamil']],
     [225, ['Sagi speaks Tamil, Kannada, Malayalam, Marathi, Bengali and Punjabi', 'Voices for German, French, Spanish, Portuguese, Dutch, Polish and more', 'Say "speak in Kannada", and Sagi stays in Kannada. Say "speak slower" when she is too fast']],
     [224, ['The whole welcome is visible, from the first petal to your name']],
     [223, ['The welcome plays to the end before Sagi opens', 'Switch between Hindi and Telugu while you talk', 'Better with Urdu, Ukrainian, Marathi and Japanese', 'Sagi fits in a small window']],

@@ -438,10 +438,20 @@ func act(op string, body []byte) ([]byte, error) {
 		return render(a.URL)
 	case "song":
 		return songs(a.Words)
+	case "captions":
+		return captions(a.URL)
+	case "savepic":
+		return savePicture(a.URL, a.Name)
 	case "tree":
 		return tree(p)
 	case "control":
-		return control(a.Kind, a.Count)
+		return power(a.Kind, a.Count)
+	case "type":
+		return typeText(a.Words, a.Name, a.Kind)
+	case "target":
+		return target(a.Name)
+	case "settings":
+		return settings(a.Name)
 	case "update":
 		return out(map[string]any{"ok": true}, update())
 	case "app":

@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  vm.createContext(box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -24,6 +24,7 @@ const { More } = load();
 const now = new Date(2026, 11, 23, 10, 30); // a Wednesday morning
 const at = text => { const d = More.when(text, now).at; return d && [d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join(' '); };
 
+function quick(More, set = {}) { return vm.runInNewContext(read('quick.js') + '\n' + read('routine.js') + '\n' + read('see.js') + ';Quick', { Act: { T: {}, kit: { str: x => x, need: x => x } }, More, set, cur: null, saveSet() {}, window: {}, $: () => ({}) }); }
 test('a plain hour means the next one that makes sense', () => {
   assert.equal(at('at 5 to call Mom'), '12 23 17 0');
   assert.equal(at('at 5:30 p.m. to go'), '12 23 17 30');
@@ -58,7 +59,7 @@ test('a reminder is understood when the first word was misheard', () => {
     const box = load(); assert.match(box.More.local(t) || '', /^Okay\. I will remind you/, t);
     assert.equal(box.set.tasks[0].text, 'Drink some water', t); assert.ok(Math.abs(box.set.tasks[0].due - Date.now() - 6e4) < 5000, t);
   }
-  for (const t of ['a reminder is not working', 'the reminder did not come', 'delete the reminder about water', 'what is a reminder']) assert.equal(load().More.local(t), null, t);
+  for (const t of ['a reminder is not working', 'the reminder did not come', 'delete the email about water', 'what is a reminder']) assert.equal(load().More.local(t), null, t);
 });
 test('a list item can be added and checked off', () => {
   const box = load();
@@ -240,11 +241,11 @@ test('timers and seconds', () => {
   for (const [t, s] of [['Set the timer for fifty seconds.', 50], ["It's in fifteen seconds, set timer for fifteen seconds.", 15], ['set a timer for 5 minutes', 300], ['timer 30 seconds', 30], ['start a twenty five minute timer', 1500], ['Set a timer for one and a half minutes', 90], ['set a timer for half a minute', 30], ['set a 10 minute timer', 600]]) { const box = load(); assert.match(box.More.local(t) || '', /^Timer set for/, t); assert.ok(Math.abs(box.set.tasks[0].due - Date.now() - s * 1e3) < 3000, t + ' ' + (box.set.tasks[0].due - Date.now())); }
   const box = load(); assert.match(box.More.local('Do one thing. Set a reminder for after one minute for drink some water.') || box.More.local('Set a reminder for after one minute for drink some water.'), /Drink some water/);
   assert.match(load().More.local('remind me in 50 seconds to check the rice'), /in (?:50|49) seconds: Check the rice/);
-  for (const t of ['what is a timer', 'stop the timer', 'buy a kitchen timer for mom']) assert.equal(load().More.local(t), null, t);
+  for (const t of ['what is a timer', 'buy a kitchen timer for mom']) assert.equal(load().More.local(t), null, t);
   assert.match(More.local('Yes, Sagi, can you unlock, please?') || More.local('can you unlock the screen please'), /cannot unlock/);
 });
 test('simple orders need no AI', () => {
-  const Q = vm.runInNewContext(read('quick.js') + ';Quick', { Act: { T: {}, kit: { str: x => x } }, More, window: {}, $: () => ({}) });
+  const Q = quick(More);
   for (const [t, a, p] of [['How can you set the volume for hundred percent?', 'set_volume', 100], ['Sagi set the volume for a hundred percent.', 'set_volume', 100], ['set volume to 30', 'set_volume', 30], ['turn the volume down please', 'volume_down'], ['Uh Sagi, can you lock the screen, please?', 'lock'], ['volume up', 'volume_up'], ['next song', 'next_song'], ['pause the music', 'play_pause'], ['make the sound twenty five percent', 'set_volume', 25]]) { const d = Q.direct(t); assert.equal(d?.args.action, a, t); if (p != null) assert.equal(d.args.percent, p, t); }
   for (const t of ['what is the volume of a sphere', 'unlock the screen', 'lock the door reminder', 'play Krishna Maya', 'how are you']) assert.equal(Q.direct(t), null, t);
   assert.equal(Act.claimed('Done! Your screen is now locked. Would you like me to do anything else?'), true); assert.equal(Act.claimed('Tokyo is the capital of Japan.'), false);
@@ -283,4 +284,97 @@ test('one wrong guess does not change the language of the owner', () => {
   assert.equal(box.named1('नेनुनेतो तॆलुगुलो माट्लाडा हिंदीलो कादु'), 'te'); assert.equal(box.named1('speak in Telugu, not Hindi'), 'te'); assert.equal(box.named1('can you talk in hindi'), 'hi'); assert.equal(box.named1('how are you'), '');
   box.set = {}; box.near('मेरे साथ हिंदी में बात करो'); assert.equal(box.set.near, 'hi'); box.near('Telugu lo matladu, Hindi kadu'); box.near('తెలుగులో మాట్లాడు'); assert.equal(box.set.near, 'te');
   assert.equal(box.oneTongue('సరే, తెలుగులోనే మాట్లాడతాను.\n\n(Okay, from now on I will speak only in Telugu.)'), 'సరే, తెలుగులోనే మాట్లాడతాను.'); assert.equal(box.oneTongue('సరే. (Okay, from now'), 'సరే.'); assert.equal(box.oneTongue('ఇది (USB) కేబుల్.'), 'ఇది (USB) కేబుల్.');
+});
+test('one time, said in many ways', () => {
+  for (const [t, d] of [['at quarter past 5 to go', '12 23 17 15'], ['at half past 6 to go', '12 23 18 30'], ['at quarter to 7 to go', '12 23 18 45'], ['at 20 to 7 to go', '12 23 18 40'], ['at 5 30 pm to go', '12 23 17 30'], ['at 530 pm to go', '12 23 17 30'], ['in 1 hour 30 minutes to leave', '12 23 12 0'], ['in one hour and 30 minutes to leave', '12 23 12 0'], ['in 1 hour and a half to go', '12 23 12 0'], ['in 3 days to call', '12 26 9 0'], ['in 3 days at 5 pm to call', '12 26 17 0'], ['next week to call', '12 28 9 0'], ['next month to pay', '1 1 9 0'], ['on the 15th to pay', '1 15 9 0'], ['this weekend to clean', '12 26 9 0'], ['christmas to call dad', '12 25 9 0'], ['to go to the 5 pm meeting at 4:30 pm', '12 23 16 30']]) assert.equal(at(t), d, t);
+  assert.match(load().More.local('remind me to go to the 5 pm meeting at 4:30 pm'), /Go to the 5 pm meeting/); assert.match(load().More.local('remind me in 1 hour 30 minutes to leave'), /: Leave\.$/);
+});
+test('alarms and cancelling need no AI', () => {
+  const b = load(), say = t => b.More.local(t);
+  assert.match(say('wake me up at 6 tomorrow'), /tomorrow at 6 AM/); assert.match(say('set alarm for tomorrow 5 30 am'), /tomorrow at 5:30 AM/); say('remind me tomorrow at 10 to call the dentist'); say('remind me tomorrow at 11 to pay rent'); say('set a timer for 10 minutes');
+  assert.match(say('how much time is left on the timer'), /left\.$/); assert.match(say('cancel the timer'), /timer for 10 minutes/); assert.match(say('cancel the reminder'), /Which one/); assert.match(say('the dentist one'), /cancelled "Call the dentist"/i);
+  assert.match(say('delete the 5:30 alarm'), /5:30/); assert.match(say('cancel the rent reminder'), /Pay rent/); assert.match(say('cancel all alarms'), /Wake up/); assert.equal(say('what are my reminders'), 'Your list is empty.');
+  for (const t of ['stop', 'cancel', 'cancel that', 'turn off the lights', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
+});
+test('the clock, the date and sums are exact', () => {
+  const { More } = load(), say = t => More.local(t);
+  assert.match(say('what time is it'), /^It is \d+:\d\d [AP]M\.$/); assert.match(say('what time is it in India'), /^In India it is .*day\.$/); assert.match(say('what is the date today'), /^Today is /);
+  for (const [t, v] of [['what is 25 percent of 80', '20.'], ["what's 347 x 28", '9,716.'], ['twenty five plus seventeen', '42.'], ['20% off 50', '40.'], ['(3+4)*12', '84.'], ['5 minus 9', '-4.']]) assert.equal(say(t), v, t);
+  for (const t of ['12/25', '24/7', '9-5', 'one and two', 'covid 19', 'what is the time complexity of sorting', 'what is the best time', '2026-12-25', 'what is the capital']) assert.equal(say(t), null, t);
+});
+test('orders for the volume', () => {
+  const Q = quick(More);
+  for (const [t, a] of [['increase volume by 10', 'volume_up'], ['reduce the volume by 20 percent', 'volume_down'], ['mute', 'mute'], ['unmute the computer', 'mute'], ['too loud', 'volume_down'], ['skip this song', 'next_song']]) assert.equal(Q.direct(t)?.args.action, a, t);
+  assert.equal(Q.direct('turn volume up to 80').args.percent, 80);
+});
+test('timers with seconds, dates with a slash, alarms on a day', () => {
+  for (const [t, s] of [['set a timer for 5 minutes and 30 seconds', 330], ['timer 1 minute 30 seconds', 90], ['set a timer for 1 hour 20 minutes', 4800], ['set a timer for 1 hour and 20 minutes', 4800]]) { const b = load(); b.More.local(t); assert.ok(Math.abs(b.set.tasks[0].due - Date.now() - s * 1e3) < 3000, t + ' ' + (b.set.tasks[0].due - Date.now())); }
+  for (const [t, d] of [['on 12/28 at 5 pm to call', '12 28 17 0'], ['on 28/12 to call', '12 28 9 0'], ['tomorrow night to call', '12 24 20 0'], ['5 minutes before 6 to go', '12 23 17 55'], ['in 5 to call', '12 23 10 35']]) assert.equal(at(t), d, t);
+  const b = load(); b.More.local('set an alarm for monday at 8'); const d = new Date(b.set.tasks[0].due); assert.equal(d.getDay(), 1); assert.equal(d.getHours(), 8); assert.match(load().More.local("remind me at 25 o'clock to go"), /did not understand the time/);
+});
+test('reminders that come again', () => {
+  for (const [t, w, what] of [['remind me every day at 8 to take vitamins', 'every day at 8 AM', 'Take vitamins'], ['set a daily reminder at 9 pm to lock the door', 'every day at 9 PM', 'Lock the door'], ['every night at half past nine remind me to lock the door', 'every day at 9:30 PM', 'Lock the door'], ['every monday and wednesday at 6 pm remind me to go to the gym', 'every Monday and Wednesday at 6 PM', 'Go to the gym'], ['remind me every 2 hours to stretch', 'every 2 hours', 'Stretch'], ['remind me every other day to run', 'every 2 days', 'Run'], ['remind me on the 5th of every month to pay the card', 'every month on day 5 at 9 AM', 'Pay the card'], ['wake me up every weekday at 6:30', 'Monday to Friday at 6:30 AM', 'Wake up']]) { const b = load(), r = b.More.local(t); assert.ok(r?.includes(w), t + ' => ' + r); assert.equal(b.set.tasks[0].text, what, t); assert.ok(b.set.tasks[0].rep && b.set.tasks[0].due > Date.now(), t); }
+  const d = [0, 1, 2, 3, 4, 5, 6], next = (rep, y, m, x, h) => { const r = new Date(More.again(rep, +new Date(y, m, x, h))); return [r.getMonth() + 1, r.getDate(), r.getHours()].join(' '); };
+  assert.equal(next({ d, h: 8, mi: 0 }, 2026, 11, 23, 8), '12 24 8'); assert.equal(next({ d, h: 8, mi: 0 }, 2026, 11, 23, 7), '12 23 8'); assert.equal(next({ day: 31, h: 9, mi: 0 }, 2027, 1, 1, 10), '2 28 9'); assert.equal(next({ d: [1], h: 9, mi: 0 }, 2026, 11, 28, 9), '1 4 9');
+  for (const t of ['read me the news every day at 8', 'how can i remind me every day', 'tell me the weather every morning']) assert.equal(load().More.local(t), null, t);
+});
+test('repeating words from the AI are understood', () => {
+  const { More } = load(); for (const [t, w] of [['every weekdays at 10:00', 'Monday to Friday at 10 AM'], ['every monday to friday at 6 pm', 'Monday to Friday at 6 PM'], ['every mondays at 9', 'every Monday at 9 AM'], ['daily at 07:15', 'every day at 7:15 AM']]) { const r = More.repeats(t); assert.equal(r && More.often(r.rep), w, t); }
+});
+test('remembering and forgetting by saying it', () => {
+  const b = load(), say = t => b.More.local(t);
+  assert.match(say('Remember that I like short answers.'), /I will remember: I like short answers/); assert.match(say('what do you remember about me?'), /- I like short answers/); assert.equal(say('remember my password is abc123').includes('did not save'), true); assert.equal(b.set.notes.length, 1);
+  assert.match(say('forget that I like short answers'), /I forgot/); assert.equal(b.set.notes.length, 0); assert.match(say('remember to call mom at 5'), /remind you .*Call mom/); say('remember I live in Dallas'); assert.match(say('forget everything about me'), /Should I/); assert.match(say('yes'), /Done/); assert.equal(b.set.notes.length, 0);
+  for (const t of ['forget it', 'do you remember me', 'remember when we talked about dogs', 'yes']) assert.equal(say(t), null, t);
+});
+test('orders for the computer, routines and typing', () => {
+  const Q = quick(load().More, { routines: { party: ['set volume to 80'] } }), d = t => { const r = Q.direct(t); return r && [r.name || 'control_pc', r.args.action || r.args.page || r.args.key || r.args.text, r.args.percent ?? r.args.name ?? r.args.app ?? ''].join('|'); };
+  for (const [t, w] of [['set brightness to 70', 'control_pc|set_brightness|70'], ['make the screen brighter', 'control_pc|brightness_up|'], ['dim the screen', 'control_pc|brightness_down|'], ['put the computer to sleep', 'control_pc|sleep|'], ['shut down the computer', 'control_pc|shut_down|'], ['Turn off my laptop please', 'control_pc|shut_down|'], ['restart the pc', 'control_pc|restart|'], ['cancel the shutdown', 'control_pc|cancel_shut_down|'], ['take a screenshot', 'control_pc|screenshot|'], ['open bluetooth settings', 'open_settings|bluetooth|'], ['open wi-fi settings', 'open_settings|wifi|'], ['Type hello from Sagi', 'type_text|hello from Sagi|'], ['type Meeting at 5 in notepad', 'type_text|Meeting at 5|notepad'], ['press enter', 'type_text|enter|'], ['movie mode', 'run_routine|start|movie'], ['start my work mode', 'run_routine|start|work'], ['party', 'run_routine|start|party'], ['When I say chill mode, set the volume to 20 and play lofi music', 'run_routine|save|chill mode'], ['delete party mode', 'run_routine|delete|party'], ['what routines do you have', 'run_routine|list|'], ['what is the weather in Dallas, Texas today?', 'weather_now||'], ['weather tomorrow', 'weather_now||'], ['open notepad', 'open_app||notepad'], ['Open YouTube please', 'open_website||'], ['open vs code', 'open_app||Visual Studio Code']]) assert.equal(d(t), w, t);
+  for (const t of ['what type of dog is this', 'type of music', 'work', 'sleep', 'how do I shut down a server', 'what is screen brightness', 'restart', 'turn off the lights', 'write a poem about sleep', 'play a game mode', 'I like movie mode in my tv', 'open the document settings.txt', 'study tips']) assert.equal(d(t), null, t);
+  assert.deepEqual([...Q.direct('when i say chill mode, set the volume to 20, open spotify and play rock and roll').args.steps], ['set the volume to 20', 'open spotify', 'play rock and roll']);
+});
+test('videos and pictures', () => {
+  const See = vm.runInNewContext(read('see.js') + ';See', { Act: { T: {}, kit: { str: x => x } }, cur: { m: [{ pics: [1, 2, 3] }] }, More: load().More });
+  for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s', 'https://youtu.be/dQw4w9WgXcQ?si=x', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ']) assert.equal(See.id(u), 'dQw4w9WgXcQ', u);
+  assert.equal(See.id('https://www.youtube.com/@name'), ''); assert.equal(See.first('open https://youtu.be/dQw4w9WgXcQ'), null); assert.equal(See.first('sum up https://youtu.be/dQw4w9WgXcQ').function.arguments.video, 'https://youtu.be/dQw4w9WgXcQ');
+  assert.equal(See.match('show me pictures of the taj mahal').args.words, 'the taj mahal'); assert.equal(See.match('save the second one').args.number, 2); assert.equal(See.match('save picture three').args.number, 3); assert.equal(See.match('save the last one').args.number, 3);
+  for (const [t, w] of [['Uh, pull out the pictures of Mount Rashmore', 'mount rashmore'], ['the pictures of mount rushmore', 'mount rushmore'], ['can i see some photos of a tiger', 'a tiger']]) assert.equal(See.match(t.toLowerCase(), t.toLowerCase())?.args.words, w, t);
+  for (const t of ['how do i delete photos of old trips', 'delete the pictures of the car', 'what are the best photos of 2026', 'i like pictures of cats', 'show me pictures of my dog', 'save the file', 'picture this', 'find photos in my folder']) assert.equal(See.match(t), null, t);
+  const long = Array.from({ length: 3000 }, (_, i) => [i * 4, 'these are some words number ' + i]), s = See.script(long); assert.ok(s.text.length <= 16000 && s.part < 50); assert.match(s.text, /^\[0:00\]/); assert.ok(/\[19\d:/.test(s.text.split('\n').at(-1))); assert.equal(See.script(long.slice(0, 20)).part, 100);
+});
+test('pictures are opened by saying it', () => {
+  const S = pics => vm.runInNewContext(read('see.js') + ';See', { Act: { T: {}, kit: { str: x => x } }, cur: { m: [{ pics }] }, More: load().More }), See = S([1, 2, 3]), a = t => { const r = See.match(t, t); return r && r.args.action + (r.args.number || ''); };
+  for (const [t, w] of [['open the first picture', 'open1'], ['show me the second one', 'open2'], ['open picture three', 'open3'], ['let me see the last one', 'open3'], ['show me more pictures', 'more'], ['next set', 'more'], ['save the first one', 'save1']]) assert.equal(a(t), w, t);
+  for (const t of ['next', 'close it', 'open the door', 'show me the first chapter', 'more']) assert.equal(a(t), null, t); assert.equal(S(undefined).match('open the first picture', ''), null);
+});
+test('the morning call is set by saying it', () => {
+  const all = [0, 1, 2, 3, 4, 5, 6], work = [1, 2, 3, 4, 5];
+  for (const [t, h, mi, days] of [['Morning call at 7:30', 7, 30, all], ['call me every morning at 8', 8, 0, all], ['set a morning call for 6', 6, 0, all], ['Give me a morning call at 7 on weekdays', 7, 0, work], ['call me every weekday at 8 am', 8, 0, work], ['turn on the morning call', 8, 0, all], ['change my morning call to 9', 9, 0, all], ['morning call at half past six', 6, 30, all], ['daily briefing at 7 am', 7, 0, all]]) { const b = load(), r = b.More.local(t); assert.match(r || '', /I will call you/, t + ' => ' + r); assert.deepEqual([b.set.call.h, b.set.call.mi, b.set.call.days.join()], [h, mi, days.join()], t); assert.equal(b.set.call.off, false); }
+  const b = load(); b.More.local('morning call at 7 on weekdays'); assert.match(b.More.local('when is my morning call'), /Monday to Friday at 7 AM/); b.More.local('change the morning call to 7:45'); assert.equal(b.set.call.days.length, 5); assert.match(b.More.local('turn off the morning call'), /No more/); assert.equal(b.set.call.off, true);
+  for (const t of ['remind me every morning at 8 to call mom', 'wake me up every morning at 7', 'call mom', 'what is a morning call', 'read me the news every morning']) { const x = load(); x.More.local(t); assert.equal(x.set.call, undefined, t); }
+  const { Morning: M } = load(), c = { h: 8, mi: 0, days: work, off: false, last: '' }, at = (d, h, m) => new Date(2026, 11, d, h, m);
+  assert.equal(M.due(c, at(24, 7, 59)), false); assert.equal(M.due(c, at(24, 8, 0)), true); assert.equal(M.due(c, at(24, 10, 59)), true); assert.equal(M.due(c, at(24, 11, 5)), false); assert.equal(M.due(c, at(26, 8, 0)), false); assert.equal(M.due({ ...c, last: '2026-12-24' }, at(24, 8, 5)), false); assert.equal(M.due({ ...c, off: true }, at(24, 8, 5)), false);
+  assert.equal(M.weather('Weather for Dallas\nNow: 31.4 \u00b0F, feels like 25 \u00b0F, clear sky, wind 5 mph\nThursday, Dec 24: rain, high 50.2 \u00b0F, low 30 \u00b0F, chance of rain or snow 60%'), 'It is 31 degrees outside, clear sky. Today goes up to 50, with a 60 percent chance of rain or snow. Take an umbrella.');
+  assert.equal(M.mail(['3 unread from the last 2 days. The newest:\nid 1-inbox-9 | From: "Asha Rao" <asha@x.com> | Dinner on Friday\nid 1-inbox-8 | From: Shop <newsletter@shop.com> | Sale']), 'You have 3 new emails. From people: Asha Rao, about "Dinner on Friday".'); assert.equal(M.mail(['No new unread email.']), 'No new email.');
+});
+test('bills, important dates and spending', () => {
+  const b = load(), say = t => b.More.local(t), last = () => b.set.bills.at(-1);
+  for (const [t, name, a, cur, day] of [['My rent is 1450 dollars on the 1st', 'rent', 1450, '$', 1], ['my rent is $1,450 due on the first of every month', 'rent', 1450, '$', 1], ['Add a bill: internet 60 dollars on the 15th', 'internet', 60, '$', 15], ['The electricity bill is 2,300 rupees on the 5th of every month', 'electricity', 2300, '\u20b9', 5], ['I pay 15.99 dollars for Netflix every month on the 20th', 'netflix', 15.99, '$', 20]]) { const x = load(), r = x.More.local(t); assert.match(r || '', /^Saved/, t + ' => ' + r); const k = x.set.bills[0]; assert.deepEqual([k.name.toLowerCase(), k.a, k.cur, k.day], [name, a, cur, day], t); }
+  for (const [t, name, d] of [['My passport ends in March 2027', 'passport', '2027-03-31'], ['my visa expires on June 5, 2027', 'visa', '2027-06-05'], ['My driving license will expire on 12/28/2027', 'driving license', '2027-12-28'], ['our car insurance is valid until 3 May 2027', 'car insurance', '2027-05-03']]) { const x = load(), r = x.More.local(t); assert.match(r || '', /^Saved: your/, t + ' => ' + r); assert.deepEqual([x.set.bills[0].name.toLowerCase(), x.set.bills[0].date], [name, d], t); }
+  say('my rent is 1450 dollars on the 1st'); say('add a bill internet 60 dollars on the 15th'); say('my passport ends in march 2027'); assert.match(say('what bills are due'), /Every month that is \$1,510/); assert.match(say('how much are my bills'), /\$1,510/); assert.match(say('when does my passport expire'), /Your passport ends in \d+ days/);
+  assert.match(say('I paid the rent'), /Rent is paid.*next one/); assert.match(say('I spent 40 dollars on food'), /for food\. This month you spent \$1,490/); assert.match(say('I spent $12.50 for coffee today'), /coffee/); assert.match(say('how much did I spend on food this month'), /\$40 on food/); assert.match(say('how much did I spend this month'), /\$1,502\.50/);
+  assert.match(say('delete the internet bill'), /removed internet/i); assert.equal(b.set.bills.length, 2); assert.match(load().More.local('my rent is 900 dollars'), /On which day/);
+  for (const t of ['my salary is 5000 dollars on the 1st', 'how much is a visa', 'the movie ends in 10 minutes', 'my meeting ends at 5', 'what is a bill', 'who is bill gates', 'delete the email about the bill', 'send an email about the rent', 'I paid attention', 'how do I pay taxes', 'my phone is dead', 'add milk to my list', 'the war ends in may', 'I bought a car', 'my friend is due in may', 'what does my contract say']) { const x = load(); x.Bills.order(t) && assert.fail(t + ' => ' + x.Bills.order(t)); }
+  const D = (y, m, d) => new Date(y, m, d, 10), B = load().Bills, r = { kind: 'bill', name: 'rent', day: 31, from: '2026-01-01' }, k = x => x && [x.getMonth() + 1, x.getDate()].join('/');
+  assert.equal(k(B.due(r, D(2026, 1, 20))), '2/28'); assert.equal(k(B.due({ ...r, paid: '2026-02-28' }, D(2026, 1, 28))), '3/31'); assert.equal(k(B.due(r, D(2026, 2, 5))), '2/28'); assert.equal(k(B.due(r, D(2026, 2, 12))), '3/31');
+});
+test('warnings before a bill and before a passport ends', () => {
+  const b = load(); b.More.local('my rent is 1450 dollars on the 1st'); const l = b.set.tasks.filter(t => t.bill); assert.ok(l.length >= 1 && l.length <= 2 && l.every(t => t.due > Date.now() && new Date(t.due).getHours() === 9), JSON.stringify(l));
+  assert.doesNotMatch(b.More.listText(), /Rent/); b.More.local('I paid the rent'); assert.ok(b.set.tasks.filter(t => t.bill).every(t => t.due > Date.now() + 864e5 * 5 || new Date().getDate() > 20)); b.More.local('delete the rent bill'); assert.equal(b.set.tasks.length, 0);
+  b.More.local('my passport ends in march 2029'); assert.deepEqual(b.set.tasks.map(t => t.text.match(/ends (.*?)(?:, on|$)/)[1]), ['in 90 days', 'in 30 days', 'in 7 days', 'tomorrow', 'today']);
+});
+test('live translator orders', () => {
+  const box = { TNAME: { en: 'English', te: 'Telugu', hi: 'Hindi', es: 'Spanish', fr: 'French', ja: 'Japanese' }, isIndian: l => /^(te|hi)$/.test(l), mine: () => 'en', KIN: {}, conv: null, spoke: 'en', letters: t => /[\u0C00-\u0C7F]/.test(t) ? 'te' : /[\u0900-\u097F]/.test(t) ? 'hi' : '', plainEnglish: t => /\b(?:the|is|you)\b/i.test(t) }; box.kin = box.letters; vm.createContext(box); vm.runInContext(read('interpret.js') + ';globalThis.I = Interpret', box);
+  const pair = t => { const p = box.I.pair(t); return Array.isArray(p) ? p.join() : p; }; for (const [t, w] of [['translate between English and Spanish', 'en,es'], ['Be my translator for Telugu', 'en,te'], ['translate for us from hindi to english', 'hi,en'], ['English Telugu translator', 'en,te'], ['start translator', 'ask'], ['translate this to Spanish', null], ['how do you say hello in French', null], ['open google translator', null]]) assert.equal(pair(t), w, t);
+  assert.equal(box.I.heard('\u0C28\u0C3E\u0C15\u0C41', ['en', 'te']), 'te'); assert.equal(box.I.heard('where is the bank', ['es', 'en']), 'en'); box.spoke = 'es'; vm.runInContext('spoke="es"', box); assert.equal(box.I.heard('gracias', ['en', 'es']), 'es');
 });

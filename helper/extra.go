@@ -30,6 +30,31 @@ const omni = hugging + "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-30
 const conformer = hugging + "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/"
 
 var extras = map[string][]part{
+	// Better listening for Indian languages (AI4Bharat IndicConformer).
+	"rq": {
+		{"voice", "rq-tokens.txt", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"},
+		{"voice", "rq-model.int8.onnx", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/mr/model.int8.onnx", 197595593, "1ea81e55c4b9b12624c9d02a5b9c1b6f7c871c78a55ff52d333f81cb5136eaf2"},
+	},
+	"bq": {
+		{"voice", "bq-tokens.txt", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"},
+		{"voice", "bq-model.int8.onnx", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/bn/model.int8.onnx", 197595578, "e9120a534f69df065314be468bf15579f1b92a4cd8c07ad119b80b69244718a8"},
+	},
+	"pq": {
+		{"voice", "pq-tokens.txt", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"},
+		{"voice", "pq-model.int8.onnx", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/pa/model.int8.onnx", 197595548, "ccd02e5ae7e71b6719de517c2819ce570247c1d9e79b3348e76cfd5eb3e5dbbc"},
+	},
+	"gq": {
+		{"voice", "gq-tokens.txt", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"},
+		{"voice", "gq-model.int8.onnx", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/gu/model.int8.onnx", 197595461, "822ed7f0b809bbd479275bf91c913d05564b88c0d082bbcba2f37999b88cb598"},
+	},
+	"hq": {
+		{"voice", "hq-tokens.txt", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"},
+		{"voice", "hq-model.int8.onnx", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/hi/model.int8.onnx", 197595593, "915c71e04dd7e5378a4057fdebb252b3a587188e4e99db6d7ce0909ad5ad05fa"},
+	},
+	"tq": {
+		{"voice", "tq-tokens.txt", hugging + "csndhanasekar/sherpa-onnx-indicconformer-ta-int8/resolve/a41ba03ed8e489eda5e108cb49099b7c9cf83e8b/tokens.txt", 3299, "61c6ad5e1d4b28ebbd38853209cf169bdc4dcd62cc32d9ec5185f3530371636d"},
+		{"voice", "tq-model.int8.onnx", hugging + "csndhanasekar/sherpa-onnx-indicconformer-ta-int8/resolve/a41ba03ed8e489eda5e108cb49099b7c9cf83e8b/model.int8.onnx", 137563718, "dfedd42ca1a143fa0f08808b6b5d8f03d1a86e904d68375b335e39417128c0de"},
+	},
 	// Indian languages (AI4Bharat, CC BY 4.0) and one voice each for more languages of the world (Piper).
 	"in": {
 		{"speak", "in-tokens.txt", hugging + "MatiasLin/sherpa-onnx-vits-rasa-13/resolve/b5afd4e991e3bdd6195528de650e2ed219d47506/tokens.txt", 9556, "32ad56b2533484ccd61f8c783cc32b1f90ae06e65469476548c2f832eb6d3a9c"},

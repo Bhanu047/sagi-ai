@@ -19,8 +19,15 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
 - Understand many accents and many languages. Sagi finds out by herself which language you speak, and answers in it
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
-- Remember notes about you, and ask before saving new ones
-- Keep a to-do list and show reminders
+- Remember what you ask it to, and forget it when you say so
+- Keep a to-do list, show reminders, and set alarms and timers
+- Change the volume and brightness, take a screenshot, put the computer to sleep or shut it down
+- Start routines like "movie mode", and make your own by saying it
+- Type into other programs
+- Give you a morning call: weather, calendar, reminders and new email, at your time
+- Remember your bills, spending and important dates (passport, visa, insurance), and warn you in time
+- Translate live between two people, by voice
+- Sum up YouTube videos, and find free pictures
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
 - Say "Good morning" for a short summary of your day: weather, calendar, to-do list and new email
 - Read your Google Calendar, and prepare new events
@@ -66,7 +73,7 @@ The setup downloads the AI model (about 7 GB) and the voice files (about 730 MB)
 
 More downloads come by themselves in the background, once: better listening for every accent (670 MB) and, only when you speak an Indian language, better listening and a voice for it (570 MB) and a second AI that speaks it naturally (6.6 GB, on computers with enough memory).
 
-To make it yours, open **Memory and settings** and type your name.
+To make it yours, open **Settings** and type your name.
 
 ## Updates
 
@@ -152,6 +159,7 @@ It is built with these projects, which keep their own licenses:
 | [Even Hub SDK](https://www.npmjs.com/package/@evenrealities/even_hub_sdk) 0.0.16 by Even Realities | Talking to the G2 glasses (inside `www/g2.js`) | MIT |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) b12939 | Runs Qwen inside the phone apps | MIT |
 | [ZXing](https://github.com/zxing/zxing) 3.5.3 | Reads the code in the Android app | Apache-2.0 |
+| [IndicConformer](https://github.com/AI4Bharat/IndicConformerASR) by AI4Bharat, converted by [csndhanasekar](https://huggingface.co/csndhanasekar) and [parismitaglobalsolutions](https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx) | Better listening in Telugu, Tamil and Hindi (optional download) | MIT, Apache-2.0 |
 | [VITS Rasa 13](https://huggingface.co/ai4bharat/vits_rasa_13) by AI4Bharat, [converted by MatiasLin](https://huggingface.co/MatiasLin/sherpa-onnx-vits-rasa-13) | Telugu, Tamil, Kannada, Malayalam, Marathi, Bengali, Punjabi and Nepali voices (optional download, with a fixed mood added) | CC-BY-4.0 |
 | [Piper voices](https://huggingface.co/rhasspy/piper-voices): Thorsten, Siwis, Claude, Faber, Nathalie, Gosia, Jirka, NST, Mihai, VAIS-1000 | German, French, Spanish, Portuguese, Dutch, Polish, Czech, Swedish, Romanian and Vietnamese voices (optional download) | CC0, CC-BY-4.0 (Siwis, VAIS-1000), Apache-2.0 (Claude) |
 | [Padmavathi](https://huggingface.co/rhasspy/piper-voices/tree/main/te/te_IN/padmavathi) voice for Piper | Telugu voice (optional download, with notes added for the engine) | CC-BY-4.0 |

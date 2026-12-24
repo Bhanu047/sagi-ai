@@ -161,8 +161,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	}
 	hearMu.Lock()
 	defer hearMu.Unlock()
-	if lang == "te" && have("tl") {
-		t, err := hear(quiet(wav), "tl")
+	// "te,kn": the owner's own language first, then others that they also speak.
+	near, also, _ := strings.Cut(near, ",")
+	if k := ownEar[lang]; k != "" && have(k) {
+		t, err := hear(quiet(wav), k)
 		return t, "", err
 	}
 	if lang != "" {
@@ -187,7 +189,7 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	sec, ind, eu := float64(len(wav)-44)/32000, in(indian, l), in(europe, l)
 	few := sec < 6
 	if have("te") && (ind || few) {
-		real, k, n, p, tried := l == "en", 0.0, 0, "", false
+		real, k, n, p, tried, mute := l == "en", 0.0, 0, "", false, false
 		if real {
 			k = 1
 		}
@@ -198,11 +200,23 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			tried = true
 			k, n = known(p)
 			real = k >= 0.75 && n > 0
+			// "Ye bare": real words, but nobody says that. A short sentence needs an everyday word, or the sound of English.
+			if real && near != "" && n < 7 && l != "en" && !everyday(p) {
+				real, k = false, 0
+			}
+			// Clear English: no other listener has to hear it too. That saves a second or more.
+			if l == "en" && k >= 0.85 && n >= 3 && everydays(p) >= 2 {
+				return p, "en", nil
+			}
 			if n == 0 && !ind {
 				if p, err = hear(quiet(wav), "en"); err != nil {
 					return "", "", err
 				}
 				k, real = 1, true
+				// Nothing in English is not always silence: it can be a sentence in the owner's own language.
+				if _, m := known(p); m == 0 && near != "" {
+					k, real, mute = 0, false, true
+				}
 			}
 			if real && n > 1 && !ind && near == "" {
 				if !eu {
@@ -220,6 +234,9 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			return "", "", err
 		}
 		all, top, pure := letters(t)
+		if mute && (all < 0.9 || len(strings.Fields(t)) < 2) {
+			return p, "en", nil
+		}
 		// "Tamila Pesse": no English words, and the Indian listener wrote Latin letters. The Telugu listener always writes
 		// what it hears, and that shows whether it was an Indian language.
 		if all < 0.3 && near != "" && k <= 0.5 && n > 0 && have("tl") {
@@ -229,13 +246,21 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			}
 		}
 		// Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it:
-		// "kya" and "pesu" are never Telugu.
-		if other, clear := smallTalk(t, near); near != "" && other != "" && (clear || k < 0.75 && other != near) {
-			if other == "te" && have("tl") {
-				t, err = hear(quiet(wav), "tl")
+		// "kya" and "pesu" are never Telugu. "I do walleya cinema" is not English either: an unknown word, hardly an
+		// everyday one, and a small word of the owner's own language.
+		if other, clear := smallTalk(t, near); near != "" && !(other == "hi" && in(" pa gu bn or ", near)) && other != "" && (clear || k < 0.75 && other != near || other == near && k < 0.85 && n > 0 && all >= 0.9 && everydays(p) < 2) {
+			if e := ownEar[other]; e != "" && have(e) {
+				t, err = hear(quiet(wav), e)
 				return t, other, err
 			}
 			return turn(t, other), other, nil
+		}
+		if pure >= 0.9 && top != near && in(" "+strings.ReplaceAll(also, ",", " ")+" ", top) {
+			if e := ownEar[top]; e != "" && have(e) {
+				t, err = hear(quiet(wav), e)
+				return t, top, err
+			}
+			return t, top, nil
 		}
 		if pure >= 0.9 && (ind || top == near) || !real && (ind && all >= 0.5 || all >= 0.6 || near != "" && k <= 0.5 && all >= 0.3) {
 			to := "hi"
@@ -251,9 +276,19 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			case top == "ta":
 				to = "ta"
 			}
-			if to == "te" && have("tl") {
-				t, err = hear(quiet(wav), "tl")
-				return t, to, err
+			if e := ownEar[to]; e != "" && have(e) {
+				if t, err = hear(quiet(wav), e); err != nil {
+					return t, to, err
+				}
+				// A second look at what this listener wrote: "tamila pesu" in Telugu letters is still Tamil.
+				if other := spokenWords(t, to); near != "" && other != "" && other != to && !(other == "hi" && in(" pa gu bn or ", to)) {
+					if e = ownEar[other]; e != "" && have(e) {
+						t, err = hear(quiet(wav), e)
+						return t, other, err
+					}
+					return turn(t, other), other, nil
+				}
+				return t, to, nil
 			}
 			return turn(t, to), to, nil
 		}
@@ -272,10 +307,16 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	return t, l, err
 }
 
-// The same recording with a little silence around it. Short sentences are heard better that way.
+// The same recording with a little silence around it. Short sentences are heard better that way. The last part before the first
+// word is a very soft noise, like a quiet room: right after perfect silence the first letter gets lost ("naku" became "aku").
 func quiet(wav []byte) []byte {
 	b := make([]byte, len(wav)+51200)
 	copy(b, wav[:44])
+	for i, r := 44+9600, uint32(7); i < 44+19200; i += 2 {
+		r = r*1103515245 + 12345
+		v := int16((r>>16)%61) - 30
+		b[i], b[i+1] = byte(v), byte(v>>8)
+	}
 	copy(b[44+19200:], wav[44:])
 	return b
 }
@@ -326,6 +367,9 @@ func letters(t string) (all float64, top string, pure float64) {
 
 // The letters of these languages stand in the same order, so a sound written in a neighbour's letters can be written in the right ones.
 func turn(t, to string) string {
+	if to == "mr" || to == "ne" { // written like Hindi
+		to = "hi"
+	}
 	b := rune(0)
 	for i, x := range blocks {
 		if x == to {
@@ -402,8 +446,8 @@ func listener(lang string) string {
 	if (lang == "en" || lang == "es") && have("en") {
 		return "parakeet"
 	}
-	if lang == "tl" {
-		return "telugu"
+	if in(" tl hq tq rq bq pq gq ", lang) {
+		return lang
 	}
 	if (lang == "te" || lang == "hi" || lang == "ta") && have("te") {
 		return "omni"
@@ -436,9 +480,9 @@ func hearing(lang string) error {
 		c.text(24, sub("voice", "en-joiner.int8.onnx"))
 		c.text(104, sub("voice", "en-tokens.txt"))
 		c.text(128, "nemo_transducer")
-	case "telugu":
-		c.text(40, sub("voice", "tl-model.int8.onnx"))
-		c.text(104, sub("voice", "tl-tokens.txt"))
+	case "tl", "hq", "tq", "rq", "bq", "pq", "gq":
+		c.text(40, sub("voice", kind+"-model.int8.onnx"))
+		c.text(104, sub("voice", kind+"-tokens.txt"))
 	case "omni":
 		c.text(304, sub("voice", "te-model.int8.onnx"))
 		c.text(104, sub("voice", "te-tokens.txt"))
@@ -458,7 +502,7 @@ func hearing(lang string) error {
 	if made == 0 {
 		return errors.New("Listening could not start.")
 	}
-	if len(earsUsed) > 3 {
+	if len(earsUsed) > 4 {
 		freeEars(ears[earsUsed[0]])
 		delete(ears, earsUsed[0])
 		earsUsed = earsUsed[1:]
@@ -583,6 +627,22 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// Languages with a listener of their own, which is better than the one for all.
+var ownEar = map[string]string{"te": "tl", "hi": "hq", "ta": "tq", "mr": "rq", "bn": "bq", "pa": "pq", "gu": "gq"}
+
+const everydayWords = " you he she we they my your the are was do does did can could will would should what how why when where who which this that and or for with from not yes please open close play stop start set show tell give send read write call find search make add put turn go get help time day today tomorrow morning night music song news weather reminder timer alarm email mail message volume next back more less thank thanks hello hi hey okay ok good bye sagi speak talk say telugu hindi tamil english one two three four five ten minute minutes hour lock up down off new delete save remember about pause louder repeat again translate explain draw sing joke story name "
+
+func everydays(t string) (n int) {
+	for _, x := range word.FindAllString(strings.ToLower(t), -1) {
+		if in(everydayWords, x) {
+			n++
+		}
+	}
+	return
+}
+
+func everyday(t string) bool { return everydays(t) > 0 }
+
 // The voices inside the Indian voice file.
 var indianVoice = map[string]int{"te": 19, "ta": 18, "kn": 8, "ml": 11, "mr": 12, "bn": 2, "pa": 15, "ne": 14}
 
@@ -643,8 +703,8 @@ func fold(w string) string {
 
 var (
 	smallWords map[string]map[string]bool // for each language; a word that ends with * may go on
-	tongues    = []string{"te", "hi", "ta", "kn", "ml"}
-	called     = map[string][]string{"te": {"తెలుగు"}, "hi": {"హింది"}, "ta": {"తమిళ"}, "kn": {"కనడ"}, "ml": {"మలయాళ", "మలయాల", "మల్యాల"}}
+	tongues    = []string{"te", "hi", "ta", "kn", "ml", "mr"}
+	called     = map[string][]string{"te": {"తెలుగు"}, "hi": {"హింది"}, "ta": {"తమిళ"}, "kn": {"కనడ"}, "ml": {"మలయాళ", "మలయాల", "మల్యాల"}, "mr": {"मराठी"}}
 )
 
 // spokenWords says which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own
