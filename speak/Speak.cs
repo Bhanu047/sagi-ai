@@ -172,7 +172,10 @@ public static class SagiSpeak {
         // Long old Telugu words look like Malayalam. The owner's own language wins, unless the sound and the letters both say another one.
         bool own = Near != "" && (few || l != top || pure < 0.9 || Array.IndexOf(South, Near) >= 0 && Array.IndexOf(South, top) >= 0);
         string to = own ? Near : !few || l == top ? top : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
-        Lang = to; return Ear(to) != "" ? With(Ear(to), wav) : Turn(t, to);
+        Lang = to; if (Ear(to) == "") return Turn(t, to);
+        // A second look at what this listener wrote: "tamila pesu" in Telugu letters is still Tamil.
+        t = With(Ear(to), wav); string again = Near == "" ? "" : SpokenWords(Text(t), to); if (again == "" || again == to) return t;
+        Lang = again; return Ear(again) != "" ? With(Ear(again), wav) : Turn(t, again);
       }
       if (p != null && (real || !europe)) { Lang = "en"; return p; }
     }
