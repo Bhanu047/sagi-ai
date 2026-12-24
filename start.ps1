@@ -96,7 +96,7 @@ function Step-Reminders {
   $script:reminders = @($script:reminders | Where-Object { $_.due -gt $now })
   Save-Reminders
   foreach ($d in $due) {
-    $title = 'Reminder from Sagi'; if ($now - $d.due -gt 120000) { $title = 'You missed a reminder' }
+    $title = 'Reminder from Sagi'; if ($now - $d.due -gt 120000) { $title = 'You missed a reminder' }; if ("$($d.text)" -match '^Sagi \d+\.\d+ is ready\.') { $title = 'New version' }
     try { Show-Message $title $d.text } catch { Write-Host "$title - $($d.text)" }
   }
 }

@@ -129,6 +129,9 @@ func stepReminders() (waiting bool) {
 		if now-r.Due > 120000 {
 			title = "You missed a reminder"
 		}
+		if strings.HasPrefix(r.Text, "Sagi ") && strings.Contains(r.Text, " is ready. Open Sagi and press Update") {
+			title = "New version"
+		}
 		notify(title, r.Text)
 	}
 	return
