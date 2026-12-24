@@ -388,5 +388,5 @@ test('the logic for the phone loads without a page', async () => {
 });
 test('a backup brings back bills and spending, and skips broken ones', () => {
   const b = load(); b.More.local('my rent is 1450 dollars on the 1st'); b.More.local('my passport ends in march 2029'); b.More.local('I spent 40 dollars on food'); const s = JSON.parse(JSON.stringify(b.set)); s.bills.push({ kind: 'bill', name: 'x' }, null, { kind: 'bad', name: 'y', day: 3 }); s.spent.push({ t: 1 });
-  const c = load(); c.Bills.restore(s); c.Bills.restore(s); assert.deepEqual(c.set.bills.map(x => x.name), ['rent', 'passport']); assert.equal(c.set.spent.length, 1); assert.match(c.More.local('what bills are due'), /\$1,450/); assert.ok(c.set.tasks.some(t => t.bill)); load().Bills.restore({});
+  const c = load(); c.Bills.restore(s); c.Bills.restore(s); assert.equal(c.set.bills.map(x => x.name).join(), 'rent,passport'); assert.equal(c.set.spent.length, 1); assert.match(c.More.local('what bills are due'), /\$1,450/); assert.ok(c.set.tasks.some(t => t.bill)); load().Bills.restore({});
 });
