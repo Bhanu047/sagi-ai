@@ -368,7 +368,7 @@ async function listen(only){
   if(conv?.tr&&!only&&text!=='Bye Sagi'&&!Interpret.STOP.test(text)){$('box').value='';await Interpret.turn(text);return'sent'}
   if(conv&&!only){if(conv.part){text=conv.part+' '+text.replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase());conv.part=''}if((conv.parts||0)<3&&HALF.test(text)){conv.part=text.replace(/[.,!?\s]+$/,'');conv.parts=(conv.parts||0)+1;$('cvYou').textContent=conv.part+' ...';return'more'}conv.parts=0}
   if(only){if(conv)$('cvYou').textContent=text;const bad=Act.asking?Act.answer(text):null;if(bad&&!conv)toast(bad);return bad?{bad}:'said'}
-  const typed=$('box').value.trim();$('box').value='';grow();if(conv){$('cvYou').textContent=text;$('cvSagi').textContent='';if(BYE.test(text))return'bye'}send((typed?typed+' ':'')+text,true);return'sent';
+  const typed=/[\p{L}\p{N}]/u.test($('box').value)?$('box').value.trim():'';$('box').value='';grow();if(conv){$('cvYou').textContent=text;$('cvSagi').textContent='';if(BYE.test(text))return'bye'}send((typed?typed+' ':'')+text,true);return'sent';
  }catch(e){toast(e.name==='NotAllowedError'?'Please allow the microphone for Sagi, then try again.':e.name==='NotFoundError'?'No microphone found. Plug one in and try again.':e.message);return'error'}
  finally{clearInterval(tick);stream?.getTracks().forEach(t=>t.stop());ctx?.close();rec=null;mic('Speak')}}
 $('mic').onclick=()=>listen();
