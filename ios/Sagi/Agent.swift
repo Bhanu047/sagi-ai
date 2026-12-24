@@ -30,6 +30,7 @@ import Foundation
     var t = text.trimmingCharacters(in: .whitespacesAndNewlines); if t.count > 300 || t.contains("\n") { return nil }
     t = t.replacingOccurrences(of: #"^(?:(?:hey|hi|ok|okay|hello)[ ,]*)?sagi[ ,.!]+"#, with: "", options: [.regularExpression, .caseInsensitive]).replacingOccurrences(of: #"^(?:(?:can|could|will) you |please )+"#, with: "", options: [.regularExpression, .caseInsensitive])
     let low = t.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ?.!"))
+    let p = Tongue.pace(t); if p != 0 { store.settings.pace = min(1.4, max(0.6, (store.settings.pace ?? 1) + Double(p) * 0.13)); store.save(); let te = Tongue.of(t) == "te"; return (p < 0 ? (te ? "సరే, ఇప్పుడు నెమ్మదిగా మాట్లాడతాను." : "Okay, I speak slower now.") : (te ? "సరే, ఇప్పుడు కొంచెం త్వరగా మాట్లాడతాను." : "Okay, I speak faster now."), "") }
     if low.range(of: #"^who (created|made|built|developed|designed|owns) (you|sagi( ai)?)$|^who is your (creator|maker|owner|developer)$"#, options: .regularExpression) != nil { return ("Sagi AI was created by Bhanu Vejendla.", "") }
     if low.range(of: #"^(what('s| is)|show( me)?|read( me)?) (on )?(my )?(to-?do( list)?|list|tasks|reminders)$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
     if low.range(of: #"^what (do|did) i (have|need|want) to do( today)?$|^what('s| is) on my (to-?do list|list|plate)( today)?$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
@@ -57,8 +58,10 @@ import Foundation
   }
 
   /// A small AI stays in the language of its last answer. This line makes it follow the owner.
-  static func follow(_ s: String, _ last: String) -> String {
+  static func follow(_ s: String, _ last: String, _ before: String = "") -> String {
     let o: String.CompareOptions = [.regularExpression, .caseInsensitive], l = Tongue.of(s)
+    // "Speak in Kannada", and a short "yes" after it does not end the Kannada.
+    if let a = Tongue.asked(s) ?? (s.split(separator: " ").count < 4 && (l == nil || l == "en") ? Tongue.asked(before) : nil) { return "\n\n(Write your whole answer in " + Tongue.name(a) + ", in the letters of that language, with simple everyday words. The owner asked for this language.)" }
     if let l, l != "en" { return "\n\n(Write the whole answer in " + Tongue.name(l) + ", with simple everyday words" + (Tongue.indian(l) ? ", the way friends talk" : "") + ".)" }
     if (Tongue.of(last) ?? "en") == "en" || s.range(of: #"\b(translat\w*|telugu|hindi|tamil|english|spanish|french|german|italian|portuguese|arabic|urdu|chinese|japanese|korean|russian|kannada|malayalam|bengali|marathi|gujarati|punjabi|language)\b"#, options: o) != nil { return "" }
     if l == "en" || s.matches(of: try! Regex(#"(?i)\b(?:the|is|are|was|you|your|what|how|why|when|where|who|can|could|will|to|a|in|my|me|do|does|of|and|for|it|this|that|not|have|with|if|so|write|give|show|tell|please|need|want)\b"#)).count > 1 { return "\n\n(Write your whole answer in English.)" }
@@ -103,10 +106,10 @@ import Foundation
     // Every turn is written the same way each time, so the AI reads only what is new and not the whole chat again.
     let head = system(); var turns = chat.m.indices.map { i -> String in let m = chat.m[i]
       if m.r != "user" { return "<|im_start|>assistant\n<think>\n\n</think>\n\n" + Self.clean(Tongue.neat(m.c, nil)) + "<|im_end|>\n" }
-      return "<|im_start|>user\n" + Self.clean(m.c) + Self.follow(m.c, i > 0 ? chat.m[i - 1].c : "") + (spoken ? (Tongue.whole(m.c) ? "\n\n(Spoken: say all of it, as plain text without symbols.)" : "\n\n(Spoken: answer in one to three short sentences, without lists or symbols. Some words may be misheard, so use the word that sounds right.)") : "") + "<|im_end|>\n" }
+      return "<|im_start|>user\n" + Self.clean(m.c) + Self.follow(m.c, i > 0 ? chat.m[i - 1].c : "", chat.m[..<i].last { $0.r == "user" }?.c ?? "") + (spoken ? (Tongue.whole(m.c) ? "\n\n(Spoken: say all of it, as plain text without symbols.)" : "\n\n(Spoken: answer in one to three short sentences, without lists or symbols. Some words may be misheard, so use the word that sounds right.)") : "") + "<|im_end|>\n" }
     let room = Int(Brain.window) - (await brain.count(head)) - 1500; var sum = 0, keep = 0; for t in turns.reversed() { sum += await brain.count(t); if sum > room, keep > 0 { break }; keep += 1 } // the oldest messages make room for new ones
     turns = Array(turns.suffix(keep)); while turns.count > 1, turns[0].hasPrefix("<|im_start|>assistant") { turns.removeFirst() }
-    let want = Tongue.of(chat.m.last?.c ?? ""); var rest = turns.joined(), did: [String] = [], text = "", acted = false, warned = false
+    let want = Tongue.asked(chat.m.last?.c ?? "") ?? Tongue.of(chat.m.last?.c ?? ""); var rest = turns.joined(), did: [String] = [], text = "", acted = false, warned = false
     if let c = sure(chat.m.last?.c ?? "", chat.m.dropLast().last { $0.r == "user" }?.c ?? "") { show("", c.name == "get_weather" ? "Checking the weather..." : "Looking online..."); let (r, line) = await run(c); did.append(line); acted = true
       var said = "<tool_call>\n<function=" + c.name + ">\n"; for (k, v) in c.args.sorted(by: { $0.key < $1.key }) { said += "<parameter=" + k + ">\n" + Self.clean(v) + "\n</parameter>\n" }; said += "</function>\n</tool_call>"
       let found = Self.clean(String(r.prefix(6000))); rest += "<|im_start|>assistant\n<think>\n\n</think>\n\n" + said; rest += "<|im_end|>\n<|im_start|>user\n<tool_response>\n" + found; rest += "\n</tool_response><|im_end|>\n" }
@@ -114,7 +117,7 @@ import Foundation
       rest += "<|im_start|>assistant\n<think>\n\n</think>\n\n"; var part = "", before = did, last = Date.distantPast
       let out = try await brain.answer(system: head, rest: rest) { p in Task { @MainActor in part += p; if Date().timeIntervalSince(last) < 0.08 { return }; last = Date(); let v = part.components(separatedBy: "<tool_call>")[0]; show(Tongue.neat(v, want), before.joined(separator: "\n")) } }
       guard round < 3, let c = Self.call(out) else {
-        text = Tongue.neat(out.components(separatedBy: "<tool_call>")[0], want).trimmingCharacters(in: .whitespacesAndNewlines)
+        text = Tongue.ending(Tongue.neat(out.components(separatedBy: "<tool_call>")[0], want).trimmingCharacters(in: .whitespacesAndNewlines))
         // Qwen sometimes says that it saved something without doing it. Ask once more; if it still did nothing, tell the truth.
         if !acted, Self.claims(text), !store.todos.contains(where: { text.localizedCaseInsensitiveContains($0.text) }) { if !warned, round < 3 { warned = true; show("", (did + ["One moment..."]).joined(separator: "\n")); rest += out + "<|im_end|>\n<|im_start|>user\n(From the Sagi app, not from the owner) Nothing was saved, because you did not call a tool. If the owner asked for that, call the tool now. If not, answer again without saying that you saved something.<|im_end|>\n"; continue }
           text = "I did not save that. Please say it like this: \"Remind me tomorrow at 9 to call the bank.\"" }

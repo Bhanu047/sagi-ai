@@ -28,7 +28,7 @@ import Foundation
 
 /// Speaks English with Sagi's own voice, sentence by sentence, so that the first words come quickly.
 final class Mouth: @unchecked Sendable {
-  private let queue = DispatchQueue(label: "sagi.mouth", qos: .userInitiated), lock = NSLock(); private var engine: OpaquePointer?, tried = false, turn = 0
+  private let queue = DispatchQueue(label: "sagi.mouth", qos: .userInitiated), lock = NSLock(); private var engine: OpaquePointer?, tried = false, turn = 0; var pace: Float = 0.9
   private let out = AVAudioEngine(), player = AVAudioPlayerNode(); private var format: AVAudioFormat?
   private var now: Int { lock.lock(); defer { lock.unlock() }; return turn }
   private func load() -> OpaquePointer? {
@@ -42,7 +42,7 @@ final class Mouth: @unchecked Sendable {
     var l: [String] = []; t.enumerateSubstrings(in: t.startIndex..., options: .bySentences) { s, _, _, _ in if let s = s?.trimmingCharacters(in: .whitespacesAndNewlines), s.rangeOfCharacter(from: .alphanumerics) != nil { l.append(s) } }
     return l.reduce(into: []) { a, s in if let e = a.last, e.count < 12 { a[a.count - 1] = e + " " + s } else { a.append(s) } } }
   /// The samples of one sentence. Used by the test too.
-  func make(_ s: String) -> (samples: [Float], rate: Double)? { guard let e = load(), let a = SherpaOnnxOfflineTtsGenerate(e, s, 2, 0.9) else { return nil }; defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(a) }; return (Array(UnsafeBufferPointer(start: a.pointee.samples, count: Int(a.pointee.n))), Double(a.pointee.sample_rate)) }
+  func make(_ s: String) -> (samples: [Float], rate: Double)? { guard let e = load(), let a = SherpaOnnxOfflineTtsGenerate(e, s, 2, pace) else { return nil }; defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(a) }; return (Array(UnsafeBufferPointer(start: a.pointee.samples, count: Int(a.pointee.n))), Double(a.pointee.sample_rate)) }
   func warm() { queue.async { _ = self.load() } }
   /// `done` gets false when this voice cannot speak, so that another one can.
   func say(_ t: String, _ done: @escaping (Bool) -> Void) {

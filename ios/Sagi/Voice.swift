@@ -48,14 +48,14 @@ import Speech
   static func voice(_ language: String, _ id: String = "") -> AVSpeechSynthesisVoice? { if !id.isEmpty, let v = AVSpeechSynthesisVoice(identifier: id), v.language.prefix(2) == language.prefix(2) { return v }; let l = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.prefix(2) == language.prefix(2) }; return l.max { score($0, language) < score($1, language) } ?? AVSpeechSynthesisVoice(language: language) }
   private static func score(_ v: AVSpeechSynthesisVoice, _ l: String) -> Int { v.quality.rawValue * 10 + (v.gender == .female ? 5 : 0) + (v.language == l ? 3 : 0) - (v.voiceTraits.contains(.isNoveltyVoice) ? 100 : 0) }
   /// Sagi's own voice, and whether this is a spoken conversation. Only then the microphone stays ready while she speaks.
-  let mouth = MouthFiles(), own = Mouth(); var calling = false; private var said = 0
+  let mouth = MouthFiles(), own = Mouth(); var calling = false, pace = 1.0; private var said = 0
   func say(_ s: String, _ id: String = "", _ done: (() -> Void)? = nil) {
     hush(); let t = s.replacingOccurrences(of: #"https?://\S+|[*_#`>]"#, with: "", options: .regularExpression); let code = Tongue.of(t) ?? "en", l = code == "en" ? "en-US" : code
     let a = AVAudioSession.sharedInstance(); if calling { try? a.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .duckOthers]) } else { try? a.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers]) }; try? a.setActive(true)
     after = done; speaking = true; said += 1; let mine = said
-    if l == "en-US", id.isEmpty, mouth.ready { own.say(t.replacingOccurrences(of: "Vejendla", with: "Vay-jundla")) { ok in Task { @MainActor in if self.said == mine, self.speaking { if ok { self.over() } else { self.byApple(t, l, id) } } } } } else { byApple(t, l, id) }
+    if l == "en-US", id.isEmpty, mouth.ready { own.pace = Float(0.9 * pace); own.say(t.replacingOccurrences(of: "Vejendla", with: "Vay-jundla")) { ok in Task { @MainActor in if self.said == mine, self.speaking { if ok { self.over() } else { self.byApple(t, l, id) } } } } } else { byApple(t, l, id) }
   }
-  private func byApple(_ t: String, _ l: String, _ id: String) { let u = AVSpeechUtterance(string: l.hasPrefix("en") ? t.replacingOccurrences(of: "Sagi", with: "Sah-ghee").replacingOccurrences(of: "Vejendla", with: "Vay-jundla") : Tongue.owner(t, l)); u.voice = Self.voice(l, id); u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.97; apple.speak(u) }
+  private func byApple(_ t: String, _ l: String, _ id: String) { let u = AVSpeechUtterance(string: l.hasPrefix("en") ? t.replacingOccurrences(of: "Sagi", with: "Sah-ghee").replacingOccurrences(of: "Vejendla", with: "Vay-jundla") : Tongue.owner(t, l)); u.voice = Self.voice(l, id); u.rate = AVSpeechUtteranceDefaultSpeechRate * Float(0.97 * pace); apple.speak(u) }
   private func over() { speaking = false; let f = after; after = nil; f?() }
   func hush() { if speaking { said += 1; own.hush() }; let f = after; after = nil; if apple.isSpeaking { apple.stopSpeaking(at: .immediate) }; speaking = false; f?() }
   nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in self.over() } }

@@ -46,7 +46,7 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
       else if download.ready { out = try await onPhone(whole, spoken, show) } else { out = ("Please download the AI first, in the settings.", "") }
     } catch is CancellationError { out = (chat.id == mine ? chat.m.last?.c ?? "" : "", "Stopped") } catch { out = (error.localizedDescription, "") }
     whole.m.append(Message(r: "assistant", c: out.0, did: out.1)); if store.settings.dropped?[mine] != nil { busy = false; return }; whole.t = Date().timeIntervalSince1970 * 1000; store.put(whole); if chat.id == mine { chat = whole }; busy = false
-    if spoken || store.settings.speak, out.1 != "Stopped" { if spoken { voice.say(out.0, store.settings.voice) } else { sayIt(out.0) } }; if link.paired { Task { await link.sync() } }
+    if spoken || store.settings.speak, out.1 != "Stopped" { if spoken { voice.pace = store.settings.pace ?? 1; voice.say(out.0, store.settings.voice) } else { sayIt(out.0) } }; if link.paired { Task { await link.sync() } }
   }
   private func onPhone(_ c: Chat, _ spoken: Bool, _ show: @escaping (String, String) -> Void) async throws -> (String, String) { if !agent.brain.ready { show("", "Waking up...") }; do { try await load().value } catch { loading = nil; throw error }; try Task.checkCancellation(); 
     do { return try await agent.answer(c, spoken: spoken, show: show) } catch Brain.Trouble.engine { agent.brain.unload(); loading = nil; show("", "One moment..."); try await load().value; return try await agent.answer(c, spoken: spoken, show: show) } }
@@ -75,9 +75,9 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
     if t.range(of: #"^(?:uh |um |oh )*(?:no|nope|nah|don\'?t|do not|cancel|stop|never mind|not now|leave it|vaddu|nahi|nahin|\u0c35\u0c26\u0c4d\u0c26\u0c41|\u0928\u0939\u0940\u0902)\b"#, options: .regularExpression) != nil { return false }; if t.range(of: #"^(?:please|thank you|thanks|sagi|and|just|now|uh|um| )+$"#, options: .regularExpression) != nil { return nil }
     return t.range(of: #"^(?:(?:yes|yeah|yep|yup|ya|ok|okay|sure|fine|right|correct|confirm|perfect|alright|go ahead|do it|(?:save|send|add|open|delete|move|read|play|search|look)(?: (?:it|that|this|now))*|please|thank you|thanks|sagi|and|just|now|uh|um|avunu|sare|haan?|\u0c05\u0c35\u0c41\u0c28\u0c41|\u0c38\u0c30\u0c47|\u0939\u093e\u0901|\u0939\u093e\u0902)(?=$|\s) ?)+$"#, options: .regularExpression) != nil ? true : nil
   }
-  private func speak(_ s: String) async { voice.say(s, store.settings.voice); while voice.speaking, talking { try? await Task.sleep(for: .milliseconds(120)) } }
+  private func speak(_ s: String) async { voice.pace = store.settings.pace ?? 1; voice.say(s, store.settings.voice); while voice.speaking, talking { try? await Task.sleep(for: .milliseconds(120)) } }
   /// Speaks an answer. Sagi must not hear itself, so it waits for its name again only afterwards.
-  func sayIt(_ s: String) { deaf(); voice.say(s, store.settings.voice) { Task { @MainActor in self.listenForName() } } }
+  func sayIt(_ s: String) { deaf(); voice.pace = store.settings.pace ?? 1; voice.say(s, store.settings.voice) { Task { @MainActor in self.listenForName() } } }
   func endTalk() { if talking { talking = false; voice.stop(); stop() } }
   func dictate() { if voice.listening, !voice.waiting { voice.stop(); return }; deaf(); work = Task { defer { listenForName() }; do { let s = try await voice.listen(store.settings.language, also: store.settings.also, quiet: 2); if !s.isEmpty { text = (text.isEmpty ? "" : text + " ") + Tongue.heard(s) } } catch is CancellationError {} catch { note = error.localizedDescription } } }
 }

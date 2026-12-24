@@ -17,11 +17,29 @@ enum Tongue {
   static func name(_ l: String) -> String { Locale(identifier: "en_US").localizedString(forLanguageCode: l) ?? l }
   static func indian(_ l: String?) -> Bool { ["te", "hi", "ta", "kn", "ml", "bn", "gu", "pa", "mr"].contains(l ?? "") }
 
+  /// The language that the owner asks for by name: "speak in Kannada", "Tamil lo cheppu". Nil when they ask for none.
+  private static let names: [(String, String, String)] = [("te", "telugu", "తెలుగు|తెలుగ|தெலுங்கு|தெலுகு|ತೆಲುಗು|തെലുങ്ക്|तेलुगु|तेलुगू"), ("hi", "hindi", "హిందీ|హింది|இந்தி|ஹிந்தி|ಹಿಂದಿ|ഹിന്ദി|हिंदी|हिन्दी"), ("ta", "tamil", "తమిళ|తమిల|தமிழ|தமிள|ತಮಿಳ|തമിഴ|तमिल"), ("kn", "kannada", "కన్నడ|కనడ|கன்னட|ಕನ್ನಡ|കന്നഡ|कन्नड"), ("ml", "malayalam", "మలయాళ|మలయాల|மலையாள|ಮಲಯಾಳ|മലയാള|मलयालम"), ("mr", "marathi", "మరాఠీ|मराठी"), ("bn", "bengali|bangla", "బెంగాలీ|বাংলা|बंगाली"), ("gu", "gujarati", "గుజరాతీ|ગુજરાતી|गुजराती"), ("pa", "punjabi", "పంజాబీ|ਪੰਜਾਬੀ|पंजाबी"), ("en", "english", "ఇంగ్లీష్|ఇంగ్లీషు|ఇంగలీష్|ஆங்கில|ಇಂಗ್ಲಿಷ್|ಇಂಗ್ಲೀಷ್|ഇംഗ്ലീഷ്|अंग्रेजी|अंग्रेज़ी|इंग्लिश"), ("es", "spanish|español", ""), ("fr", "french|français", ""), ("de", "german|deutsch", ""), ("it", "italian|italiano", ""), ("pt", "portuguese|português", ""), ("nl", "dutch", ""), ("pl", "polish", ""), ("ru", "russian", ""), ("uk", "ukrainian", ""), ("zh", "chinese|mandarin", ""), ("ja", "japanese", ""), ("ko", "korean", ""), ("ar", "arabic", ""), ("tr", "turkish", ""), ("ur", "urdu", ""), ("vi", "vietnamese", "")]
+  static func asked(_ s: String) -> String? {
+    let o: String.CompareOptions = [.regularExpression, .caseInsensitive]; if s.count > 300 || s.range(of: #"\b(?:translat\w*|how (?:do|does|to|can|would)\b.{0,30}\b(?:say|write|call)|mean|word for|learn|teach|convert)\b"#, options: o) != nil { return nil }
+    var best: (String, String.Index)?
+    for (l, en, own) in names {
+      if let r = s.range(of: #"\b(?:in|speak|talk|use) (?:only |pure |proper |good |simple )?(?:"# + en + #")\b"#, options: o), s[..<r.lowerBound].range(of: #"\bnot (?:in |speak )?$"#, options: o) == nil, best == nil || r.lowerBound > best!.1 { best = (l, r.lowerBound) }
+      if !own.isEmpty, let r = s.range(of: "(?:" + own + #")[\u0900-\u0D7F]*?\s?(?:లో|లోనే|లా|ల్లో|ல|லே|ல்|ಲ್ಲಿ|ದಲ್ಲಿ|ത്തിൽ|ിൽ|में)(?![\u0900-\u0D7F])|(?:"# + own + #")[\u0900-\u0D7F]*\s*(?:మాట్లాడ|చెప్ప|పేస|பேச|பேசு|சொல்ல|ಮಾತಾಡ|ಮಾತನಾಡ|ಹೇಳ|സംസാരിക്ക|പറയ|बोल|बात)|(?:ఇన్|இன்|इन)\s+(?:"# + own + ")", options: .regularExpression), s[r.upperBound...].range(of: #"^[\u0900-\u0D7F]*\s*(?:కాదు|नहीं|வேண்டாம்|ಬೇಡ)"#, options: .regularExpression) == nil, best == nil || r.lowerBound > best!.1 { best = (l, r.lowerBound) }
+    }
+    return best?.0 }
+  /// "Speak slower": -1, "faster": 1, or 0 when it is about something else.
+  static func pace(_ s: String) -> Int { if s.count > 60 { return 0 }; let o: String.CompareOptions = [.regularExpression, .caseInsensitive], t = s.trimmingCharacters(in: CharacterSet(charactersIn: " .!?\n"))
+    if t.range(of: #"^(?:please )?(?:(?:speak|talk|read)(?: it| to me)? )?(?:a (?:little |bit )?(?:bit )?|more |much )*(?:slower|slowly|slow down)(?: please)?$|^(?:(?:you(?:'| a)re|(?:your |the )?voice is|it(?:'s| is)) )?too (?:fast|quick|speed)$|నెమ్మదిగా|మెల్లగా|మెల్లిగా|స్లోగా|மெதுவா|ನಿಧಾನ|പതുക്കെ|धीरे"#, options: o) != nil { return -1 }
+    return t.range(of: #"^(?:please )?(?:(?:speak|talk|read)(?: it| to me)? )?(?:a (?:little |bit )?(?:bit )?|more |much )*(?:faster|quicker)(?: please)?$|^(?:(?:you(?:'| a)re|(?:your |the )?voice is|it(?:'s| is)) )?too slow$"#, options: o) != nil ? 1 : 0 }
+  /// Endings that help nobody: "What do you want? Tell me."
+  private static let more = #"\s*[^.!?\n।]*(?:ఏం కావాలి|ఏమి కావాలి|ఏం కావాలో|ఏం చేయాలి|ఏమైనా (?:help|హెల్ప్|సహాయం|ప్రాబ్లం)|help కావాలా|సహాయం కావాల|తెలుసుకోవాలా|తెలుసుకోవాలంటే|సిద్ధంగా ఉన్నాను|రెడీగా ఉన్నాను|என்ன (?:வேணும்|உதவி)|உதவி வேணும்|ಏನು ಬೇಕು|ಸಹಾಯ ಬೇಕ|സഹായം വേണ|और कुछ (?:जानना|चाहिए)|क्या मदद|मदद चाहिए|(?:is there )?anything else (?:I can|you)|let me know if you|how else can i help|how can i (?:help|assist) you)[^.!?\n।]*[.!?।]?\s*$"#
+  static func ending(_ s: String) -> String { let t = swap(s, more, "").trimmingCharacters(in: .whitespacesAndNewlines); return t.count > 14 ? t : s }
+
   private static func swap(_ s: String, _ p: String, _ t: String) -> String { s.replacingOccurrences(of: p, with: t, options: [.regularExpression, .caseInsensitive]) }
   /// Words that the phone often hears wrong.
   static func heard(_ s: String) -> String {
     let t = swap(s, #"\b(?:tel+ug[ro]o?|tal+ug[ou]|telegu|telugro)\b"#, "Telugu")
-    return swap(t, #"\b((?:speak|talk|answer|reply|respond|continue|explain|say (?:it|this|that))(?: (?:(?:to|with) (?:me|us)|it|this|that|back|only|everything|now))* in )(?:telegram|telegraph[ys]?|telly ?gu)\b"#, "$1Telugu") }
+    return swap(t, #"\b((?:speak|talk|answer|reply|respond|continue|explain|say (?:it|this|that))(?: (?:(?:to|with) (?:me|us)|it|this|that|back|only|everything|now))* in )(?:telegram|telegraph[ys]?|telly ?gu)\b"#, "$1Telugu").replacingOccurrences(of: #"\b((?:speak|talk|answer|reply|respond)(?: (?:(?:to|with) (?:me|us)|it|this|that|back|only|now))* in |karnataka in )canada\b"#, with: "$1Kannada", options: [.regularExpression, .caseInsensitive]) }
   /// What the owner wants to hear to the end: a poem, a story, a joke.
   static func whole(_ s: String) -> Bool { s.range(of: #"\b(?:story|stories|poems?|poetry|verse|joke|song|prayer|shloka|sloka|recite)\b|పద్య|కవిత|కథ|జోక్|పాట|శ్లోక|చదువు|చదివి|చదవ|వినిపించ|कविता|कहानी|चुटकुल|श्लोक|सुना"#, options: [.regularExpression, .caseInsensitive]) != nil }
   /// "Read it" means the last answer once more.
