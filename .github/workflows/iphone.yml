@@ -5,7 +5,7 @@ on:
 permissions: { contents: read }
 jobs:
   iphone:
-    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -26,7 +26,7 @@ jobs:
   # A test version: anyone can download it, but Sagi on the computer does not see it as an update.
   publish:
     needs: iphone
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
     env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}' }
