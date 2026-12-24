@@ -259,3 +259,13 @@ test('unfinished sentences wait for the rest', () => {
   for (const t of ['So my current question is', 'So my next question.', 'I want to compare you with', 'Set a reminder to', 'What is the difference between you and']) assert.ok(HALF.test(t), t);
   for (const t of ['What is this about?', 'Turn it on.', 'What are you waiting for?', 'How are you?', 'I think so.', 'Set a reminder in one minute to drink water.']) assert.ok(!HALF.test(t), t);
 });
+test('one wrong guess does not change the language of the owner', () => {
+  const src = read('app.js'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+  const box = vm.createContext({ set: {}, saveSet() {}, Extra: { need() {} }, chats: () => [], models: [] });
+  vm.runInContext(cut('const NAMED=', '\n') + '\n' + cut('function named1', '\nconst mine') + '\nconst isIndian=l=>/^(?:te|hi|ta|kn|ml|bn|gu|pa|mr|or)$/.test(l||"");\n' + cut('const letters=', '\nObject.assign') + '\n' + cut('const oneTongue=', '\n') + ';this.near=near;this.named1=named1;this.oneTongue=oneTongue;', box);
+  for (const t of ['నీకు తెలుగు ఎంత బాగా వచ్చు చెప్పు', 'రేపు ఉదయం నాకు గుర్తు చెయ్యి']) box.near(t); assert.equal(box.set.near, 'te');
+  box.near('जो मैं क्या बात कर रहो कि तिर्को क्या कौनसा काम आता करके मैं पूछरो'); assert.equal(box.set.near, 'te');
+  assert.equal(box.named1('नेनुनेतो तॆलुगुलो माट्लाडा हिंदीलो कादु'), 'te'); assert.equal(box.named1('speak in Telugu, not Hindi'), 'te'); assert.equal(box.named1('can you talk in hindi'), 'hi'); assert.equal(box.named1('how are you'), '');
+  box.set = {}; box.near('मेरे साथ हिंदी में बात करो'); assert.equal(box.set.near, 'hi'); box.near('Telugu lo matladu, Hindi kadu'); box.near('తెలుగులో మాట్లాడు'); assert.equal(box.set.near, 'te');
+  assert.equal(box.oneTongue('సరే, తెలుగులోనే మాట్లాడతాను.\n\n(Okay, from now on I will speak only in Telugu.)'), 'సరే, తెలుగులోనే మాట్లాడతాను.'); assert.equal(box.oneTongue('సరే. (Okay, from now'), 'సరే.'); assert.equal(box.oneTongue('ఇది (USB) కేబుల్.'), 'ఇది (USB) కేబుల్.');
+});
