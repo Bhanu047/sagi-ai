@@ -254,3 +254,8 @@ test('the owner can stop Sagi by voice while she speaks', () => {
   for (const t of ['', 'song', 'the weather in Dallas is', 'I would like you to never stop telling me stories']) assert.equal(Wake.halts(t, 'The weather in Dallas is nice'), false, t);
   assert.equal(Wake.halts('the bus stop', 'Go to the bus stop on Main Street'), false); assert.equal(Wake.halts('I am Sagi', 'I am Sah-ghee, your helper'), false);
 });
+test('unfinished sentences wait for the rest', () => {
+  const HALF = vm.runInNewContext(read('app.js').match(/const HALF=(\/.*\/i);/)[1]);
+  for (const t of ['So my current question is', 'So my next question.', 'I want to compare you with', 'Set a reminder to', 'What is the difference between you and']) assert.ok(HALF.test(t), t);
+  for (const t of ['What is this about?', 'Turn it on.', 'What are you waiting for?', 'How are you?', 'I think so.', 'Set a reminder in one minute to drink water.']) assert.ok(!HALF.test(t), t);
+});
