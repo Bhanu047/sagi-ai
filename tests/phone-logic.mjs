@@ -34,7 +34,7 @@ globalThis.sagiBills = s => { start(s); return JSON.stringify(set.bills.map(b =>
 globalThis.sagiOften = r => More.often(JSON.parse(r));
 globalThis.sagiPair = (t, own) => { set.own = own; const p = Interpret.pair(t); return !p ? '' : p === 'ask' ? 'ask' : p.join(); };
 // The calendar is in Sagi on the computer. The small AI in the phone would only invent an answer.
-globalThis.sagiAsksPc = t => !!Dates.parse(t);
+globalThis.sagiAsksPc = t => !!(Dates.parse(Typo.fix(t)) || Dates.parse(Typo.guess(t)));
 globalThis.sagiStop = t => Interpret.STOP.test(t);
 globalThis.sagiDay = (s, weather) => { start(s); const n = new Date(), h = n.getHours(), e = new Date(n); e.setHours(23, 59, 59, 999); const l = set.tasks.filter(t => !t.done && !t.bill && t.due && t.due <= +e && t.due > +n - 432e5).sort((a, b) => a.due - b.due).slice(0, 5), clock = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
   return [(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + (set.name ? ', ' + set.name : '') + '. It is ' + clock(+n) + ' on ' + n.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '.', weather ? Morning.weather(weather.replace(/^(Now: .*)$/m, '$1, wind')) : '', l.length ? 'Your reminders today: ' + l.map(t => t.text + ' at ' + clock(t.due)).join(', ') + '.' : 'No reminders for today.', ...Bills.soon().map(x => x + '.')].filter(Boolean).join(' '); };
