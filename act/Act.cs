@@ -378,6 +378,11 @@ public static class SagiAct {
   }
   static byte[] Web(string url, string browser) {
     Uri u;
+    // A phone call or a text message: only a plain number, and for a message its text.
+    if (System.Text.RegularExpressions.Regex.IsMatch(url ?? "", "^(?:tel:\\+\\d{8,15}|sms:\\+\\d{8,15}(?:[?&]body=[A-Za-z0-9%._~!*()'-]{0,6000})?)\\z")) {
+      try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { throw new Exception("This computer has no app for calls and text messages. Phone Link from Microsoft does it, when your phone is connected."); }
+      return Out(new { ok = true });
+    }
     if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("That is not a website address.");
     if (!string.IsNullOrEmpty(browser)) {
       string exe = Browser(browser);

@@ -38,6 +38,8 @@ type item struct {
 	Time int64  `json:"time"`
 }
 
+var callOrText = regexp.MustCompile(`^(?:tel:\+\d{8,15}|sms:\+\d{8,15}(?:[?&]body=[A-Za-z0-9%._~!*()'-]*)?)$`)
+
 func words(s string) map[string]bool {
 	m := map[string]bool{}
 	for _, w := range strings.Fields(s) {
@@ -417,6 +419,13 @@ func act(op string, body []byte) ([]byte, error) {
 		}
 		return done(p)
 	case "web":
+		// A phone call or a text message: only a plain number, and for a message its text.
+		if callOrText.MatchString(a.URL) {
+			if launch(a.URL) != nil {
+				return nil, errors.New("This computer has no app for calls and text messages.")
+			}
+			return json.Marshal(map[string]any{"ok": true})
+		}
 		u, err := url.Parse(a.URL)
 		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 			return nil, errors.New("That is not a website address.")

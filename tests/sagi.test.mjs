@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('people.js') + '\nglobalThis.People = People;\n' + read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -404,4 +404,11 @@ test('Sagi knows the voice of the owner', async () => {
   assert.equal(b.Me.blocks('read_email'), false); assert.match(b.More.local('learn my voice'), /four sentences/); await new Promise(r => setTimeout(r, 5)); for (let i = 0; i < 4; i++) { await b.Me.hear(long); var r = b.More.local('some words here'); } assert.match(r, /I know your voice now/); assert.equal(b.set.me.length, 60);
   await b.Me.hear(long); assert.equal(b.Me.blocks('read_email'), false); voice = V(0, 1); await b.Me.hear(long); assert.equal(b.Me.blocks('read_email'), true); assert.equal(b.Me.blocks('web_search'), false); assert.match(b.More.local('what bills are due'), /did not sound like you/); assert.match(b.More.local('forget my voice'), /did not sound like you/);
   b.conv = null; assert.equal(b.Me.blocks('read_email'), false); assert.match(b.More.local('forget my voice'), /I forgot your voice/); assert.equal(b.set.me, undefined); assert.equal(b.Me.order('learn my lesson'), null);
+});
+test('numbers, messages and calls', () => {
+  const b = load(), say = t => b.More.local(t), d = t => { const x = b.People.direct(t); return x && [x.name, x.args.to, x.args.text ?? '', x.args.app ?? ''].join('|'); };
+  assert.match(say("Mom's number is +1 469 555 0100"), /Saved: Mom, \+14695550100/); assert.match(say('save my brother Raj number +91 98480 22338'), /Saved: Brother Raj, \+919848022338/); assert.match(say("what is mom's number"), /\+14695550100/); assert.match(say("John's number is 123 456 78"), /country code/);
+  assert.equal(d('Text Mom that I am late'), 'send_message|mom|I am late|messages'); assert.equal(d('send a WhatsApp message to Raj saying i will come at 7'), 'send_message|brother raj|I will come at 7|whatsapp'); assert.equal(d('message mom happy birthday'), 'send_message|mom|Happy birthday|whatsapp'); assert.equal(d('send mom a text saying hello'), 'send_message|mom|Hello|messages'); assert.equal(d('call mom'), 'call_person|mom||'); assert.equal(d('call dad'), 'call_person|dad||');
+  for (const t of ['text me when you are done', 'call me Bhanu', 'call the police', 'message in a bottle', 'send a message to the team', 'what does text mining mean', 'send an email to mom', 'call me every morning at 8']) assert.equal(d(t), null, t);
+  assert.match(say("forget mom's number"), /forgot/); assert.equal(b.set.people.mom, undefined);
 });

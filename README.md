@@ -27,6 +27,9 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Give you a morning call: weather, calendar, reminders and new email, at your time
 - Remember your bills, spending and important dates (passport, visa, insurance), and warn you in time
 - Translate live between two people, by voice
+- Speak up by herself: before a meeting, and when somebody you wait for sends an email
+- Know your voice, so that email, files and the calendar open by voice only for you
+- Prepare WhatsApp and text messages, and start calls
 - Sum up YouTube videos, and find free pictures
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
 - Say "Good morning" for a short summary of your day: weather, calendar, to-do list and new email
