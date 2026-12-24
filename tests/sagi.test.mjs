@@ -338,7 +338,8 @@ test('videos and pictures', () => {
   for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s', 'https://youtu.be/dQw4w9WgXcQ?si=x', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ']) assert.equal(See.id(u), 'dQw4w9WgXcQ', u);
   assert.equal(See.id('https://www.youtube.com/@name'), ''); assert.equal(See.first('open https://youtu.be/dQw4w9WgXcQ'), null); assert.equal(See.first('sum up https://youtu.be/dQw4w9WgXcQ').function.arguments.video, 'https://youtu.be/dQw4w9WgXcQ');
   assert.equal(See.match('show me pictures of the taj mahal').args.words, 'the taj mahal'); assert.equal(See.match('save the second one').args.number, 2); assert.equal(See.match('save picture three').args.number, 3); assert.equal(See.match('save the last one').args.number, 3);
-  for (const t of ['show me pictures of my dog', 'save the file', 'picture this', 'find photos in my folder']) assert.equal(See.match(t), null, t);
+  for (const [t, w] of [['Uh, pull out the pictures of Mount Rashmore', 'mount rashmore'], ['the pictures of mount rushmore', 'mount rushmore'], ['can i see some photos of a tiger', 'a tiger']]) assert.equal(See.match(t.toLowerCase(), t.toLowerCase())?.args.words, w, t);
+  for (const t of ['how do i delete photos of old trips', 'delete the pictures of the car', 'what are the best photos of 2026', 'i like pictures of cats', 'show me pictures of my dog', 'save the file', 'picture this', 'find photos in my folder']) assert.equal(See.match(t), null, t);
   const long = Array.from({ length: 3000 }, (_, i) => [i * 4, 'these are some words number ' + i]), s = See.script(long); assert.ok(s.text.length <= 16000 && s.part < 50); assert.match(s.text, /^\[0:00\]/); assert.ok(/\[19\d:/.test(s.text.split('\n').at(-1))); assert.equal(See.script(long.slice(0, 20)).part, 100);
 });
 test('pictures are opened by saying it', () => {

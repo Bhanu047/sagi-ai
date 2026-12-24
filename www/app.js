@@ -128,7 +128,7 @@ async function send(text,spoken,bg){
  const speakNew=end=>{if(!aloud||j.gone||want&&!again&&!end&&a.c.length<30)return;
   // A long answer is not read to the end in a conversation. The rest is in the window.
   if(conv&&!bg&&said>380&&!/\b(?:everything|full|whole|complete)\b/i.test(text)&&!VERSE.test(text)){if(!short&&a.c.length>said+40){short=true;say({te:'\u0c2e\u0c3f\u0c17\u0c24\u0c3e\u0c26\u0c3f \u0c38\u0c4d\u0c15\u0c4d\u0c30\u0c40\u0c28\u0c4d \u0c2e\u0c40\u0c26 \u0c09\u0c02\u0c26\u0c3f.',hi:'\u092c\u093e\u0915\u0940 \u0938\u094d\u0915\u094d\u0930\u0940\u0928 \u092a\u0930 \u0939\u0948\u0964'}[want]||'The rest is on the screen.')}if(short)said=a.c.length;return}
- const t=a.c.slice(said);let k=end?t.length:Math.max(t.lastIndexOf('\n'),...['. ','! ','? ','\u0964 '].map(p=>t.lastIndexOf(p)+1));if(k<=0&&!said&&t.length>70){const q=t.lastIndexOf(', ');if(q>28)k=q+1}if(k>0&&(end||k>(said?40:12))&&(a.c.slice(0,said+k).match(/```/g)||[]).length%2===0){say(t.slice(0,k));said+=k}};
+ const t=a.c.slice(said);let k=end?t.length:Math.max(t.lastIndexOf('\n'),...['. ','! ','? ','\u0964 '].map(p=>t.lastIndexOf(p)+1));if(k<=0&&!said&&t.length>48){const q=t.lastIndexOf(', ');if(q>18)k=q+1}if(k>0&&(end||k>(said?40:12))&&(a.c.slice(0,said+k).match(/```/g)||[]).length%2===0){say(t.slice(0,k));said+=k}};
  if(!bg&&!cur)cur={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:text.replace(/\s+/g,' ').slice(0,60),m:[]};
  const chat=bg?bg.chat:cur,a={r:'assistant',c:'',th:'',live:true};
  const order=bg||pend.length||chat.mode?null:Code.order(text),quick=order||(bg&&!bg.local||pend.length&&!bg||chat.mode?null:More.local(text));if(quick){chat.t=Date.now();chat.m.push({r:'user',c:text},{r:'assistant',c:quick,...order?{order:true}:{}});saveChat(chat);if(cur===chat)draw();else list();if(aloud)say(quick);return chat.m.at(-1)}
@@ -151,10 +151,14 @@ async function send(text,spoken,bg){
   let stray=false;for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(want&&!again&&!calls.length&&(part.length>=30||done)&&strays(part,want)){stray=true;rd.cancel().catch(()=>{});break}if(done){eat(buf);break}}
   // The wrong language: once more, without the old answers that pulled the AI into it.
   if(stray){again=1;a.c=a.c.slice(0,a.c.length-part.length);said=0;hush();paint();for(const m of messages)if(m.role==='assistant'&&!m.tool_calls&&strays(m.content||'',want))m.content='(You answered this in another language.)';const q=messages.findLast(m=>m.role==='user');q.content+='\n\nIMPORTANT: The owner uses '+TNAME[want]+' now. Write only '+TNAME[want]+'.';continue}}
+  // "Here are the pictures", but nothing was looked for: look for them now.
+  if(!calls.length&&tools&&!a.acts){const k=See.rescue(a.c);if(k){a.c=part='';said=0;hush();calls.push(k)}}
   // Small AIs sometimes say they cannot go online, although they can. Then search anyway.
   if(!calls.length&&tools&&!a.acts&&Act.gaveUp(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
   // Or they promise to do something and then do nothing. Then ask once more, so that it really happens.
   if(!calls.length&&tools&&!a.acts&&!round&&(Act.wants(text)||Act.promised(a.c)||Act.claimed(a.c)&&!/```/.test(a.c))){messages.push({role:'assistant',content:part},{role:'user',content:'(From the Sagi app, not typed by the owner) You did not call a tool, so nothing happened. If the owner asked you to do something and a tool can do it, call it now. If no tool can do it, say honestly in one short sentence that you cannot. If they asked for nothing like that, answer them again.'});a.c='';said=0;hush();continue}
+  // Asked twice, and still only words. Then the owner must know that nothing happened.
+  if(!calls.length&&round&&tools&&!a.acts&&(Act.wants(text)||/^\W*(?:(?:uh|um|ok|okay|please|can you|could you|hey|sagi)\W+)*(?:open|play|set|show|find|send|delete|move|copy|turn|start|stop|close|save|add|create|pull)\b/i.test(text))&&(Act.promised(a.c)||Act.claimed(a.c))){hush();said=0;a.c='Sorry, I could not do that. Please say it again in a short sentence.'}
   if(!calls.length||round>=8)break;
   // The AI asked to do something. Act shows a card, does it after a Yes, and the result goes back to the AI.
   speakNew(true);calls.length=Math.min(calls.length,6);messages.push({role:'assistant',content:part,tool_calls:calls});
@@ -245,7 +249,7 @@ const plainEnglish=t=>{const w=t.toLowerCase().match(/[a-z']+/g)||[],n=w.filter(
 const weak=chat=>{const t=chat.m.filter(m=>m.r==='user').at(-1)?.c||'';return !asked(t)&&(t.match(/[\u0900-\u0D7F]+/g)||[]).length<3};
 const INDIAN='gemma4:e4b',isIndian=l=>/^(?:te|hi|ta|kn|ml|bn|gu|pa|mr|or)$/.test(l||''),brain=(l,chat)=>{if(!models.includes(INDIAN))return set.model;if(isIndian(l)&&!(set.one&&chat&&chat.ai===set.model&&weak(chat)))return INDIAN;
  // When the memory holds only one AI, changing it takes many seconds. Then a chat in two languages stays with the one that knows both.
- return set.one&&chat?.ai===INDIAN&&chat.m.filter(m=>m.r==='user').slice(-5,-1).some(m=>isIndian(letters(m.c)))?INDIAN:set.model};
+ return set.one&&chat?.ai===INDIAN&&chat.m.filter(m=>m.r==='user').slice(-5,-1).some(m=>isIndian(letters(m.c)))&&!chat.m.filter(m=>m.r==='user').slice(-6).some(m=>asked(m.c)==='en')?INDIAN:set.model};
 // Some languages share their letters: Urdu and Arabic, Ukrainian and Russian, Marathi and Hindi, Japanese and Chinese.
 // Then special letters decide, or Sagi's ears.
 const KIN={ar:['ur','fa'],ru:['uk','bg'],hi:['mr','ne'],zh:['ja']};
@@ -341,8 +345,8 @@ async function listen(only){
   // talking, that first try is thrown away. After a whole sentence, the wait is shorter.
   let early=null,sure=0;const ahead=()=>{const me1=early={at:last,p:null};me1.p=new Promise((ok,no)=>{mr.addEventListener('dataavailable',()=>understand().then(ok,no),{once:true});mr.requestData()});me1.p.then(t=>{if(early===me1&&(only?Act.decide?.(t)!=null:t.trim().split(/\s+/).length>=3&&/[.?!\u0964][\s]*$/.test(t)&&!HALF.test(t.trim())))sure=last},()=>{if(early===me1)early=null})};
   tick=setInterval(()=>{an.getFloatTimeDomainData(buf);let e=0;for(const x of buf)e+=x*x;const v=Math.sqrt(e/2048),now=performance.now();floor=Math.min(floor*1.01,Math.max(v,.0005));
-   $('mic').style.setProperty('--lv',Math.min(1,v*9));$('cv').style.setProperty('--lv',Math.min(1,v*9));if(v>Math.max(.006,floor*3)){loud++;last=now;if(loud>2)me.heard=true}else if(conv&&loud>2&&now-last>400&&now-t0<27000&&early?.at!==last&&mr.state==='recording')ahead();
-   if(mr.state==='recording'&&((loud>2&&now-last>(slow?3000:conv?sure===last?750:1150:1500))||(loud<=2&&now-t0>(slow?25000:conv?.part?3000:9000))||now-t0>120000))mr.stop()},100);
+   $('mic').style.setProperty('--lv',Math.min(1,v*9));$('cv').style.setProperty('--lv',Math.min(1,v*9));if(v>Math.max(.006,floor*3)){loud++;last=now;if(loud>2)me.heard=true}else if(conv&&loud>2&&now-last>280&&now-t0<27000&&early?.at!==last&&mr.state==='recording')ahead();
+   if(mr.state==='recording'&&((loud>2&&now-last>(slow?3000:conv?sure===last?650:1050:1500))||(loud<=2&&now-t0>(slow?25000:conv?.part?3000:9000))||now-t0>120000))mr.stop()},100);
   await over;clearInterval(tick);Lag.start(last);stream.getTracks().forEach(t=>t.stop());
   if(me.off)return'off';
   if(loud<=2&&conv){if(conv.part&&!only){const t=conv.part;conv.part='';conv.parts=0;$('cvYou').textContent=t;$('cvSagi').textContent='';send(t,true);return'sent'}return'quiet'}
@@ -355,6 +359,8 @@ async function listen(only){
   if(conv&&(!text||/^(?:en|um+|uh+|hm+|mm+|ah+|oh+|eh+)[.!? ]*$/i.test(text)||(loud<6&&/^(thank you|thanks|thanks for watching|you|bye)[.! ]*$/i.test(text))))return'quiet';
   // One short sound in a language that nobody was speaking is noise, or half an English word ("so"), not a question.
   if(conv&&/^[\u0900-\u0D7F]{1,4}[.!?\u0964]?$/.test(text)&&letters(text)!==set.near){return'quiet'}
+  // One or two words of another language in the middle of an English chat are a misheard "okay" or "yeah".
+  if(conv&&/^\s*[\u0900-\u0D7F]+(?:\s+[\u0900-\u0D7F]+)?\s*[.!?\u0964]?\s*$/.test(text)&&letters(text)!==set.near&&!/\u0928\u092e\u0938\u094d|\u0939\u093f\u0902\u0926|\u0939\u093f\u0928\u094d\u0926/.test(text)){const l=(cur?.m||[]).filter(m=>m.r==='user').slice(-3);if(l.length>1&&l.every(m=>!letters(m.c)||letters(m.c)==='en'))return'quiet'}
   Lag.mark('text');if(conv&&Wake.bye(text))text='Bye Sagi';
   if(!text)throw Error('I could not understand that. Please try again.');
   if(conv&&!only){if(conv.part){text=conv.part+' '+text.replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase());conv.part=''}if((conv.parts||0)<3&&HALF.test(text)){conv.part=text.replace(/[.,!?\s]+$/,'');conv.parts=(conv.parts||0)+1;$('cvYou').textContent=conv.part+' ...';return'more'}conv.parts=0}
