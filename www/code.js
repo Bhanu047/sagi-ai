@@ -32,6 +32,7 @@ const Code = (() => {
     const it = '(?: (?:it|this|that|(?:the |this |that |my )?(?:code|page|website|web page|file|program|script|text)))?(?: (?:for me|on my (?:computer|pc)))?', is = v => new RegExp('^(?:' + v + ')' + it + '$').test(t), win = '(?: the)?(?: code| chat| small| side)? (?:window|chat)';
     let m = /^make (?:the )?(?:code |chat |small |side )?window (bigger|larger|smaller)$/.exec(t); if (m) { Win.size(m[1] !== 'smaller'); return 'Done.'; }
     if (new RegExp('^(?:close|hide|remove)(?:' + win + '| this| that| it)$').test(t) && (Win.on || / window$/.test(t))) { if (!Win.on) return 'No window is open now.'; Win.hide(true); return 'Closed. Say "show the window" to bring it back.'; } if (new RegExp('^(?:show|open)(?: me)?' + win + '(?: again)?$').test(t)) { Win.hide(false); return 'Here it is.'; }
+    m = /^(?:scroll|go|move)(?: the)?(?: window| page)? (down|up)$/.exec(t) || (Win.on ? /^(?:next|more|continue)? ?(down|up)$/.exec(t) : null); if (m && Win.on) { Win.scroll(m[1] === 'down' ? 1 : -1); return m[1] === 'down' ? 'Further down.' : 'Back up.'; }
     const all = [...$('msgs').querySelectorAll('.cbox')], box = all.at(-1); if (!box) return null; const find = (x, k) => [...x.querySelectorAll('.tools button')].find(b => b.textContent === k), press = k => { if (!find(box, k)) return false; if (k !== 'Run') find(box, k).click(); else setTimeout(() => { const x = [...$('msgs').querySelectorAll('.cbox')].at(-1); if (x) { find(x, k)?.click(); setTimeout(() => x.scrollIntoView({ block: 'start' }), 60); } }, 250); return true; };
     if (is('copy')) return press('Copy') ? 'Copied.' : null; if (is('save|download')) return press('Save') ? 'Saved in your Downloads folder.' : null;
     if (is('run|start|show me|test|play')) { if (press('Run')) return 'Here it is.'; if (is('run')) return 'I can only run web pages here. Save the file, and open it with its own program.'; }
@@ -52,20 +53,21 @@ const Code = (() => {
 const Win = (() => {
   let home = null, watch = null;
   const LOCAL = /^(?:Okay\. I will remind|I added |Added to your list|Here is your list|Your list is empty|Done\. I checked)/, NAMES = { send_email: 'Email', list_emails: 'Email', read_email: 'Email', delete_email: 'Email', add_event: 'Calendar', read_calendar: 'Calendar', add_reminder: 'Reminder', get_weather: 'Weather', web_search: 'Found online', read_website: 'Website', open_website: 'Website', day_summary: 'Your day', create_file: 'File', find_files: 'Files', read_file: 'File' };
-  const task = m => m.r === 'assistant' && ((m.acts || []).some(a => a.line) || m.live && !!Act.asking || m.src?.length || LOCAL.test(m.c) || /```|^\s*\|.*\|\s*$/m.test(m.c) || (m.c.match(/^\s*(?:[-*+]|\d+[.)])\s/gm) || []).length > 2 || m.c.length > 420);
+  const task = m => m.r === 'assistant' && ((m.acts || []).some(a => a.line && !/^(?:control_pc|open_app|open_website|save_town)$/.test(a.n)) || m.live && !!Act.asking || m.src?.length || LOCAL.test(m.c) || /```|^\s*\|.*\|\s*$/m.test(m.c) || (m.c.match(/^\s*(?:[-*+]|\d+[.)])\s/gm) || []).length > 2 || m.c.length > 420);
   // The message to show: the newest task, as long as only small orders like "run it" came after it.
   function which() { const l = cur?.m || []; for (let i = l.length - 1; i > 0; i--) { if (task(l[i])) return i; if (l[i].r === 'assistant' && !l[i].order && !force) return -1; } return -1; }
-  let force = false; const has = () => which() > 0, on = () => !!home && !set.noWin && has();
+  let force = false, shut = -1; const has = () => which() > 0, on = () => !!home && has() && shut !== which();
   function pick() { const n = which(), k = [...$('msgs').children]; if (n < 0) return; k.forEach((e, i) => e.classList.toggle('away', !!home && i !== n && i !== n - 1)); const m = cur.m[n], b = Code.blocks(m.c).pop(), a = (m.acts || []).filter(a => a.line || m.live).at(-1); $('winT').textContent = a ? NAMES[a.n] || 'Task' : LOCAL.test(m.c) ? 'Reminder' : b ? Code.title(b) : 'Details'; }
-  function show() { if (!home) return; const p = $('cvWin'); p.hidden = !on(); p.classList.toggle('big', !!set.winBig); $('cv').classList.toggle('win', on()); if (on()) pick(); $('winSize').lastChild.textContent = set.winBig ? 'Smaller' : 'Bigger'; $('winBack').hidden = !set.noWin || !has(); }
+  // Hands free: no buttons. The window finds its own size, and the owner's words change it.
+  let want = null; const wide = () => want ?? !!$('msgs').querySelector(':scope>:not(.away) :is(.cbox,table,form.card)');
+  function show() { if (!home) return; const p = $('cvWin'); p.hidden = !on(); if (on()) pick(); p.classList.toggle('big', wide()); $('cv').classList.toggle('win', on());  }
   let seen = '';
   function open() {
     if (home) return; const m = $('msgs'), b = $('winBody'); home = document.createComment('chat'); m.replaceWith(home); b.append(m); let near = true; b.onscroll = () => { near = b.scrollHeight - b.scrollTop - b.clientHeight < 120; };
-    force = false; seen = ''; watch = new MutationObserver(() => { const k = (cur?.m.length || 0) + ' ' + which(); if (k !== seen) { if (seen.split(' ')[1] !== k.split(' ')[1]) near = true; seen = k; } show(); if (near) b.scrollTop = 1e9; }); watch.observe(m, { childList: true, subtree: true, characterData: true }); show(); b.scrollTop = 1e9;
+    force = false; shut = -1; want = null; seen = ''; watch = new MutationObserver(() => { const k = (cur?.m.length || 0) + ' ' + which(); if (k !== seen) { if (seen.split(' ')[1] !== k.split(' ')[1]) { near = true; want = null; } seen = k; } show(); if (near) b.scrollTop = 1e9; }); watch.observe(m, { childList: true, subtree: true, characterData: true }); show(); b.scrollTop = 1e9;
   }
   function back() { if (!home) return; watch.disconnect(); home.replaceWith($('msgs')); home = null; for (const e of $('msgs').children) e.classList.remove('away'); $('cvWin').hidden = true; $('cv').classList.remove('win'); $('scroll').scrollTop = 1e9; }
-  const hide = v => { set.noWin = v; force = !v; saveSet(); show(); if (!v) $('winBody').scrollTop = 1e9; }, size = big => { set.winBig = big; set.noWin = false; saveSet(); const p = $('cvWin'); p.style.width = p.style.height = ''; show(); $('winBody').scrollTop = 1e9; };
-  function begin() { const lab = (id, k, t, f) => { const b = $(id); b.append(icon(k), t); b.onclick = f; }; lab('winSize', 'panel', 'Bigger', () => size(!set.winBig)); lab('winX', 'x', 'Close', () => hide(true)); $('winBack').onclick = () => hide(false); }
-  return { open, back, hide, size, begin, get on() { return on(); } };
+  const hide = v => { shut = v ? which() : -1; force = !v; show(); if (!v) $('winBody').scrollTop = 1e9; }, size = big => { want = big; shut = -1; show(); $('winBody').scrollTop = 1e9; };
+  const scroll = d => { const b = $('winBody'); b.scrollBy({ top: d * b.clientHeight * .8, behavior: 'smooth' }); };
+  return { task, open, back, hide, size, scroll, get on() { return on(); } };
 })();
-if (typeof $ === 'function') Win.begin();
