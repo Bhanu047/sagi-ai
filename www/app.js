@@ -376,11 +376,11 @@ const HALF=/(?:\b(?:is|are|and|or|but|to|the|an?|for|with|because|of|my|your|whi
 const BYE=/^(ok(ay)?[,. ]+|thank(s| you)[,. ]+|no[,. ]+)*(bye|bye[ -]?bye|good ?bye|stop|stop listening|end|end (the )?conversation|that'?s all|good night)([,. ]+(sagi|bye|now|for now|thanks|thank you))*[.! ]*$/i;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),busy=()=>job||player.on||queue.length||synth?.speaking||synth?.pending;
 function cvShow(s,t){const c=$('cv');c.dataset.s=s;if(t)$('cvState').textContent=t;$('cvTap').textContent=s==='listen'?'Done talking':'Interrupt';$('cvHint').textContent=s==='speak'?'Say "Sagi" or "stop" to interrupt':'Say "Bye Sagi" to finish';$('cvTap').style.visibility=s==='listen'||busy()?'visible':'hidden'}
-async function converse(first){
+async function converse(first,tell){
  if(conv||rec)return;if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job)return toast('Wait for Sagi to finish, or press Stop.');
- const me=conv={tell:''},live=()=>conv===me;hush();$('cvYou').textContent=$('cvSagi').textContent='';$('cv').showModal();Win.open();Wake.guard(me);let quiet=0;
+ const me=conv={tell:tell||''},live=()=>conv===me;hush();$('cvYou').textContent=$('cvSagi').textContent='';$('cv').showModal();Win.open();Wake.guard(me);let quiet=0;
  while(live()){
-  if(me.tell){const t=me.tell;me.tell='';cvShow('speak','Reminder');$('cvYou').textContent='';$('cvSagi').textContent=t;say(t);await wait(200);while(live()&&busy())await wait(100);if(!live())break}
+  if(me.tell){const t=me.tell;me.tell='';cvShow('speak',tell?'Good morning':'Reminder');tell='';$('cvYou').textContent='';$('cvSagi').textContent=t;say(t);await wait(200);while(live()&&busy())await wait(100);if(!live())break}
   cvShow('think','Starting...');let r;if(first){send(first,true);first=null;r='sent'}else r=await listen();if(!live())break;
   if(r==='error'||r===undefined)break;
   if(r==='bye'){cvShow('speak','Goodbye');const t='Bye'+(set.name?' '+set.name:'')+'. Talk to you soon.';$('cvSagi').textContent=t;say(t);await wait(300);while(live()&&busy())await wait(120);break}

@@ -160,6 +160,8 @@
 <dialog id="pDaily" class="sheet" aria-labelledby="dailyT">
   <div class="dhead"><h2 id="dailyT">Daily jobs</h2><button id="closeDaily" class="ib" data-i="x" aria-label="Close"></button></div>
   <p class="hint">Sagi does these by itself, at the time you choose. The computer must be on, with Sagi open or waiting near the clock.</p>
+  <section id="mc"><label class="sw"><span><b>Morning call</b><br><small>Sagi speaks first: weather, calendar, reminders and email</small></span><input type="checkbox" id="mcOn"></label>
+    <div id="mcMore"><div class="two"><label class="f">Time<input id="mcAt" type="time" value="08:00"></label><label class="f">Days<select id="mcDays"><option value="all">Every day</option><option value="work">Monday to Friday</option><option value="end">Weekends</option></select></label></div><button id="mcTry" class="quiet" style="margin-top:12px">Try it now</button></div></section>
   <ul id="dailyList" class="rows"></ul>
   <p id="noDaily" class="hint">Nothing yet. Pick an idea or write your own.</p>
   <section>
@@ -254,6 +256,7 @@
 <script src="/cal.js"></script>
 <script src="/act.js"></script>
 <script src="/life.js"></script>
+<script src="/morning.js"></script>
 <script src="/daily.js"></script>
 <script src="/apply.js"></script>
 <script src="/library.js"></script>

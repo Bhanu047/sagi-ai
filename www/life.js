@@ -135,5 +135,7 @@ const Life = (() => {
     const w = window.chrome?.webview; $('trayRow').hidden = !w; const tell = () => w?.postMessage('stay:' + (set.tray ? 1 : 0)); $('tray').checked = !!set.tray; tell();
     $('tray').onchange = e => { set.tray = e.target.checked; saveSet(); tell(); More.startup?.(); if (set.tray) toast('When you close Sagi, she waits near the clock'); };
   }
-  return { begin, first, openCal, openNum, range, old, tray: on => { if (!window.chrome?.webview || set.tray === on) return; set.tray = on; saveSet(); $('tray').checked = on; window.chrome.webview.postMessage('stay:' + (on ? 1 : 0)); }, get on() { return hasCal; }, set on(v) { hasCal = v; } };
+  // What is still to come today, or null without a calendar.
+  const today = async sig => { if (!hasCal) return null; const r = range('today', 1); return Cal.between(await events(sig), Math.max(+r.from, Date.now() - 36e5), +r.to); };
+  return { today, begin, first, openCal, openNum, range, old, tray: on => { if (!window.chrome?.webview || set.tray === on) return; set.tray = on; saveSet(); $('tray').checked = on; window.chrome.webview.postMessage('stay:' + (on ? 1 : 0)); }, get on() { return hasCal; }, set on(v) { hasCal = v; } };
 })();

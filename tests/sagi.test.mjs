@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  vm.createContext(box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); vm.runInContext(read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -346,4 +346,14 @@ test('pictures are opened by saying it', () => {
   const S = pics => vm.runInNewContext(read('see.js') + ';See', { Act: { T: {}, kit: { str: x => x } }, cur: { m: [{ pics }] }, More: load().More }), See = S([1, 2, 3]), a = t => { const r = See.match(t, t); return r && r.args.action + (r.args.number || ''); };
   for (const [t, w] of [['open the first picture', 'open1'], ['show me the second one', 'open2'], ['open picture three', 'open3'], ['let me see the last one', 'open3'], ['show me more pictures', 'more'], ['next set', 'more'], ['save the first one', 'save1']]) assert.equal(a(t), w, t);
   for (const t of ['next', 'close it', 'open the door', 'show me the first chapter', 'more']) assert.equal(a(t), null, t); assert.equal(S(undefined).match('open the first picture', ''), null);
+});
+test('the morning call is set by saying it', () => {
+  const all = [0, 1, 2, 3, 4, 5, 6], work = [1, 2, 3, 4, 5];
+  for (const [t, h, mi, days] of [['Morning call at 7:30', 7, 30, all], ['call me every morning at 8', 8, 0, all], ['set a morning call for 6', 6, 0, all], ['Give me a morning call at 7 on weekdays', 7, 0, work], ['call me every weekday at 8 am', 8, 0, work], ['turn on the morning call', 8, 0, all], ['change my morning call to 9', 9, 0, all], ['morning call at half past six', 6, 30, all], ['daily briefing at 7 am', 7, 0, all]]) { const b = load(), r = b.More.local(t); assert.match(r || '', /I will call you/, t + ' => ' + r); assert.deepEqual([b.set.call.h, b.set.call.mi, b.set.call.days.join()], [h, mi, days.join()], t); assert.equal(b.set.call.off, false); }
+  const b = load(); b.More.local('morning call at 7 on weekdays'); assert.match(b.More.local('when is my morning call'), /Monday to Friday at 7 AM/); b.More.local('change the morning call to 7:45'); assert.equal(b.set.call.days.length, 5); assert.match(b.More.local('turn off the morning call'), /No more/); assert.equal(b.set.call.off, true);
+  for (const t of ['remind me every morning at 8 to call mom', 'wake me up every morning at 7', 'call mom', 'what is a morning call', 'read me the news every morning']) { const x = load(); x.More.local(t); assert.equal(x.set.call, undefined, t); }
+  const { Morning: M } = load(), c = { h: 8, mi: 0, days: work, off: false, last: '' }, at = (d, h, m) => new Date(2026, 11, d, h, m);
+  assert.equal(M.due(c, at(24, 7, 59)), false); assert.equal(M.due(c, at(24, 8, 0)), true); assert.equal(M.due(c, at(24, 10, 59)), true); assert.equal(M.due(c, at(24, 11, 5)), false); assert.equal(M.due(c, at(26, 8, 0)), false); assert.equal(M.due({ ...c, last: '2026-12-24' }, at(24, 8, 5)), false); assert.equal(M.due({ ...c, off: true }, at(24, 8, 5)), false);
+  assert.equal(M.weather('Weather for Dallas\nNow: 31.4 \u00b0F, feels like 25 \u00b0F, clear sky, wind 5 mph\nThursday, Dec 24: rain, high 50.2 \u00b0F, low 30 \u00b0F, chance of rain or snow 60%'), 'It is 31 degrees outside, clear sky. Today goes up to 50, with a 60 percent chance of rain or snow. Take an umbrella.');
+  assert.equal(M.mail(['3 unread from the last 2 days. The newest:\nid 1-inbox-9 | From: "Asha Rao" <asha@x.com> | Dinner on Friday\nid 1-inbox-8 | From: Shop <newsletter@shop.com> | Sale']), 'You have 3 new emails. From people: Asha Rao, about "Dinner on Friday".'); assert.equal(M.mail(['No new unread email.']), 'No new email.');
 });
