@@ -79,6 +79,15 @@ func load() error {
 			"SherpaOnnxCreateOfflineTts":                                &newMouth,
 			"SherpaOnnxOfflineTtsGenerate":                              &generate,
 			"SherpaOnnxDestroyOfflineTtsGeneratedAudio":                 &freeAudio,
+			"SherpaOnnxCreateSpeakerEmbeddingExtractor":                 &newWho,
+			"SherpaOnnxSpeakerEmbeddingExtractorDim":                    &whoSize,
+			"SherpaOnnxSpeakerEmbeddingExtractorCreateStream":           &whoLine,
+			"SherpaOnnxOnlineStreamAcceptWaveform":                      &lineTake,
+			"SherpaOnnxOnlineStreamInputFinished":                       &lineEnd,
+			"SherpaOnnxDestroyOnlineStream":                             &freeLine,
+			"SherpaOnnxSpeakerEmbeddingExtractorIsReady":                &whoReady,
+			"SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding":       &whoIs,
+			"SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding":       &freeWhoIs,
 		} {
 			purego.RegisterLibFunc(fn, lib, name)
 		}

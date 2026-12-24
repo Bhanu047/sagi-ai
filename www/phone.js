@@ -82,5 +82,5 @@ const Phone = (() => {
     $('phoneNew').onclick = async () => { set.phone = key(); saveSet(); await turn(true).catch(e => toast(e.message)); toast('New code. Phones with the old code are out'); };
     if (set.phoneOn && set.phone) turn(true).catch(() => {});
   }
-  return { begin, qr };
+  return { begin, qr, rep };
 })();

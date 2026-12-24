@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -377,4 +377,31 @@ test('live translator orders', () => {
   const box = { TNAME: { en: 'English', te: 'Telugu', hi: 'Hindi', es: 'Spanish', fr: 'French', ja: 'Japanese' }, isIndian: l => /^(te|hi)$/.test(l), mine: () => 'en', KIN: {}, conv: null, spoke: 'en', letters: t => /[\u0C00-\u0C7F]/.test(t) ? 'te' : /[\u0900-\u097F]/.test(t) ? 'hi' : '', plainEnglish: t => /\b(?:the|is|you)\b/i.test(t) }; box.kin = box.letters; vm.createContext(box); vm.runInContext(read('interpret.js') + ';globalThis.I = Interpret', box);
   const pair = t => { const p = box.I.pair(t); return Array.isArray(p) ? p.join() : p; }; for (const [t, w] of [['translate between English and Spanish', 'en,es'], ['Be my translator for Telugu', 'en,te'], ['translate for us from hindi to english', 'hi,en'], ['English Telugu translator', 'en,te'], ['start translator', 'ask'], ['translate this to Spanish', null], ['how do you say hello in French', null], ['open google translator', null]]) assert.equal(pair(t), w, t);
   assert.equal(box.I.heard('\u0C28\u0C3E\u0C15\u0C41', ['en', 'te']), 'te'); assert.equal(box.I.heard('where is the bank', ['es', 'en']), 'en'); box.spoke = 'es'; vm.runInContext('spoke="es"', box); assert.equal(box.I.heard('gracias', ['en', 'es']), 'es');
+});
+test('a bill or a date without a day asks for it, and the next words complete it', () => {
+  const b = load(); assert.match(b.More.local('my phone bill is 45 dollars'), /On which day/); assert.match(b.More.local('on the 12th'), /Saved: phone, \$45, every month on the 12th/); assert.match(b.More.local('my driving license expires next month'), /On which date/); assert.match(b.More.local('january 20'), /your driving license ends on January 20/);
+  assert.match(b.More.local('I spent 20 on lunch'), /\$20 for lunch/); assert.match(b.More.local('did I pay the phone bill'), /did not tell me/); assert.match(b.More.local('remove phone'), /removed phone/); assert.equal(load().More.local('remove phone'), null); assert.equal(load().More.local('on the 12th'), null);
+});
+test('the logic for the phone loads without a page', async () => {
+  const { execFileSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), box = {}; vm.createContext(box); vm.runInContext(execFileSync(process.execPath, [fileURLToPath(new URL('phone-logic.mjs', import.meta.url))], { encoding: 'utf8' }), box);
+  const say = t => JSON.parse(box.sagiLocal(t, '{}')).r; assert.match(say('remind me every day at 8 to take my vitamins'), /every day at 8 AM/); assert.match(say('call me every morning at 7'), /Tap it/); assert.equal(say('start meeting notes'), ''); assert.equal(box.sagiPair('translate between English and Spanish', 'en'), 'en,es');
+});
+test('a backup brings back bills and spending, and skips broken ones', () => {
+  const b = load(); b.More.local('my rent is 1450 dollars on the 1st'); b.More.local('my passport ends in march 2029'); b.More.local('I spent 40 dollars on food'); const s = JSON.parse(JSON.stringify(b.set)); s.bills.push({ kind: 'bill', name: 'x' }, null, { kind: 'bad', name: 'y', day: 3 }); s.spent.push({ t: 1 });
+  const c = load(); c.Bills.restore(s); c.Bills.restore(s); assert.equal(c.set.bills.map(x => x.name).join(), 'rent,passport'); assert.equal(c.set.spent.length, 1); assert.match(c.More.local('what bills are due'), /\$1,450/); assert.ok(c.set.tasks.some(t => t.bill)); load().Bills.restore({});
+});
+test('Sagi speaks up: meetings and awaited emails', () => {
+  const b = load(), say = t => b.More.local(t); assert.match(say('Tell me when Raj emails me'), /when Raj sends an email/); assert.match(say('let me know if I get an email from Asha Rao'), /Asha Rao/); assert.match(say('tell me about important emails'), /important/); assert.match(say('warn me 15 minutes before meetings'), /15 minutes before/); assert.match(say('remind me half an hour before every meeting'), /30 minutes/); assert.match(say('who do you watch for'), /Raj and Asha Rao send an email.*important.*30 minutes/);
+  const box = 'id 1-inbox-9 | From: Raj Kumar <raj@x.com> | Dinner\nid 1-inbox-8 | From: Shop <news@shop.com> | URGENT sale today\nid 1-inbox-7 | From: HR Lee <lee@corp.com> | Interview tomorrow\nid 1-inbox-3 | From: Raj Kumar <raj@x.com> | Old', a = b.set.alert;
+  assert.equal(b.Alert.mails(box, 0, a).say.length, 0); const r = b.Alert.mails(box, 5, a); assert.equal(r.top, 9); assert.equal(r.say.join(' '), 'Raj Kumar sent you an email: Dinner. It looks important. HR Lee sent you an email: Interview tomorrow.');
+  assert.match(say('stop telling me about Raj'), /no longer watch for emails from Raj/); assert.equal(b.Alert.mails(box, 5, a).say.length, 1);
+  const now = Date.now(), ev = [{ title: 'Standup', start: new Date(now + 9 * 6e4), place: 'https://zoom.us/j/1' }, { title: 'Dentist', start: new Date(now + 28 * 6e4), place: '12 Main St, Dallas' }, { title: 'Later', start: new Date(now + 50 * 6e4), place: '' }, { title: 'Holiday', day: true, start: new Date(now), place: '' }]; a.before = 10;
+  const m = b.Alert.meetings(ev, a, now); assert.equal(m.map(x => x[1]).join(' '), 'In 9 minutes: Standup. In 28 minutes: Dentist, at 12 Main St. Time to go.'); a.told.push(m[0][0], m[1][0]); assert.equal(b.Alert.meetings(ev, a, now).length, 0);
+  for (const t of ['tell me when the bus comes', 'tell me when it rains', 'tell me about emails', 'remind me before 5 to call Mom', 'let me know if you are ready', 'tell me about Raj']) assert.equal(b.Alert.order(t), null, t);
+});
+test('Sagi knows the voice of the owner', async () => {
+  const b = load(), V = (a, z = 0) => Array.from({ length: 60 }, (_, i) => i < 30 ? a : z).join(); let voice = V(1, .1); b.converse = () => {}; b.toast = () => {}; b.fetch = async p => ({ ok: true, text: async () => p === '/who' ? voice : 'ready' }); b.conv = {}; b.set.name = 'Bhanu'; const long = { byteLength: 32000 * 3 };
+  assert.equal(b.Me.blocks('read_email'), false); assert.match(b.More.local('learn my voice'), /four sentences/); await new Promise(r => setTimeout(r, 5)); for (let i = 0; i < 4; i++) { await b.Me.hear(long); var r = b.More.local('some words here'); } assert.match(r, /I know your voice now/); assert.equal(b.set.me.length, 60);
+  await b.Me.hear(long); assert.equal(b.Me.blocks('read_email'), false); voice = V(0, 1); await b.Me.hear(long); assert.equal(b.Me.blocks('read_email'), true); assert.equal(b.Me.blocks('web_search'), false); assert.match(b.More.local('what bills are due'), /did not sound like you/); assert.match(b.More.local('forget my voice'), /did not sound like you/);
+  b.conv = null; assert.equal(b.Me.blocks('read_email'), false); assert.match(b.More.local('forget my voice'), /I forgot your voice/); assert.equal(b.set.me, undefined); assert.equal(b.Me.order('learn my lesson'), null);
 });

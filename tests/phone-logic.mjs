@@ -9,7 +9,7 @@ const setTimeout = () => 0, clearTimeout = () => {}, setInterval = () => 0, elem
 const $ = () => element, el = () => element, saveSet = () => true, toast = () => {}, fetch = () => new Promise(() => {}), matchMedia = () => ({ matches: false }), document = { querySelectorAll: () => [], documentElement: { dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, style: {} }, body: { classList: { toggle() {}, add() {}, remove() {} } } };
 let conv = null, rec = null, cur = null, job = null, count = 0; const fid = () => 'b' + Date.now().toString(36) + (count++).toString(36) + 'phone';
 const TNAME = Object.assign(${names}, { kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', mr: 'Marathi' }), isIndian = () => false, mine = () => set.own || 'en';
-const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} };
+const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} }, Alert = { order: () => null }, Me = { order: () => null, blocks: () => false };
 ${read('interpret.js')}
 ${read('bills.js')}
 ${read('morning.js')}
