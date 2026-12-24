@@ -3,7 +3,7 @@ param([switch]$NoWindow, [switch]$Background, [switch]$FromApp, [int]$IdleSecond
 $ErrorActionPreference = 'Stop'
 $url  = 'http://localhost:8765/'
 $www  = Join-Path $PSScriptRoot 'www'
-$types = @{ '.html'='text/html; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml'; '.woff2'='font/woff2'; '.mjs'='text/javascript; charset=utf-8'; '.wasm'='application/wasm' }
+$types = @{ '.html'='text/html; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.png'='image/png'; '.webp'='image/webp'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml'; '.woff2'='font/woff2'; '.mjs'='text/javascript; charset=utf-8'; '.wasm'='application/wasm' }
 
 function Open-Sagi {
   if ($NoWindow -or $Background -or $FromApp) { return }

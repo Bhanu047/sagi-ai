@@ -17,7 +17,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Chat, with saved and searchable chats
 - Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
-- Understand many accents, and speak and listen in English, Telugu and Hindi. Sagi also understands Tamil and Spanish
+- Understand many accents and many languages. Sagi finds out by herself which language you speak, and answers in it
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
 - Remember notes about you, and ask before saving new ones
 - Keep a to-do list and show reminders

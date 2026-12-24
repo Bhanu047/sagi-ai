@@ -65,7 +65,7 @@ const Quick = (() => {
   function begin() {
     const w = window.chrome?.webview; $('keyRow').hidden = !w; const tell = () => w?.postMessage('key:' + (set.key === false ? 0 : 1)); $('key').checked = set.key !== false; $('key').onchange = e => { set.key = e.target.checked; saveSet(); tell(); }; tell();
     $('keyName').textContent = MAC ? 'Control + Option + S' : 'Ctrl + Alt + S'; $('closeQuick').onclick = () => $('pQuick').close(); $('pQuick').addEventListener('close', () => ctl?.abort());
-    document.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => go(b.dataset.q); }); $('qLang').value = set.qLang || 'Telugu'; $('qLang').onchange = e => { set.qLang = e.target.value; saveSet(); };
+    document.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => go(b.dataset.q); }); for (const id of ['qLang', 'wLang']) $(id).replaceChildren(...Object.values(TNAME).sort().map(n => el('option', '', n))); const mother = TNAME[set.near] || TNAME[navigator.language.slice(0, 2)], first = mother && mother !== 'English' ? mother : 'Spanish'; $('wLang').value = first; $('qLang').value = set.qLang || first; $('qLang').onchange = e => { set.qLang = e.target.value; saveSet(); };
     $('qCopy').onclick = () => navigator.clipboard.writeText(out).then(() => { toast('Copied'); $('pQuick').close(); }, () => toast('Could not copy'));
     $('qBack').onclick = () => { $('pQuick').close(); w?.postMessage('paste:' + out); }; $('qAsk').onclick = () => { const t = $('qIn').value.trim(); $('pQuick').close(); Act.start('\n\n' + t); $('box').setSelectionRange(0, 0); };
   }

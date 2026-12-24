@@ -36,7 +36,7 @@ var (
 	idleFor    = flag.Duration("idle", 15*time.Minute, "stop after this long with no open window")
 	last       atomic.Int64
 	fileName   = regexp.MustCompile(`^/[A-Za-z0-9_-]+\.[a-z0-9]+$`)
-	types      = map[string]string{".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8"}
+	types      = map[string]string{".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8"}
 )
 
 func exists(p string) bool   { _, err := os.Stat(p); return err == nil }
