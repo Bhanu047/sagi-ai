@@ -144,7 +144,7 @@ class SagiWindow : Form {
     Size = new Size(Math.Min((int)(1200 * k), area.Width - 40), Math.Min((int)(840 * k), area.Height - 40));
     MinimumSize = new Size((int)(420 * k), (int)(520 * k));
     try { Icon = new Icon(Path.Combine(Program.Folder, "sagi.ico")); } catch { }
-    waiting = new Splash(BackColor, ink);
+    waiting = new Splash();
     view.DefaultBackgroundColor = BackColor;
     tray.Icon = Icon ?? SystemIcons.Application; tray.Text = "Sagi AI is ready";
     ContextMenu menu = new ContextMenu();
@@ -156,7 +156,7 @@ class SagiWindow : Form {
     awake.Interval = 240000; awake.Tick += delegate { ThreadPool.QueueUserWorkItem(delegate { Program.HelperReady(); }); };
     if (hiddenStart) { Opacity = 0; ShowInTaskbar = false; }
     caption = new Caption(this);
-    caption.Paint(BackColor, ink);
+    caption.Paint(Color.FromArgb(0x10, 0x13, 0x36), Color.FromArgb(0xf5, 0xf3, 0xea)); after = delegate { caption.Paint(BackColor, ink); };
     Controls.Add(caption); Controls.Add(waiting); Controls.Add(view);
     caption.BringToFront();
     // Draw the window first. Starting everything takes a moment, and an unpainted window looks black.
@@ -202,20 +202,22 @@ class SagiWindow : Form {
 
   // The page says which color is behind the window buttons.
   // Not "waiting.Visible": that is also false while the whole window is hidden near the clock.
-  bool revealed;
-  void Reveal() { if (revealed) return; revealed = true; waiting.Visible = false; Fit(); view.Focus(); }
+  bool revealed; Action after; // the colors of the window buttons, once the welcome is gone
+  void Reveal() { if (revealed) return; revealed = true; waiting.Visible = false; if (after != null) after(); Fit(); view.Focus(); }
   void Message(string m) {
     if (m == "ready") { Reveal(); return; }
     if (m == "front") { Front(); return; }
     if (m == "key:1" || m == "key:0") { QuickKey(m == "key:1"); return; }
     if (m != null && m.StartsWith("paste:")) { PutBack(m.Substring(6)); return; }
+    if (m != null && m.StartsWith("name:")) { Splash.Keep(m.Substring(5)); return; }
     if (m == "away") { if (Visible && Opacity > 0) WindowState = FormWindowState.Minimized; return; }
     if (m == "stay:1" || m == "stay:0") { stay = m == "stay:1"; tray.Visible = stay; awake.Enabled = stay; if (hiddenStart) { hiddenStart = false; if (stay) Hide(); else Front(); } return; }
     if (m == null || !m.StartsWith("bar:")) return;
     string[] p = m.Substring(4).Split(',');
-    try { caption.Paint(ColorTranslator.FromHtml(p[0]), ColorTranslator.FromHtml(p[1])); BackColor = caption.BackColor; } catch { return; }
+    Color back, ink; try { back = ColorTranslator.FromHtml(p[0]); ink = ColorTranslator.FromHtml(p[1]); } catch { return; }
+    BackColor = back; if (revealed) caption.Paint(back, ink); else after = delegate { caption.Paint(back, ink); };
     if (p.Length == 3) try { File.WriteAllText(LookFile, p[0] + "," + p[1]); } catch { }
-    int dark = caption.BackColor.GetBrightness() < 0.5f ? 1 : 0;
+    int dark = back.GetBrightness() < 0.5f ? 1 : 0;
     DwmSetWindowAttribute(Handle, 20, ref dark, 4);
   }
 
@@ -263,22 +265,32 @@ class SagiWindow : Form {
   }
 }
 
-// What you see while Sagi starts: the logo on Sagi's own background.
+// The welcome while Sagi starts: a night sky, the logo and a greeting with the owner's name.
 class Splash : Control {
-  readonly Image logo;
-  public Splash(Color back, Color ink) {
+  static readonly Color Night = Color.FromArgb(0x12, 0x15, 0x38), Ink = Color.FromArgb(0xf5, 0xf3, 0xea), Gold = Color.FromArgb(0xec, 0xc9, 0x6a);
+  static string NameFile { get { return Path.Combine(Program.Folder, "window-data\\name.txt"); } }
+  readonly Image logo; readonly string hello; readonly System.Windows.Forms.Timer beat = new System.Windows.Forms.Timer(); int step;
+  public static void Keep(string name) { try { File.WriteAllText(NameFile, name); } catch { } }
+  public Splash() {
     SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-    BackColor = back; ForeColor = ink; Text = "Waking up...";
-    Font = new Font("Segoe UI", 12f);
+    BackColor = Night; ForeColor = Ink; Text = "";
+    string name = ""; try { name = File.ReadAllText(NameFile).Trim(); } catch { }
+    int h = DateTime.Now.Hour; hello = (name == "" ? "Welcome" : (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + ", " + name);
     try { logo = Image.FromFile(Path.Combine(Program.Folder, "www\\icon.png")); } catch { }
+    beat.Interval = 60; beat.Tick += delegate { if (!Visible) { beat.Stop(); return; } step++; float k = DeviceDpi / 96f; Invalidate(new Rectangle(Width / 2 - (int)(60 * k), Height / 2 + (int)(120 * k), (int)(120 * k), (int)(40 * k))); }; beat.Start();
   }
   protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
   protected override void OnPaint(PaintEventArgs e) {
-    Graphics g = e.Graphics;
-    g.Clear(BackColor);
-    int s = (int)(112 * DeviceDpi / 96f), x = (Width - s) / 2, y = Height / 2 - s;
-    if (logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, x, y, s, s); }
-    TextRenderer.DrawText(g, Text, Font, new Rectangle(0, y + s + s / 5, Width, s), Color.FromArgb((ForeColor.R + BackColor.R) / 2, (ForeColor.G + BackColor.G) / 2, (ForeColor.B + BackColor.B) / 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
+    Graphics g = e.Graphics; float k = DeviceDpi / 96f; if (Width < 2 || Height < 2) return;
+    g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+    using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, Width, Height), Color.FromArgb(0x0d, 0x10, 0x30), Color.FromArgb(0x2a, 0x21, 0x48), 90f)) g.FillRectangle(b, 0, 0, Width, Height);
+    float r = Math.Max(Width, Height) * 0.62f, cx = Width / 2f, cy = Height / 2f - 60 * k;
+    using (GraphicsPath p = new GraphicsPath()) { p.AddEllipse(cx - r, cy - r, r * 2, r * 2); using (PathGradientBrush b = new PathGradientBrush(p)) { b.CenterPoint = new PointF(cx, cy); b.CenterColor = Color.FromArgb(235, 0x47, 0x4e, 0xa8); b.SurroundColors = new[] { Color.FromArgb(0, 0x26, 0x2b, 0x63) }; g.FillPath(b, p); } }
+    int s = (int)(150 * k), x = (Width - s) / 2, y = Height / 2 - (int)(150 * k);
+    if (logo != null) g.DrawImage(logo, x, y, s, s);
+    using (Font big = new Font("Georgia", 25f)) TextRenderer.DrawText(g, hello, big, new Rectangle(0, y + s + (int)(22 * k), Width, (int)(60 * k)), Ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+    if (Text != "") { using (Font f = new Font("Segoe UI", 12f)) TextRenderer.DrawText(g, Text, f, new Rectangle(0, y + s + (int)(86 * k), Width, (int)(120 * k)), Color.FromArgb(0xc5, 0xc8, 0xe6), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak); return; }
+    for (int i = 0; i < 3; i++) { double a = 0.35 + 0.65 * Math.Max(0, Math.Sin((step - i * 4) * 0.22)); float d = 8 * k; using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * a), Gold))) g.FillEllipse(b, cx + (i - 1) * 22 * k - d / 2, Height / 2f + 134 * k, d, d); }
   }
 }
 

@@ -223,7 +223,9 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 		if pure >= 0.9 && (ind || top == near) || !real && (ind && all >= 0.5 || all >= 0.6 || near != "" && k <= 0.5 && all >= 0.3) {
 			to := "hi"
 			switch {
-			case few && near != "":
+			// Long old Telugu words look like Malayalam. The owner's own language wins, unless the sound and the letters
+			// both say another one.
+			case near != "" && (few || l != top || pure < 0.9 || in(" te kn ml ", near) && in(" te kn ml ", top)):
 				to = near
 			case !few || l == top:
 				to = top

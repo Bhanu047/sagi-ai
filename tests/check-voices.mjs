@@ -33,7 +33,7 @@ for (const k of ['en', 'te', 'tl']) {
 await talk('after', { en: .15, hi: .4, te: .4 });
 await talk('again', { en: .15, te: .4 });
 // Sagi follows the speaker: the language changes with every sentence, and nobody tells her which one it is.
-const auto = [['en', 2, 'What should I cook for dinner tonight?'], ['te', 2, 'నమస్కారం, ఈ రోజు వాతావరణం చాలా బాగుంది.'], ['en', 31, 'Set a reminder in one minute to drink some water.'], ['te', 2, 'నాకు ఒక పాట పెట్టు.'], ['te', 2, 'మీ పేరు ఏమిటి?'], ['en', 32, 'Can you speak?'], ['te', 2, 'రేపు ఉదయం నాకు గుర్తు చేయి.'], ['en', 2, 'Open Brave browser.']]; let good = 0;
+const auto = [['te', 2, 'అటజని కాంచె భూమిసురుడంబర చుంబి శిరస్సరజ్ఝరీ పటల ముహుర్ముహుర్లుఠ దభంగ తరంగ మృదంగ నిస్వన స్ఫుట నటనానుకూల పరిఫుల్ల కలాప కలాపిజాలమున్'], ['en', 2, 'What should I cook for dinner tonight?'], ['te', 2, 'నమస్కారం, ఈ రోజు వాతావరణం చాలా బాగుంది.'], ['en', 31, 'Set a reminder in one minute to drink some water.'], ['te', 2, 'నాకు ఒక పాట పెట్టు.'], ['te', 2, 'మీ పేరు ఏమిటి?'], ['en', 32, 'Can you speak?'], ['te', 2, 'రేపు ఉదయం నాకు గుర్తు చేయి.'], ['en', 2, 'Open Brave browser.']]; let good = 0;
 await go('/hear?lang=');
 for (const [lang, sid, text] of auto) {
   const b = await (await go(`/tts?sid=${sid}&speed=95&lang=${lang}`, text)).arrayBuffer(), t = Date.now(), h = await go('/stt?lang=&near=te', slow(b)), words = await h.text(), got = h.headers.get('x-sagi-lang'); good += got === lang;

@@ -218,7 +218,7 @@ test('from a long file, the part that answers the question is chosen', () => {
 });
 
 test('misheard words are put right', () => {
-  const h = { 'Shut a reminder in one minute': 'Set a reminder in one minute', 'said he reminded in one minute': 'Set a reminder in one minute', 'may krishna maya on you too': 'Play krishna maya on YouTube', 'Can you speak in telugo?': 'Can you speak in Telugu?', 'open bray browser': 'open Brave browser', 'said the weather is nice': 'said the weather is nice', 'Shut the door': 'Shut the door', 'the song I like': 'the song I like' };
+  const h = { 'Shut a reminder in one minute': 'Set a reminder in one minute', 'said he reminded in one minute': 'Set a reminder in one minute', 'may krishna maya on you too': 'Play krishna maya on YouTube', 'Can you speak in telugo?': 'Can you speak in Telugu?', 'open bray browser': 'open Brave browser', 'said the weather is nice': 'said the weather is nice', 'Shut the door': 'Shut the door', 'the song I like': 'the song I like', 'Can you speak in Telegram?': 'Can you speak in Telugu?', 'Send a message to Ravi in Telegram': 'Send a message to Ravi in Telegram', 'say hi to Ravi, send it in Telegram': 'say hi to Ravi, send it in Telegram' };
   for (const [a, b] of Object.entries(h)) assert.equal(Act.heard(a), b);
   assert.equal(Act.decide('Yes, okay, say it.'), true);
 });
@@ -258,6 +258,18 @@ test('unfinished sentences wait for the rest', () => {
   const HALF = vm.runInNewContext(read('app.js').match(/const HALF=(\/.*\/i);/)[1]);
   for (const t of ['So my current question is', 'So my next question.', 'I want to compare you with', 'Set a reminder to', 'What is the difference between you and']) assert.ok(HALF.test(t), t);
   for (const t of ['What is this about?', 'Turn it on.', 'What are you waiting for?', 'How are you?', 'I think so.', 'Set a reminder in one minute to drink water.']) assert.ok(!HALF.test(t), t);
+});
+test('poems are heard, notes about tools are not, and "yeah" is not German', () => {
+  const src = read('app.js'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+  const box = vm.createContext({ set: { lang: '' } });
+  vm.runInContext('let spoke="en";const isIndian=l=>/^(?:te|hi|ta|kn|ml)$/.test(l);\n' + cut('const brief=', '\n') + '\n' + cut('const letters=', '\nObject.assign') + '\n' + cut('const VERSE=', '// No English copy') + ';Object.assign(this,{brief,clean,unbox,VERSE});', box);
+  assert.equal(box.brief('Ja.', 'de'), true); assert.equal(box.brief('Ich spreche jetzt deutsch mit dir', 'de'), false); assert.equal(box.brief('సరే', 'te'), false);
+  const poem = 'అటజని కాంచె భూమిసురుడు', f = '```';
+  for (const l of ['text', '']) assert.match(box.unbox('ఇదిగో.\n' + f + l + '\n' + poem + '\n' + f), new RegExp('^ఇదిగో.\n' + poem + '\\n?$'));
+  assert.equal(box.unbox(f + 'python\nprint(1)\n' + f), f + 'python\nprint(1)\n' + f);
+  assert.equal(box.clean('సరే. ( [App: Tool output: Audio playback of the poem] )').trim(), 'సరే.'); assert.equal(box.clean('Okay ( )').trim(), 'Okay'); assert.equal(box.clean('[App Store](https://a.b) f( )'), '[App Store](https://a.b) f( )'); assert.equal(box.clean(f + '\nx = ( )\n' + f), f + '\nx = ( )\n' + f);
+  for (const t of ['ఆ పద్యం చదువు', 'tell me a story', 'एक कहानी सुनाओ']) assert.ok(box.VERSE.test(t)); assert.ok(!box.VERSE.test('write an email to my manager'));
+  for (const t of ['search it', 'వెతుకు', 'Can you search online?']) assert.ok(Act.wants(t), t); assert.ok(!Act.wants('I like research'));
 });
 test('one wrong guess does not change the language of the owner', () => {
   const src = read('app.js'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));

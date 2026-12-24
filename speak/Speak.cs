@@ -156,7 +156,9 @@ public static class SagiSpeak {
       Start("te"); string t = Words(few ? Quiet(wav) : wav); Letters(Text(t), out all, out top, out pure);
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {
-        string to = few && Near != "" ? Near : !few || l == top ? top : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
+        // Long old Telugu words look like Malayalam. The owner's own language wins, unless the sound and the letters both say another one.
+        bool own = Near != "" && (few || l != top || pure < 0.9 || Array.IndexOf(South, Near) >= 0 && Array.IndexOf(South, top) >= 0);
+        string to = own ? Near : !few || l == top ? top : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
         Lang = to; if (to == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); }
         return Turn(t, to);
       }
@@ -168,6 +170,7 @@ public static class SagiSpeak {
     return Words(wav);
   }
   static readonly string[] Indian = "te kn ml si ta hi ur mr pa ne bn as gu or sd sa".Split(' ');
+  static readonly string[] South = { "te", "kn", "ml" };
   static readonly string[] Europe = "es fr de it pt nl pl ru uk cs sk ro hu bg hr sl da sv fi et lv lt mt el".Split(' ');
   static readonly string[] Blocks = "hi bn pa gu or ta te kn ml".Split(' '); // in the order of their letters, from U+0900 on
   static string Text(string json) {
