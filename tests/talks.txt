@@ -157,3 +157,11 @@ what do i need to buy => Eggs
 how many reminders do i have => You have 2 reminders
 what alarms do i have => You have one alarm
 do i have any timers => You have no timers now
+# who made you, in Indian languages
+నిన్ను చేసింది ఎవరు? => భాను వేజండ్ల
+నిన్ను ఎవరు చేశారు? => భాను వేజండ్ల
+నిన్ను ఎవరు తయారు చేశారు => భాను వేజండ్ల
+तुम्हें किसने बनाया? => Bhanu Vejendla
+आपको किसने बनाया है => Bhanu Vejendla
+உன்னை யார் உருவாக்கினார்கள்? => Bhanu Vejendla
+ನಿನ್ನನ್ನು ಯಾರು ಮಾಡಿದರು? => Bhanu Vejendla
