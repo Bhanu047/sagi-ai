@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -389,4 +389,13 @@ test('the logic for the phone loads without a page', async () => {
 test('a backup brings back bills and spending, and skips broken ones', () => {
   const b = load(); b.More.local('my rent is 1450 dollars on the 1st'); b.More.local('my passport ends in march 2029'); b.More.local('I spent 40 dollars on food'); const s = JSON.parse(JSON.stringify(b.set)); s.bills.push({ kind: 'bill', name: 'x' }, null, { kind: 'bad', name: 'y', day: 3 }); s.spent.push({ t: 1 });
   const c = load(); c.Bills.restore(s); c.Bills.restore(s); assert.equal(c.set.bills.map(x => x.name).join(), 'rent,passport'); assert.equal(c.set.spent.length, 1); assert.match(c.More.local('what bills are due'), /\$1,450/); assert.ok(c.set.tasks.some(t => t.bill)); load().Bills.restore({});
+});
+test('Sagi speaks up: meetings and awaited emails', () => {
+  const b = load(), say = t => b.More.local(t); assert.match(say('Tell me when Raj emails me'), /when Raj sends an email/); assert.match(say('let me know if I get an email from Asha Rao'), /Asha Rao/); assert.match(say('tell me about important emails'), /important/); assert.match(say('warn me 15 minutes before meetings'), /15 minutes before/); assert.match(say('remind me half an hour before every meeting'), /30 minutes/); assert.match(say('who do you watch for'), /Raj and Asha Rao send an email.*important.*30 minutes/);
+  const box = 'id 1-inbox-9 | From: Raj Kumar <raj@x.com> | Dinner\nid 1-inbox-8 | From: Shop <news@shop.com> | URGENT sale today\nid 1-inbox-7 | From: HR Lee <lee@corp.com> | Interview tomorrow\nid 1-inbox-3 | From: Raj Kumar <raj@x.com> | Old', a = b.set.alert;
+  assert.equal(b.Alert.mails(box, 0, a).say.length, 0); const r = b.Alert.mails(box, 5, a); assert.equal(r.top, 9); assert.equal(r.say.join(' '), 'Raj Kumar sent you an email: Dinner. It looks important. HR Lee sent you an email: Interview tomorrow.');
+  assert.match(say('stop telling me about Raj'), /no longer watch for emails from Raj/); assert.equal(b.Alert.mails(box, 5, a).say.length, 1);
+  const now = Date.now(), ev = [{ title: 'Standup', start: new Date(now + 9 * 6e4), place: 'https://zoom.us/j/1' }, { title: 'Dentist', start: new Date(now + 28 * 6e4), place: '12 Main St, Dallas' }, { title: 'Later', start: new Date(now + 50 * 6e4), place: '' }, { title: 'Holiday', day: true, start: new Date(now), place: '' }]; a.before = 10;
+  const m = b.Alert.meetings(ev, a, now); assert.equal(m.map(x => x[1]).join(' '), 'In 9 minutes: Standup. In 28 minutes: Dentist, at 12 Main St. Time to go.'); a.told.push(m[0][0], m[1][0]); assert.equal(b.Alert.meetings(ev, a, now).length, 0);
+  for (const t of ['tell me when the bus comes', 'tell me when it rains', 'tell me about emails', 'remind me before 5 to call Mom', 'let me know if you are ready', 'tell me about Raj']) assert.equal(b.Alert.order(t), null, t);
 });
