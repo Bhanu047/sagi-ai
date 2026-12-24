@@ -14,6 +14,7 @@ ${read('interpret.js')}
 ${read('bills.js')}
 ${read('morning.js')}
 ${read('dates.js')}
+${read('handy.js')}
 ${more}
 // What the app calls. Everything goes in and out as text.
 const keep = ['tasks', 'notes', 'bills', 'spent', 'call', 'theme'], start = s => { Object.assign(set, { tasks: [], notes: [], bills: [], spent: [], call: undefined, theme: '' }, JSON.parse(s)); }, end = r => JSON.stringify({ r: r || '', set: Object.fromEntries(keep.map(k => [k, set[k] ?? null])) });
