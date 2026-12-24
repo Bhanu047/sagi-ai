@@ -154,9 +154,13 @@ public static class SagiSpeak {
         if (real && w > 1 && !indian && Near == "") { Lang = l == "en" || !europe ? "en" : l; return p; }
       }
       Start("te"); string t = Words(few ? Quiet(wav) : wav); Letters(Text(t), out all, out top, out pure);
-      // Somebody who mostly speaks Telugu can say a sentence in Hindi, and the other way round. Then the small words tell it.
-      string other = Near == "" ? "" : SpokenWords(Text(t));
-      if (other != "" && other != Near) { Lang = other; if (other == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); } return Turn(t, other); }
+      // "Tamila Pesse": no English words, and the Indian listener wrote Latin letters. The Telugu listener always writes what
+      // it hears, and that shows whether it was an Indian language.
+      if (all < 0.3 && Near != "" && k <= 0.5 && w > 0 && Have("tl")) { Start("tl"); string u = Words(Quiet(wav)); if (SpokenWords(Text(u), Near) != "") { t = u; Letters(Text(t), out all, out top, out pure); } }
+      // Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it: "kya" and
+      // "pesu" are never Telugu.
+      string other = Near == "" ? "" : SpokenWords(Text(t), Near);
+      if (other != "" && (Clear || k < 0.75 && other != Near)) { Lang = other; if (other == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); } return Turn(t, other); }
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {
         // Long old Telugu words look like Malayalam. The owner's own language wins, unless the sound and the letters both say another one.
@@ -203,21 +207,67 @@ public static class SagiSpeak {
   }
   // The letters of these languages stand in the same order, so a sound written in a neighbour's letters can be written in the right ones.
   static string Turn(string t, string to) {
-    int b = 0x900 + 0x80 * Array.IndexOf(Blocks, to); if (to == "ta") return t; StringBuilder o = new StringBuilder();
+    int b = 0x900 + 0x80 * Array.IndexOf(Blocks, to); if (to == "ta") return Tamil(t); StringBuilder o = new StringBuilder();
     foreach (char x in t) { char y = x >= 0x900 && x < 0xD80 && x != 0x964 && x != 0x965 ? (char)(b + (x & 0x7F)) : x; if (y != 0xC3C) o.Append(y); }
     return o.ToString();
   }
-  static readonly string[] SmallWords = { " \u0915\u094d\u092f\u093e \u0915\u094d\u092f\u094b\u0902 \u0939\u0948 \u0939\u0948\u0902 \u0939\u0947 \u0939\u094b \u092e\u0948\u0902 \u092e\u0947\u0902 \u0915\u094b \u0914\u0930 \u0928\u0939\u0940\u0902 \u092e\u0941\u091d\u0947 \u092e\u0947\u0930\u093e \u092e\u0947\u0930\u0947 \u092e\u0947\u0930\u0940 \u0924\u0941\u092e \u0924\u0941\u092e\u094d\u0939\u093e\u0930\u093e \u0924\u0941\u091d\u0947 \u0924\u0947\u0930\u093e \u0924\u0947\u0930\u0947 \u0924\u0947\u0930\u0940 \u0906\u092a \u0906\u092a\u0915\u093e \u092f\u0939 \u092f\u0947 \u0935\u094b \u0935\u0939 \u091c\u094b \u0915\u093f \u0925\u093e \u0925\u0940 \u0925\u0947 \u0939\u0942\u0902 \u0939\u0942\u0901 \u0915\u0930 \u0915\u0930\u0928\u093e \u0915\u0930\u094b \u0915\u0930\u0915\u0947 \u0930\u0939\u093e \u0930\u0939\u0947 \u0930\u0939\u0940 \u091a\u093e\u0939\u093f\u090f \u091a\u093e\u0939\u0924\u093e \u091a\u093e\u0939\u0924\u0940 \u092c\u094b\u0932\u094b \u092c\u0924\u093e\u0913 \u092c\u093e\u0924 \u092a\u0924\u093e \u0915\u0948\u0938\u0947 \u0915\u0948\u0938\u093e \u0915\u0948\u0938\u0940 \u0915\u0939\u093e\u0902 \u0915\u0939\u093e\u0901 \u0915\u094c\u0928 \u0905\u092d\u0940 \u092c\u0939\u0941\u0924 \u0905\u091a\u094d\u091b\u093e \u092e\u093e\u0932\u0942\u092e \u092c\u093e\u0930\u0947 \u0906\u091c \u0938\u0941\u0928\u093e\u0913 \u0939\u092e\u093e\u0930\u093e \u0939\u092e \u092e\u0924 \u092c\u094b\u0932 \u0938\u093e\u0925 \u0932\u093f\u090f ", " \u0c28\u0c47\u0c28\u0c41 \u0c28\u0c41\u0c35\u0c4d\u0c35\u0c41 \u0c2e\u0c40\u0c30\u0c41 \u0c0f\u0c2e\u0c3f \u0c0f\u0c02\u0c1f\u0c3f \u0c0e\u0c32\u0c3e \u0c0e\u0c02\u0c26\u0c41\u0c15\u0c41 \u0c0e\u0c15\u0c4d\u0c15\u0c21 \u0c0e\u0c35\u0c30\u0c41 \u0c15\u0c3e\u0c26\u0c41 \u0c32\u0c47\u0c26\u0c41 \u0c09\u0c02\u0c26\u0c3f \u0c09\u0c28\u0c4d\u0c28\u0c3e\u0c30\u0c41 \u0c09\u0c28\u0c4d\u0c28\u0c3e\u0c35\u0c41 \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c41 \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f \u0c1a\u0c46\u0c2f\u0c4d\u0c2f\u0c3f \u0c1a\u0c47\u0c2f\u0c3f \u0c28\u0c3e\u0c15\u0c41 \u0c28\u0c40\u0c15\u0c41 \u0c28\u0c40 \u0c2e\u0c40 \u0c08\u0c30\u0c4b\u0c1c\u0c41 \u0c30\u0c47\u0c2a\u0c41 \u0c28\u0c3f\u0c28\u0c4d\u0c28 \u0c15\u0c3e\u0c35\u0c3e\u0c32\u0c3f \u0c12\u0c15 \u0c2e\u0c30\u0c3f \u0c05\u0c28\u0c3f \u0c05\u0c26\u0c3f \u0c07\u0c26\u0c3f \u0c17\u0c41\u0c30\u0c3f\u0c02\u0c1a\u0c3f \u0c24\u0c46\u0c32\u0c41\u0c17\u0c41 \u0c24\u0c46\u0c32\u0c41\u0c17\u0c41\u0c32\u0c4b \u0c2a\u0c46\u0c1f\u0c4d\u0c1f\u0c41 \u0c1a\u0c42\u0c21\u0c41 \u0c05\u0c02\u0c1f\u0c47 " };
-  // "hi" or "te" when enough of the words are small everyday words of that language, or "".
-  static string SpokenWords(string t) {
-    int best = 1; string name = "";
-    for (int i = 0; i < 2; i++) {
-      string l = i == 0 ? "hi" : "te", x = Turn(t, l); if (i == 0) x = x.Replace('\u0946', '\u0947').Replace('\u094a', '\u094b');
-      string[] w = x.Split(new[] { ' ', ',', '.', '?', '\u0964' }, StringSplitOptions.RemoveEmptyEntries); int n = 0;
-      foreach (string y in w) if (SmallWords[i].IndexOf(" " + y + " ", StringComparison.Ordinal) >= 0) n++;
-      if (n > best && n >= 0.3 * w.Length) { best = n; name = l; }
+  // The same sound is written differently by each listener. A folded word keeps only what all of them hear: "peesu", "pesa" and
+  // "besu" become one. The letters of all Indian languages stand in the same order, so one table is enough.
+  static readonly string Folds = "00282800000505070709090000000f0f0f00090909151515152838383838281f1f1f1f282424242428282a2a2a2a2e2f3030323232353838383900000000003f3f414100000047474700414141000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", Chillu = "282830323215";
+  static string Fold(string w) {
+    StringBuilder o = new StringBuilder();
+    foreach (char c in w) {
+      if (c < 0x900 || c >= 0xD80) continue;
+      int x = c & 0x7F; x = c >= 0xD7A ? Convert.ToInt32(Chillu.Substring((x - 0x7A) * 2, 2), 16) : Convert.ToInt32(Folds.Substring(x * 2, 2), 16);
+      if (x > 0 && (o.Length == 0 || o[o.Length - 1] != (char)x)) o.Append((char)x);
     }
-    return name;
+    return o.ToString();
+  }
+  static readonly string[] Tongues = { "te", "hi", "ta", "kn", "ml" }, Called = { "\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41", "\u0c39\u0c3f\u0c02\u0c26\u0c3f", "\u0c24\u0c2e\u0c3f\u0c33", "\u0c15\u0c28\u0c21", "\u0c2e\u0c32\u0c2f\u0c3e\u0c33 \u0c2e\u0c32\u0c2f\u0c3e\u0c32 \u0c2e\u0c32\u0c4d\u0c2f\u0c3e\u0c32" };
+  static Dictionary<string, HashSet<string>> small; // for each language; a word that ends with * may go on
+  // Which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own language wins when
+  // it has as many of them.
+  static bool Clear; // beyond doubt: two or more such words, and nearly half of the sentence
+  static string SpokenWords(string t, string near) {
+    if (small == null) {
+      small = new Dictionary<string, HashSet<string>>(); foreach (string l in Tongues) small[l] = new HashSet<string>();
+      string f = Path.Combine(home, "small-words.txt");
+      if (File.Exists(f)) foreach (string line in File.ReadAllLines(f, Encoding.UTF8)) { string[] p = line.Split(' '); if (small.ContainsKey(p[0])) for (int i = 1; i < p.Length; i++) small[p[0]].Add(Fold(p[i]) + (p[i].EndsWith("*") ? "*" : "")); }
+    }
+    List<string> words = new List<string>();
+    foreach (string w in t.Split(' ', ',', '.', '?', '!', '\u0964')) { string k = Fold(w); if (k != "") words.Add(k); }
+    Dictionary<string, int> hits = new Dictionary<string, int>(); Dictionary<string, bool> named = new Dictionary<string, bool>();
+    for (int a = 0; a < Tongues.Length; a++) {
+      string l = Tongues[a]; hits[l] = 0; named[l] = false;
+      foreach (string w in words) {
+        bool ok = small[l].Contains(w);
+        for (int i = 3; !ok && i <= w.Length; i++) ok = small[l].Contains(w.Substring(0, i) + "*");
+        if (ok) hits[l]++;
+        foreach (string c in Called[a].Split(' ')) if (w.StartsWith(Fold(c), StringComparison.Ordinal)) named[l] = true;
+      }
+    }
+    string best = ""; int n = 0;
+    foreach (string l in Tongues) if (hits[l] > n || hits[l] == n && l == near) { best = l; n = hits[l]; }
+    int own = near != "" && hits.ContainsKey(near) ? hits[near] : 0;
+    Clear = n > 1 && n * 5 >= words.Count * 2;
+    return n == 0 || best != near && (own >= n || n * 5 < words.Count || n < 2 && words.Count > 2 && !named[best]) ? "" : best;
+  }
+  // Tamil has fewer letters than its neighbours, so several of theirs become one.
+  static string Tamil(string t) {
+    StringBuilder o = new StringBuilder();
+    for (int i = 0; i < t.Length; i++) {
+      char c = t[i]; if (c < 0x900 || c >= 0xD80 || c == 0x964 || c == 0x965 || c >= 0xB80 && c < 0xC00) { o.Append(c); continue; }
+      int x = c & 0x7F;
+      if (x == 1 || x == 2) { // the nasal sound takes the place of the next letter
+        int n = i + 1 < t.Length ? t[i + 1] & 0x7F : 0;
+        x = n >= 0x15 && n <= 0x18 ? 0x19 : n >= 0x1A && n <= 0x1D ? 0x1E : n >= 0x1F && n <= 0x22 ? 0x23 : n >= 0x24 && n <= 0x27 ? 0x28 : 0x2E;
+        o.Append((char)(0xB80 + x)).Append('\u0bcd'); continue;
+      }
+      if (x == 0x3C || x == 0x0B || x == 0x43) continue;
+      x = x >= 0x15 && x <= 0x18 ? 0x15 : x == 0x1B || x >= 0x36 && x <= 0x38 ? 0x1A : x == 0x1D ? 0x1C : x >= 0x1F && x <= 0x22 ? 0x1F : x >= 0x24 && x <= 0x27 ? 0x24 : x >= 0x2A && x <= 0x2D ? 0x2A : x;
+      o.Append((char)(0xB80 + x));
+    }
+    return o.ToString();
   }
   // Which language is spoken, as two letters. Without a recording it only gets ready.
   static IntPtr ear0;
@@ -271,10 +321,10 @@ public static class SagiSpeak {
     const int size = 448;
     IntPtr c = Marshal.AllocHGlobal(size);
     Marshal.Copy(new byte[size], 0, c, size);
-    if (lang == "te") {
-      Marshal.WriteIntPtr(c, 0, Utf8(Path.Combine(dir, "te.onnx")));
-      Marshal.WriteIntPtr(c, 16, Utf8(Path.Combine(dir, "te-tokens.txt")));
-      Marshal.WriteIntPtr(c, 24, Utf8(Path.Combine(dir, "espeak-ng-data")));
+    if (lang != "en" && lang != "hi") { // a voice of its own, not one of Kokoro's
+      Marshal.WriteIntPtr(c, 0, Utf8(Path.Combine(dir, lang + ".onnx")));
+      Marshal.WriteIntPtr(c, 16, Utf8(Path.Combine(dir, lang + "-tokens.txt")));
+      if (lang != "in") Marshal.WriteIntPtr(c, 24, Utf8(Path.Combine(dir, "espeak-ng-data"))); // that one reads letters, the others need the rules of the language
       PutFloat(c, 32, 0.667f); PutFloat(c, 36, 0.8f); PutFloat(c, 40, 1f);
     } else {
       Marshal.WriteIntPtr(c, 128, Utf8(Path.Combine(dir, "model.onnx")));
@@ -295,10 +345,17 @@ public static class SagiSpeak {
     return made;
   }
 
+  // The voices inside the Indian voice file.
+  static readonly string[] IndianVoice = "te 19 ta 18 kn 8 ml 11 mr 12 bn 2 pa 15 ne 14".Split(' ');
   // Returns a complete WAV file.
   public static byte[] Say(string dir, string voice, string text, int sid, float speed, string lang, int threads) {
     Folder(dir, voice);
-    IntPtr tts = Mouth(dir, lang == "hi" || lang == "te" && Have("te") ? lang : "en", threads);
+    int own = Array.IndexOf(IndianVoice, lang);
+    if (own >= 0 && Have("in") && (lang != "te" || !Have("te"))) { // Telugu has a better voice of its own
+      lang = "in"; sid = int.Parse(IndianVoice[own + 1]); }
+    else if (lang != "en" && lang != "tl" && lang != "in" && Have(lang)) sid = 0;
+    else if (lang != "hi") lang = "en";
+    IntPtr tts = Mouth(dir, lang, threads);
     IntPtr t = Utf8(text);
     IntPtr a = IntPtr.Zero;
     try {
@@ -325,6 +382,40 @@ public static class SagiSpeak {
   const string O = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/";
   const string C = "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/";
   static readonly Dictionary<string, Part[]> extras = new Dictionary<string, Part[]> {
+    // Indian languages (AI4Bharat, CC BY 4.0) and one voice each for more languages of the world (Piper).
+    { "in", new[] {
+      new Part("speak", "in-tokens.txt", "MatiasLin/sherpa-onnx-vits-rasa-13/resolve/b5afd4e991e3bdd6195528de650e2ed219d47506/tokens.txt", 9556, "32ad56b2533484ccd61f8c783cc32b1f90ae06e65469476548c2f832eb6d3a9c"),
+      new Part("speak", "in.onnx", "MatiasLin/sherpa-onnx-vits-rasa-13/resolve/b5afd4e991e3bdd6195528de650e2ed219d47506/model.onnx", 123338635, "4473f8d0b6f738196c1626bbf337cda99b34749b638bb7234c4cb8e1992bf804") } },
+    { "de", new[] {
+      new Part("speak", "de-tokens.txt", "csukuangfj/vits-piper-de_DE-thorsten-medium/resolve/da8bed7888b27d17e1aa8fbd53e6703ab939583a/tokens.txt", 907, "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"),
+      new Part("speak", "de.onnx", "csukuangfj/vits-piper-de_DE-thorsten-medium/resolve/da8bed7888b27d17e1aa8fbd53e6703ab939583a/de_DE-thorsten-medium.onnx", 63201421, "1c305abe13dda2f50a9783da3e7645396833cdf2d09f24fa9a823c91293d65a6") } },
+    { "fr", new[] {
+      new Part("speak", "fr-tokens.txt", "csukuangfj/vits-piper-fr_FR-siwis-medium/resolve/6b956227093bc8f9c05e5549508c4a510e97ef26/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"),
+      new Part("speak", "fr.onnx", "csukuangfj/vits-piper-fr_FR-siwis-medium/resolve/6b956227093bc8f9c05e5549508c4a510e97ef26/fr_FR-siwis-medium.onnx", 63201421, "830f55d861ce7c8a442fd5593890ff5ee50c9d5efd4c4f42d24d537fe46d2d52") } },
+    { "es", new[] {
+      new Part("speak", "es-tokens.txt", "csukuangfj/vits-piper-es_MX-claude-high/resolve/802b53b82c60d3de4f8b965314ac99bbec2499b0/tokens.txt", 940, "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d"),
+      new Part("speak", "es.onnx", "csukuangfj/vits-piper-es_MX-claude-high/resolve/802b53b82c60d3de4f8b965314ac99bbec2499b0/es_MX-claude-high.onnx", 63122441, "f5eceb904655a60141037d957f21e6257efa93b8c8b7b818c0c57396217bcb1c") } },
+    { "pt", new[] {
+      new Part("speak", "pt-tokens.txt", "csukuangfj/vits-piper-pt_BR-faber-medium/resolve/4f385076a8f9d5bc7b4cd9fea4dc77e6e8ca8167/tokens.txt", 907, "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"),
+      new Part("speak", "pt.onnx", "csukuangfj/vits-piper-pt_BR-faber-medium/resolve/4f385076a8f9d5bc7b4cd9fea4dc77e6e8ca8167/pt_BR-faber-medium.onnx", 63201428, "39fb6b580d6d40a3230b7a9d0851d282074537b9694892b5b3cd90ff87c6cbb3") } },
+    { "nl", new[] {
+      new Part("speak", "nl-tokens.txt", "csukuangfj/vits-piper-nl_BE-nathalie-medium/resolve/1356793b677b4effa325817d758902c88d775709/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"),
+      new Part("speak", "nl.onnx", "csukuangfj/vits-piper-nl_BE-nathalie-medium/resolve/1356793b677b4effa325817d758902c88d775709/nl_BE-nathalie-medium.onnx", 63201420, "d6901ce5548dc4ca2d7f42fd5e53647fdd790b5b6a4350aa8b4e24adc3e903dc") } },
+    { "pl", new[] {
+      new Part("speak", "pl-tokens.txt", "csukuangfj/vits-piper-pl_PL-gosia-medium/resolve/bdee685fb766e9f9c97caa75094f9a3d13441521/tokens.txt", 907, "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"),
+      new Part("speak", "pl.onnx", "csukuangfj/vits-piper-pl_PL-gosia-medium/resolve/bdee685fb766e9f9c97caa75094f9a3d13441521/pl_PL-gosia-medium.onnx", 63201421, "6e02e04a26ff2a96fe5780dad58df0d5249177ba96a6bbe1fe2ba5a6714d17e4") } },
+    { "cs", new[] {
+      new Part("speak", "cs-tokens.txt", "csukuangfj/vits-piper-cs_CZ-jirka-medium/resolve/14061e2f0c1b212be50bc32445e77b490c041ef4/tokens.txt", 954, "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a"),
+      new Part("speak", "cs.onnx", "csukuangfj/vits-piper-cs_CZ-jirka-medium/resolve/14061e2f0c1b212be50bc32445e77b490c041ef4/cs_CZ-jirka-medium.onnx", 63201422, "d41a2b0a0d488c5796b8eed3403155ee0556b7642268111f655334df97e918b8") } },
+    { "sv", new[] {
+      new Part("speak", "sv-tokens.txt", "csukuangfj/vits-piper-sv_SE-nst-medium/resolve/04df2eea5794c14b235bb25f35f69bf4f7d5592d/tokens.txt", 763, "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd"),
+      new Part("speak", "sv.onnx", "csukuangfj/vits-piper-sv_SE-nst-medium/resolve/04df2eea5794c14b235bb25f35f69bf4f7d5592d/sv_SE-nst-medium.onnx", 63104654, "61dd6f6a45801fb51117a74cff17957428d7156d747b163fa1fbb9c1df26278d") } },
+    { "ro", new[] {
+      new Part("speak", "ro-tokens.txt", "csukuangfj/vits-piper-ro_RO-mihai-medium/resolve/b7955c4f2151846c863e197689ec2bcb74b1de8d/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"),
+      new Part("speak", "ro.onnx", "csukuangfj/vits-piper-ro_RO-mihai-medium/resolve/b7955c4f2151846c863e197689ec2bcb74b1de8d/ro_RO-mihai-medium.onnx", 63201423, "bbeedb8a14a28a089c5bc47e689dc6053c6190abbd00d591033de0f4ed6eae8b") } },
+    { "vi", new[] {
+      new Part("speak", "vi-tokens.txt", "csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"),
+      new Part("speak", "vi.onnx", "csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/vi_VN-vais1000-medium.onnx", 63201425, "7264e130a2f2e62c2dd586e3790ba054b669f9f72a2bdb2c0d60207136611576") } },
     { "tl", new[] {
       new Part("voice", "tl-tokens.txt", C + "tokens.txt", 2963, "02488cdcc1e893b392b1ba24f47508e7b7c64b117be249a0d09c5d8b65ecdfcb"),
       new Part("voice", "tl-model.int8.onnx", C + "model.int8.onnx", 137563720, "076cce7dfc7103d35776323c29cb13422be914d58018f625c08cbb0471683359") } },
@@ -394,12 +485,20 @@ public static class SagiSpeak {
         f.Seek(0, SeekOrigin.Begin);
         using (SHA256 h = SHA256.Create()) full = BitConverter.ToString(h.ComputeHash(f)).Replace("-", "").ToLowerInvariant() == p.Sum;
         if (full && p.Name == "te.onnx") { byte[] n = Notes(); f.Seek(0, SeekOrigin.End); f.Write(n, 0, n.Length); }
+        if (full && p.Name == "in.onnx") { byte[] n = Calm(); f.Seek(0, SeekOrigin.End); f.Write(n, 0, n.Length); }
       }
       if (full) { File.Move(tmp, to); return; }
       File.Delete(tmp);
     }
     throw new Exception("The download stopped. Check your internet connection and try again.");
   }
+  // The Indian voice wants to know its mood, but the speech engine does not send one. So the mood "talking" (4) is added to
+  // the end of the file as a fixed value.
+  static byte[] Calm() {
+    byte[] n = Encoding.ASCII.GetBytes("emotion_id"), t = Join(new byte[] { 8, 1, 16, 7, 56, 4, 66, (byte)n.Length }, n), g = Join(new byte[] { 42, (byte)t.Length }, t);
+    return Join(new byte[] { 58, (byte)g.Length }, g);
+  }
+  static byte[] Join(byte[] a, byte[] b) { byte[] o = new byte[a.Length + b.Length]; a.CopyTo(o, 0); b.CopyTo(o, a.Length); return o; }
   // The speech engine reads these notes from the end of the voice file. The voice itself does not have them.
   static byte[] Notes() {
     MemoryStream o = new MemoryStream();

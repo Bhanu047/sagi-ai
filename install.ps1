@@ -70,8 +70,9 @@ foreach ($f in $files) {
   $path = Join-Path (Join-Path $here $f[0]) $f[1]
   if (Test-Hash $path $f[3]) { continue }
   Write-Host "Downloading $($f[1]) ..."
-  & curl.exe -L --fail --retry 3 --progress-bar -o "$path.part" "$($f[2])/resolve/main/$($f[1])"
-  if ($LASTEXITCODE -eq 0 -and (Test-Hash "$path.part" $f[3])) { Move-Item "$path.part" $path -Force }
+  # A lost connection goes on where it stopped.
+  foreach ($i in 1..5) { & curl.exe -L --fail --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 -C - --progress-bar -o "$path.part" "$($f[2])/resolve/main/$($f[1])"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep ($i * 3) }
+  if ((Test-Hash "$path.part" $f[3])) { Move-Item "$path.part" $path -Force }
   else { $bad = $true; Write-Host "Could not get $($f[1])." -ForegroundColor Yellow; Remove-Item "$path.part" -ErrorAction SilentlyContinue }
 }
 try { $one.ReleaseMutex() } catch { }

@@ -2,7 +2,7 @@
 // Better listening and voices. They come by themselves, quietly, and only once: English and accents for everyone who has
 // a voice, the Indian ones when the owner speaks one of those languages. Everything stays on this computer.
 const Extra = (() => {
-  const state = { en: '', te: '', tl: '', gm: '' }, moving = k => /^\d+$/.test(state[k]); let running = false, last = 0;
+  const state = { en: '', te: '', tl: '', gm: '', in: '' }, moving = k => /^\d+$/.test(state[k]); let running = false, last = 0;
   const read = async (k, go) => { const r = await fetch('/extra?lang=' + k, { method: go ? 'POST' : 'GET' }), t = await r.text(); if (!r.ok) throw Error(t); return /^(?:ready|missing|\d+|error: .*)$/.test(t) ? t : ''; };
   // One download, to its end. A lost connection goes on where it stopped, the next time.
   async function get(k) {
@@ -21,14 +21,20 @@ const Extra = (() => {
     if (running || navigator.connection?.saveData || Date.now() - last < 6e5) return; running = true; last = Date.now();
     try {
       if (await (await fetch('/voice')).text() !== 'ready') return; await get('en');
-      if (isIndian(set.near)) { await get('te'); if (set.near === 'te' && state.te === 'ready') await get('tl'); if ((navigator.deviceMemory || 0) >= 8) await gemma(); }
+      if (isIndian(set.near)) { await get('in'); await get('te'); if (set.near === 'te' && state.te === 'ready') await get('tl'); if ((navigator.deviceMemory || 0) >= 8) await gemma(); }
     } catch { } finally { running = false; }
   }
   async function begin() {
-    try { for (const k of ['en', 'te', 'tl']) state[k] = await read(k); } catch { }
+    try { for (const k of ['en', 'te', 'tl', 'in', ...WORLD]) state[k] = await read(k); } catch { }
     setTimeout(quietly, 20000); setInterval(quietly, 36e5);
+  }
+  // Sagi wants to say something in a language that has no voice here yet. It comes once, and she says so.
+  const coming = new Set();
+  async function voice(k) {
+    if (coming.has(k) || state[k] === 'ready') return; coming.add(k); toast('A voice for this language is coming. It takes a few minutes.');
+    try { await get(k); if (state[k] === 'ready') toast('The new voice is ready.'); } catch { } if (state[k] !== 'ready') setTimeout(() => coming.delete(k), 3e5);
   }
   // The owner speaks an Indian language for the first time.
   const need = l => { if (isIndian(l) && set.near && state.te !== 'ready' && !running) { last = 0; quietly(); } };
-  return { begin, need, quietly, state: k => state[k], ready: k => state[k] === 'ready' };
+  return { begin, need, voice, quietly, state: k => state[k], ready: k => state[k] === 'ready' };
 })();

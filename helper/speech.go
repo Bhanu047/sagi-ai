@@ -220,9 +220,17 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			return "", "", err
 		}
 		all, top, pure := letters(t)
-		// Somebody who mostly speaks Telugu can say a sentence in Hindi, and the other way round. Then the small words
-		// tell it: "kya", "hai", "mere" are never Telugu.
-		if other := spokenWords(t); other != "" && near != "" && other != near {
+		// "Tamila Pesse": no English words, and the Indian listener wrote Latin letters. The Telugu listener always writes
+		// what it hears, and that shows whether it was an Indian language.
+		if all < 0.3 && near != "" && k <= 0.5 && n > 0 && have("tl") {
+			if u, e := hear(quiet(wav), "tl"); e == nil && spokenWords(u, near) != "" {
+				t = u
+				all, top, pure = letters(t)
+			}
+		}
+		// Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it:
+		// "kya" and "pesu" are never Telugu.
+		if other, clear := smallTalk(t, near); near != "" && other != "" && (clear || k < 0.75 && other != near) {
 			if other == "te" && have("tl") {
 				t, err = hear(quiet(wav), "tl")
 				return t, other, err
@@ -324,7 +332,10 @@ func turn(t, to string) string {
 			b = rune(0x900 + 0x80*i)
 		}
 	}
-	if b == 0 || to == "ta" {
+	if to == "ta" {
+		return tamil(t)
+	}
+	if b == 0 {
 		return t
 	}
 	return strings.Map(func(x rune) rune {
@@ -500,7 +511,12 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	}
 	sayMu.Lock()
 	defer sayMu.Unlock()
-	if lang != "hi" && (lang != "te" || !have("te")) {
+	file := ""                                                                           // a voice of its own, not one of Kokoro's
+	if sid, ok := indianVoice[lang]; ok && have("in") && (lang != "te" || !have("te")) { // Telugu has a better voice of its own
+		lang, file, voice = "in", "in", sid
+	} else if lang == "te" && have("te") || lang != "en" && lang != "te" && lang != "in" && lang != "tl" && have(lang) {
+		file, voice = lang, 0
+	} else if lang != "hi" {
 		lang = "en"
 	}
 	mouth := mouths[lang]
@@ -510,10 +526,12 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 		}
 		c := newBlock(448)
 		defer c.pin.Unpin()
-		if lang == "te" {
-			c.text(0, sub("speak", "te.onnx"))
-			c.text(16, sub("speak", "te-tokens.txt"))
-			c.text(24, sub("speak", "espeak-ng-data"))
+		if file != "" {
+			c.text(0, sub("speak", file+".onnx"))
+			c.text(16, sub("speak", file+"-tokens.txt"))
+			if file != "in" { // this one reads letters, the others need the rules of the language
+				c.text(24, sub("speak", "espeak-ng-data"))
+			}
 			c.real(32, 0.667)
 			c.real(36, 0.8)
 			c.real(40, 1)
@@ -565,33 +583,169 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-var smallWords = map[string]string{
-	"hi": " क्या क्यों है हैं हे हो मैं में को और नहीं मुझे मेरा मेरे मेरी तुम तुम्हारा तुझे तेरा तेरे तेरी आप आपका यह ये वो वह जो कि था थी थे हूं हूँ कर करना करो करके रहा रहे रही चाहिए चाहता चाहती बोलो बताओ बात पता कैसे कैसा कैसी कहां कहाँ कौन अभी बहुत अच्छा मालूम बारे आज सुनाओ हमारा हम मत बोल साथ लिए ",
-	"te": " నేను నువ్వు మీరు ఏమి ఏంటి ఎలా ఎందుకు ఎక్కడ ఎవరు కాదు లేదు ఉంది ఉన్నారు ఉన్నావు చెప్పు చెప్పండి చెయ్యి చేయి నాకు నీకు నీ మీ ఈరోజు రేపు నిన్న కావాలి ఒక మరి అని అది ఇది గురించి తెలుగు తెలుగులో పెట్టు చూడు అంటే ",
-}
+// The voices inside the Indian voice file.
+var indianVoice = map[string]int{"te": 19, "ta": 18, "kn": 8, "ml": 11, "mr": 12, "bn": 2, "pa": 15, "ne": 14}
 
-// spokenWords says "hi" or "te" when enough of the words are small everyday words of that language, or "".
-func spokenWords(t string) string {
-	best, name := 1, ""
-	for _, l := range []string{"hi", "te"} {
-		x := turn(t, l)
-		if l == "hi" {
-			x = strings.NewReplacer("\u0946", "\u0947", "\u094A", "\u094B").Replace(x)
+// The same sound is written differently by each listener. A folded word keeps only what all of them hear: "peesu", "pesa" and
+// "besu" become one. The letters of all Indian languages stand in the same order, so one table is enough.
+func fold(w string) string {
+	var o []rune
+	for _, x := range w {
+		if x < 0x900 || x >= 0xD80 {
+			continue
 		}
-		w, n := strings.Fields(strings.Map(func(r rune) rune {
-			if r == ',' || r == '.' || r == '?' || r == 0x964 {
-				return ' '
-			}
-			return r
-		}, x)), 0
-		for _, y := range w {
-			if in(smallWords[l], y) {
-				n++
-			}
+		ml := x >= 0xD00
+		x &= 0x7F
+		if ml && x >= 0x7A {
+			x = []rune{0x28, 0x28, 0x30, 0x32, 0x32, 0x15}[x-0x7A]
 		}
-		if n > best && float64(n) >= 0.3*float64(len(w)) {
-			best, name = n, l
+		switch {
+		case x >= 0x15 && x <= 0x18:
+			x = 0x15
+		case x >= 0x1A && x <= 0x1D, x >= 0x36 && x <= 0x38:
+			x = 0x38
+		case x == 0x19, x == 0x1E, x == 0x23, x == 0x28, x == 0x29, x == 1, x == 2:
+			x = 0x28
+		case x >= 0x1F && x <= 0x22:
+			x = 0x1F
+		case x >= 0x24 && x <= 0x27:
+			x = 0x24
+		case x >= 0x2A && x <= 0x2D:
+			x = 0x2A
+		case x == 0x30, x == 0x31:
+			x = 0x30
+		case x >= 0x32 && x <= 0x34:
+			x = 0x32
+		case x == 5, x == 6:
+			x = 5
+		case x == 7, x == 8:
+			x = 7
+		case x == 0x3F, x == 0x40:
+			x = 0x3F
+		case x == 9, x == 0xA, x >= 0x12 && x <= 0x14:
+			x = 9
+		case x >= 0xE && x <= 0x10:
+			x = 0xF
+		case x == 0x41, x == 0x42, x >= 0x4A && x <= 0x4C:
+			x = 0x41
+		case x >= 0x46 && x <= 0x48:
+			x = 0x47
+		case x == 0x2E, x == 0x2F, x == 0x35, x == 0x39:
+		default:
+			continue
+		}
+		if len(o) == 0 || o[len(o)-1] != x {
+			o = append(o, x)
 		}
 	}
-	return name
+	return string(o)
+}
+
+var (
+	smallWords map[string]map[string]bool // for each language; a word that ends with * may go on
+	tongues    = []string{"te", "hi", "ta", "kn", "ml"}
+	called     = map[string][]string{"te": {"తెలుగు"}, "hi": {"హింది"}, "ta": {"తమిళ"}, "kn": {"కనడ"}, "ml": {"మలయాళ", "మలయాల", "మల్యాల"}}
+)
+
+// spokenWords says which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own
+// language wins when it has as many of them.
+func spokenWords(t, near string) string { l, _ := smallTalk(t, near); return l }
+
+// The same, and whether it is beyond doubt: two or more such words, and nearly half of the sentence.
+func smallTalk(t, near string) (string, bool) {
+	if smallWords == nil {
+		smallWords = map[string]map[string]bool{}
+		b, _ := os.ReadFile(sub("speak", "small-words.txt"))
+		for _, line := range strings.Split(string(b), "\n") {
+			if f := strings.Fields(line); len(f) > 1 {
+				m := map[string]bool{}
+				for _, w := range f[1:] {
+					k := fold(w)
+					if strings.HasSuffix(w, "*") {
+						k += "*"
+					}
+					m[k] = true
+				}
+				smallWords[f[0]] = m
+			}
+		}
+	}
+	var words []string
+	for _, w := range strings.FieldsFunc(t, func(r rune) bool { return r == ' ' || r == ',' || r == '.' || r == '?' || r == '!' || r == 0x964 }) {
+		if k := fold(w); k != "" {
+			words = append(words, k)
+		}
+	}
+	hits, named := map[string]int{}, map[string]bool{}
+	for _, l := range tongues {
+		for _, w := range words {
+			ok := smallWords[l][w]
+			for i := 3; !ok && i <= len(w); i++ {
+				ok = smallWords[l][w[:i]+"*"]
+			}
+			if ok {
+				hits[l]++
+			}
+			for _, c := range called[l] {
+				named[l] = named[l] || strings.HasPrefix(w, fold(c))
+			}
+		}
+	}
+	best := ""
+	for _, l := range tongues {
+		if hits[l] > hits[best] || hits[l] == hits[best] && l == near {
+			best = l
+		}
+	}
+	n := hits[best]
+	if n == 0 || best != near && (hits[near] >= n || n*5 < len(words) || n < 2 && len(words) > 2 && !named[best]) {
+		return "", false
+	}
+	return best, n > 1 && n*5 >= len(words)*2
+}
+
+// Tamil has fewer letters than its neighbours, so several of theirs become one.
+func tamil(t string) string {
+	l, o := []rune(t), []rune{}
+	for i, x := range l {
+		if x < 0x900 || x >= 0xD80 || x == 0x964 || x == 0x965 || x >= 0xB80 && x < 0xC00 {
+			o = append(o, x)
+			continue
+		}
+		x &= 0x7F
+		switch {
+		case x >= 0x15 && x <= 0x18:
+			x = 0x15
+		case x == 0x1B, x == 0x36, x == 0x37, x == 0x38:
+			x = 0x1A
+		case x == 0x1D:
+			x = 0x1C
+		case x >= 0x1F && x <= 0x22:
+			x = 0x1F
+		case x >= 0x24 && x <= 0x27:
+			x = 0x24
+		case x >= 0x2A && x <= 0x2D:
+			x = 0x2A
+		case x == 1, x == 2: // the nasal sound takes the place of the next letter
+			x = 0x2E
+			if i+1 < len(l) {
+				switch n := l[i+1] & 0x7F; {
+				case n >= 0x15 && n <= 0x18:
+					x = 0x19
+				case n >= 0x1A && n <= 0x1D:
+					x = 0x1E
+				case n >= 0x1F && n <= 0x22:
+					x = 0x23
+				case n >= 0x24 && n <= 0x27:
+					x = 0x28
+				}
+			}
+			o = append(o, 0xB80+x, 0xBCD)
+			continue
+		case x == 0x3C, x == 0x0B, x == 0x43:
+			continue
+		}
+		o = append(o, 0xB80+x)
+	}
+	return string(o)
 }

@@ -30,6 +30,51 @@ const omni = hugging + "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-30
 const conformer = hugging + "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/"
 
 var extras = map[string][]part{
+	// Indian languages (AI4Bharat, CC BY 4.0) and one voice each for more languages of the world (Piper).
+	"in": {
+		{"speak", "in-tokens.txt", hugging + "MatiasLin/sherpa-onnx-vits-rasa-13/resolve/b5afd4e991e3bdd6195528de650e2ed219d47506/tokens.txt", 9556, "32ad56b2533484ccd61f8c783cc32b1f90ae06e65469476548c2f832eb6d3a9c"},
+		{"speak", "in.onnx", hugging + "MatiasLin/sherpa-onnx-vits-rasa-13/resolve/b5afd4e991e3bdd6195528de650e2ed219d47506/model.onnx", 123338635, "4473f8d0b6f738196c1626bbf337cda99b34749b638bb7234c4cb8e1992bf804"},
+	},
+	"de": {
+		{"speak", "de-tokens.txt", hugging + "csukuangfj/vits-piper-de_DE-thorsten-medium/resolve/da8bed7888b27d17e1aa8fbd53e6703ab939583a/tokens.txt", 907, "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"},
+		{"speak", "de.onnx", hugging + "csukuangfj/vits-piper-de_DE-thorsten-medium/resolve/da8bed7888b27d17e1aa8fbd53e6703ab939583a/de_DE-thorsten-medium.onnx", 63201421, "1c305abe13dda2f50a9783da3e7645396833cdf2d09f24fa9a823c91293d65a6"},
+	},
+	"fr": {
+		{"speak", "fr-tokens.txt", hugging + "csukuangfj/vits-piper-fr_FR-siwis-medium/resolve/6b956227093bc8f9c05e5549508c4a510e97ef26/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"},
+		{"speak", "fr.onnx", hugging + "csukuangfj/vits-piper-fr_FR-siwis-medium/resolve/6b956227093bc8f9c05e5549508c4a510e97ef26/fr_FR-siwis-medium.onnx", 63201421, "830f55d861ce7c8a442fd5593890ff5ee50c9d5efd4c4f42d24d537fe46d2d52"},
+	},
+	"es": {
+		{"speak", "es-tokens.txt", hugging + "csukuangfj/vits-piper-es_MX-claude-high/resolve/802b53b82c60d3de4f8b965314ac99bbec2499b0/tokens.txt", 940, "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d"},
+		{"speak", "es.onnx", hugging + "csukuangfj/vits-piper-es_MX-claude-high/resolve/802b53b82c60d3de4f8b965314ac99bbec2499b0/es_MX-claude-high.onnx", 63122441, "f5eceb904655a60141037d957f21e6257efa93b8c8b7b818c0c57396217bcb1c"},
+	},
+	"pt": {
+		{"speak", "pt-tokens.txt", hugging + "csukuangfj/vits-piper-pt_BR-faber-medium/resolve/4f385076a8f9d5bc7b4cd9fea4dc77e6e8ca8167/tokens.txt", 907, "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"},
+		{"speak", "pt.onnx", hugging + "csukuangfj/vits-piper-pt_BR-faber-medium/resolve/4f385076a8f9d5bc7b4cd9fea4dc77e6e8ca8167/pt_BR-faber-medium.onnx", 63201428, "39fb6b580d6d40a3230b7a9d0851d282074537b9694892b5b3cd90ff87c6cbb3"},
+	},
+	"nl": {
+		{"speak", "nl-tokens.txt", hugging + "csukuangfj/vits-piper-nl_BE-nathalie-medium/resolve/1356793b677b4effa325817d758902c88d775709/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"},
+		{"speak", "nl.onnx", hugging + "csukuangfj/vits-piper-nl_BE-nathalie-medium/resolve/1356793b677b4effa325817d758902c88d775709/nl_BE-nathalie-medium.onnx", 63201420, "d6901ce5548dc4ca2d7f42fd5e53647fdd790b5b6a4350aa8b4e24adc3e903dc"},
+	},
+	"pl": {
+		{"speak", "pl-tokens.txt", hugging + "csukuangfj/vits-piper-pl_PL-gosia-medium/resolve/bdee685fb766e9f9c97caa75094f9a3d13441521/tokens.txt", 907, "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"},
+		{"speak", "pl.onnx", hugging + "csukuangfj/vits-piper-pl_PL-gosia-medium/resolve/bdee685fb766e9f9c97caa75094f9a3d13441521/pl_PL-gosia-medium.onnx", 63201421, "6e02e04a26ff2a96fe5780dad58df0d5249177ba96a6bbe1fe2ba5a6714d17e4"},
+	},
+	"cs": {
+		{"speak", "cs-tokens.txt", hugging + "csukuangfj/vits-piper-cs_CZ-jirka-medium/resolve/14061e2f0c1b212be50bc32445e77b490c041ef4/tokens.txt", 954, "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a"},
+		{"speak", "cs.onnx", hugging + "csukuangfj/vits-piper-cs_CZ-jirka-medium/resolve/14061e2f0c1b212be50bc32445e77b490c041ef4/cs_CZ-jirka-medium.onnx", 63201422, "d41a2b0a0d488c5796b8eed3403155ee0556b7642268111f655334df97e918b8"},
+	},
+	"sv": {
+		{"speak", "sv-tokens.txt", hugging + "csukuangfj/vits-piper-sv_SE-nst-medium/resolve/04df2eea5794c14b235bb25f35f69bf4f7d5592d/tokens.txt", 763, "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd"},
+		{"speak", "sv.onnx", hugging + "csukuangfj/vits-piper-sv_SE-nst-medium/resolve/04df2eea5794c14b235bb25f35f69bf4f7d5592d/sv_SE-nst-medium.onnx", 63104654, "61dd6f6a45801fb51117a74cff17957428d7156d747b163fa1fbb9c1df26278d"},
+	},
+	"ro": {
+		{"speak", "ro-tokens.txt", hugging + "csukuangfj/vits-piper-ro_RO-mihai-medium/resolve/b7955c4f2151846c863e197689ec2bcb74b1de8d/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"},
+		{"speak", "ro.onnx", hugging + "csukuangfj/vits-piper-ro_RO-mihai-medium/resolve/b7955c4f2151846c863e197689ec2bcb74b1de8d/ro_RO-mihai-medium.onnx", 63201423, "bbeedb8a14a28a089c5bc47e689dc6053c6190abbd00d591033de0f4ed6eae8b"},
+	},
+	"vi": {
+		{"speak", "vi-tokens.txt", hugging + "csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/tokens.txt", 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"},
+		{"speak", "vi.onnx", hugging + "csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/vi_VN-vais1000-medium.onnx", 63201425, "7264e130a2f2e62c2dd586e3790ba054b669f9f72a2bdb2c0d60207136611576"},
+	},
 	"tl": { // only for Telugu, and much better at it
 		{"voice", "tl-tokens.txt", conformer + "tokens.txt", 2963, "02488cdcc1e893b392b1ba24f47508e7b7c64b117be249a0d09c5d8b65ecdfcb"},
 		{"voice", "tl-model.int8.onnx", conformer + "model.int8.onnx", 137563720, "076cce7dfc7103d35776323c29cb13422be914d58018f625c08cbb0471683359"},
@@ -179,6 +224,9 @@ func fetchPart(p part, tell func(int64)) error {
 		if p.name == "te.onnx" {
 			_, err = f.Write(voiceNotes())
 		}
+		if p.name == "in.onnx" {
+			_, err = f.Write(calmVoice())
+		}
 		if e := f.Close(); err != nil || e != nil {
 			_ = os.Remove(tmp)
 			return errors.New("Sagi could not save the file.")
@@ -197,6 +245,15 @@ func voiceNotes() []byte {
 		out = append(append(out, 114, byte(len(m))), m...)
 	}
 	return out
+}
+
+// The Indian voice wants to know its mood, but the speech engine does not send one. So the mood "talking" (4) is added to the
+// end of the file as a fixed value.
+func calmVoice() []byte {
+	n := "emotion_id"
+	t := append([]byte{8, 1, 16, 7, 56, 4, 66, byte(len(n))}, n...)
+	g := append([]byte{42, byte(len(t))}, t...)
+	return append([]byte{58, byte(len(g))}, g...)
 }
 
 // Whisper cuts letters of other languages into pieces, and the engine drops the pieces. In this copy of the list each
