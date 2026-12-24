@@ -7,17 +7,19 @@ struct Opening: View {
   @State private var clock = Clock(); @State private var night = 0.0; @State private var over = false
   /// Never more than a small step, so that a slow moment does not jump over a part.
   final class Clock { var t = 0.0, last: Date?; func tick(_ d: Date) -> Double { if let l = last { t += min(0.1, max(0, d.timeIntervalSince(l))) }; last = d; return t } }
+  /// Only for the automatic test: the picture at one moment.
+  static let frozen = ProcessInfo.processInfo.environment["SAGI_FREEZE"].flatMap(Double.init)
   static let end = 3.9, mark = UIImage(named: "mark.png")
   static let dark = Color(red: 0.035, green: 0.043, blue: 0.149), ink = Color(red: 0.961, green: 0.953, blue: 0.918)
   static let blue = Color(red: 0.557, green: 0.627, blue: 1), violet = Color(red: 0.769, green: 0.69, blue: 1), gold = Color(red: 0.925, green: 0.788, blue: 0.416)
   static let stars: [(Double, Double, Double, Double)] = { var s = 7; func r() -> Double { s = s * 16807 % 2147483647; return Double(s) / 2147483647 }; return (0..<120).map { _ in (r(), r(), 0.4 + r() * 1.3, r() * 6.283) } }()
   var body: some View {
-    TimelineView(.animation) { line in Canvas { g, size in let t = clock.tick(line.date); Self.draw(&g, size, still ? Self.end : t, hello); if still, t < 0.7 { g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Self.dark.opacity(1 - t / 0.7))) } } }
+    TimelineView(.animation) { line in Canvas { g, size in let t = Self.frozen ?? clock.tick(line.date); Self.draw(&g, size, still ? Self.end : t, hello); if still, t < 0.7 { g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Self.dark.opacity(1 - t / 0.7))) } } }
       .background(Self.dark).overlay(Self.dark.opacity(night)).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { finish() }.accessibilityHidden(true)
       .task { let begin = Date(); while clock.t < (still ? 3 : Self.end), Date().timeIntervalSince(begin) < 9, !over { try? await Task.sleep(for: .milliseconds(50)) }; finish() }
   }
   /// First the flower goes into the night, then the night lifts.
-  private func finish() { if over { return }; over = true; withAnimation(.easeIn(duration: 0.35)) { night = 1 }; Task { try? await Task.sleep(for: .milliseconds(380)); done() } }
+  private func finish() { if over || Self.frozen != nil { return }; over = true; withAnimation(.easeIn(duration: 0.35)) { night = 1 }; Task { try? await Task.sleep(for: .milliseconds(380)); done() } }
 
   static func part(_ t: Double, _ a: Double, _ b: Double) -> Double { min(1, max(0, (t - a) / (b - a))) }
   static func out(_ x: Double) -> Double { 1 - pow(1 - x, 3) }

@@ -41,8 +41,9 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
     chat.m.append(Message(r: "assistant", c: "")); let show: (String, String) -> Void = { c, d in if self.chat.id == mine, self.busy, !self.chat.m.isEmpty { self.chat.m[self.chat.m.count - 1].c = c; self.chat.m[self.chat.m.count - 1].did = d } }
     var whole = chat; whole.m.removeLast()
     do {
-      if spoken, old.count > 30, Tongue.again(t) { out = (old, "") } else if let l = agent.local(t) { out = l }
-      else if store.settings.usePc, link.paired { do { out = try await onPc(t, show) } catch Link.Trouble.away where download.ready { note = "Your computer is not reachable, so your phone answers."; out = try await onPhone(whole, spoken, show) } }
+      if spoken, old.count > 30, Tongue.again(t) { out = (old, "") } else if t.range(of: #"^what did i (?:just )?(?:ask|say)(?: you)?(?: just now)?[?. ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil, let q = whole.m.dropLast().last(where: { $0.r == "user" })?.c { out = ("You said: \"" + q + "\"", "") }
+      else if let l = agent.local(t) { out = l }
+      else if link.paired, store.settings.usePc || download.ready && link.online && Tongue.indian(Tongue.asked(t) ?? Tongue.of(t)) { do { out = try await onPc(t, show); if !store.settings.usePc, out.0.isEmpty || out.0.hasPrefix("Sagi lost its connection") || out.0.hasPrefix("Something went wrong") || out.0.hasPrefix("Sagi did not") { throw Link.Trouble.away } } catch Link.Trouble.away where download.ready { link.online = false; if store.settings.usePc { note = "Your computer is not reachable, so your phone answers." }; out = try await onPhone(whole, spoken, show) } }
       else if download.ready { out = try await onPhone(whole, spoken, show) } else { out = ("Please download the AI first, in the settings.", "") }
     } catch is CancellationError { out = (chat.id == mine ? chat.m.last?.c ?? "" : "", "Stopped") } catch { out = (error.localizedDescription, "") }
     whole.m.append(Message(r: "assistant", c: out.0, did: out.1)); if store.settings.dropped?[mine] != nil { busy = false; return }; whole.t = Date().timeIntervalSince1970 * 1000; store.put(whole); if chat.id == mine { chat = whole }; busy = false
