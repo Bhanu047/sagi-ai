@@ -40,11 +40,36 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
 /// Finds a day and time in words like "tomorrow at 5 pm" or "in 20 minutes".
 enum When {
   static let numbers = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45]
-  static func find(_ text: String, now: Date = Date()) -> (date: Date, rest: String)? {
+  // People say one time in many ways. These become "in 90 minutes", "at 5:15" or "at 5:30 pm" first.
+  static func plain(_ s: String) -> String {
+    func each(_ t: String, _ p: String, _ f: ([String]) -> String?) -> String {
+      let rx = try! NSRegularExpression(pattern: p, options: .caseInsensitive); var out = t
+      for m in rx.matches(in: t, range: NSRange(location: 0, length: (t as NSString).length)).reversed() {
+        let g = (0..<m.numberOfRanges).map { i -> String in m.range(at: i).location == NSNotFound ? "" : (t as NSString).substring(with: m.range(at: i)) }
+        if let r = f(g) { out = (out as NSString).replacingCharacters(in: m.range, with: r) }
+      }
+      return out
+    }
+    func num(_ w: String) -> Int? { Int(w) ?? numbers[w.lowercased()] ?? ["eleven": 11, "twelve": 12][w.lowercased()] }
+    var t = each(s, #"\b(in|after|within|for) (?:about )?(\d+|[a-z]+) ?(?:hours?|hrs?)(?: and)? (?:(\d+|[a-z]+) ?(?:minutes?|mins?)|a half|half an hour)\b"#) { g in guard let h = num(g[2]) else { return nil }; let m = g[3].isEmpty ? 30 : num(g[3]); return m.map { "in \(h * 60 + $0) minutes" } }
+    t = each(t, #"\b(?:at |by |around )?(?:a )?(quarter|half) (past|after|to|till|before) (\d{1,2}|[a-z]+)\b"#) { g in
+      guard let h = num(g[3]), h >= 1, h <= 12 else { return nil }; let q = g[1].lowercased() == "quarter", back = ["to", "till", "before"].contains(g[2].lowercased()); if back, !q { return nil }
+      return back ? "at \(h == 1 ? 12 : h - 1):45" : "at \(h):\(q ? "15" : "30")" }
+    t = each(t, #"\b(\d{1,2}) ([0-5]\d)(?= ?[ap]\.?m\b)"#) { "\($0[1]):\($0[2])" }
+    t = each(t, #"\b(1[0-2]|[1-9])([0-5]\d)(?= ?[ap]\.?m\b)"#) { "\($0[1]):\($0[2])" }
+    return each(t, #"\b(at|by) (\d{1,2}) ([0-5]\d)(?=\s*(?:$|to\b|in the\b|tomorrow|today|tonight))"#) { "\($0[1]) \($0[2]):\($0[3])" }
+  }
+  static func find(_ said: String, now: Date = Date()) -> (date: Date, rest: String)? {
+    let text = plain(said)
     if let m = text.range(of: #"\b(?:in|after) half an hour\b"#, options: [.regularExpression, .caseInsensitive]) { return (now + 1800, text.replacingCharacters(in: m, with: " ")) }
     let rx = try! NSRegularExpression(pattern: #"\b(?:in|after|within) (?:about )?(\d+|[a-z-]+) ?(minute|min|hour|hr|day|week)s?\b(?: from now)?"#, options: .caseInsensitive), ns = text as NSString
     if let m = rx.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) { let w = ns.substring(with: m.range(at: 1)).lowercased(), u = ns.substring(with: m.range(at: 2)).lowercased().first!
-      if let n = Int(w) ?? numbers[w] { return (now + Double(n) * (u == "m" ? 60 : u == "h" ? 3600 : u == "d" ? 86400 : 604800), ns.replacingCharacters(in: m.range, with: " ")) } }
+      if let n = Int(w) ?? numbers[w] { let rest = ns.replacingCharacters(in: m.range, with: " ")
+        if u == "m" || u == "h" { return (now + Double(n) * (u == "m" ? 60 : 3600), rest) }
+        // "in 3 days" is that day at 9, or at the time that was said
+        let cal = Calendar.current, day = cal.date(byAdding: .day, value: n * (u == "d" ? 1 : 7), to: cal.startOfDay(for: now))!
+        if let k = find(rest, now: now) { let c = cal.dateComponents([.hour, .minute], from: k.date); return (cal.date(bySettingHour: c.hour ?? 9, minute: c.minute ?? 0, second: 0, of: day) ?? day, k.rest) }
+        return (cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day, rest) } }
     // "at 5", "at 7:30 tomorrow": the next time that hour comes, in the daytime
     let at = try! NSRegularExpression(pattern: #"\b(?:at|by) (\d{1,2})(?::(\d\d))?(?! ?(?:am|pm|a\.m|p\.m)|[\d:/])\b(?: (today|tomorrow|tonight))?"#, options: .caseInsensitive)
     if let m = at.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)), let h = Int(ns.substring(with: m.range(at: 1))), h < 24 {

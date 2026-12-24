@@ -37,6 +37,35 @@ import Foundation
     if low.range(of: #"(?:तुम्हें|तुमको|तुझे|आपको)\s+(?:किसने|कौन).{0,12}(?:बनाया|बनाई)"#, options: .regularExpression) != nil { return ("मुझे भानु वेजंड्ला ने बनाया है।", "") }
     if low.range(of: #"^(what('s| is)|show( me)?|read( me)?) (on )?(my )?(to-?do( list)?|list|tasks|reminders)$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
     if low.range(of: #"^what (do|did) i (have|need|want) to do( today)?$|^what('s| is) on my (to-?do list|list|plate)( today)?$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
+    if low.range(of: #"^(?:do you know |tell me )?(?:what('s| is)? (?:the )?(?:current )?time(?: is it)?|what time (?:is it|it is)|(?:the )?time)(?: now| right now)?$"#, options: .regularExpression) != nil { return ("It is " + Date().formatted(date: .omitted, time: .shortened) + ".", "") }
+    if low.range(of: #"^(?:what('s| is)? (?:the |today'?s )?(?:date|day)(?: is it)?(?: today)?|(?:what|which) (?:day|date) is (?:it|today|it today)|today'?s date)$"#, options: .regularExpression) != nil { return ("Today is " + Date().formatted(.dateTime.weekday(.wide).day().month(.wide).year()) + ".", "") }
+    // "cancel the dentist reminder", "clear my list". What is cancelled stays in the done part of the list.
+    if let m = low.range(of: #"^(?:please )?(?:cancel|delete|remove|stop|clear|turn off) "#, options: .regularExpression) {
+      let r = String(low[m.upperBound...]), all = r.range(of: #"^(?:all|every)\b|^(?:my |the )?(?:to-?do )?list$|\b(?:reminders|alarms)$"#, options: .regularExpression) != nil, mine = r.range(of: #"\b(?:reminders?|alarms?)\b|\blist$"#, options: .regularExpression) != nil && r.range(of: #"\b(?:email|calendar|app|chat|file)\b"#, options: .regularExpression) == nil
+      if mine {
+        let small = Set(["the", "my", "a", "an", "all", "every", "everything", "reminder", "reminders", "alarm", "alarms", "list", "to", "do", "for", "about", "from", "on", "at", "of", "todo", "please"]), w = r.split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !small.contains($0) }
+        let alarm = r.contains("alarm"), base = store.open.filter { !alarm || $0.text == "Wake up" || $0.text == "Alarm" }
+        let l = w.isEmpty ? base : base.filter { t in let s = (t.text + " " + (t.due > 0 ? nice(Date(timeIntervalSince1970: t.due / 1000)) : "")).lowercased(); return w.contains { s.contains($0) } }
+        if l.isEmpty { return (store.open.isEmpty ? "Your list is empty." : "I found nothing like that on your list.", "") }
+        if l.count > 1, !all { return ("You have \(l.count). Which one should I cancel?\n\n" + l.map { "- " + $0.text }.joined(separator: "\n"), "") }
+        for t in l { store.toggle(t) }
+        return (l.count > 1 ? "Okay. I cancelled all \(l.count)." : "Okay. I cancelled \"" + l[0].text + "\".", "")
+      }
+    }
+    // "wake me up at 6", "set an alarm for 7 am"
+    if low.range(of: #"\bevery\b|\boff\b"#, options: .regularExpression) == nil, let m = low.range(of: #"^(?:wake me(?: up)?|(?:(?:set|put|make|create|add) )?(?:me )?(?:an? |the |my )?alarm)\b"#, options: .regularExpression) {
+      let wake = low.hasPrefix("wake"), rest = String(low[m.upperBound...]).replacingOccurrences(of: #"\bfor (?=\d|half|quarter)"#, with: "at ", options: .regularExpression)
+      if rest.trimmingCharacters(in: .whitespaces).isEmpty { return ("For what time? For example: \"Set an alarm for 7 AM.\"", "") }
+      let p = When.plain(rest), bare = p.range(of: #"\b(?:at|by) \d{1,2}(?::\d\d)?\b(?![:\d]| ?[ap]\.?m)"#, options: .regularExpression) != nil && p.range(of: #"morning|afternoon|evening|night|noon"#, options: .regularExpression) == nil
+      if let w = When.find(p) {
+        var d = w.date; let cal = Calendar.current
+        // "Wake me at 6" is in the morning. "Alarm at 6" is the next time a clock shows 6.
+        if bare, cal.component(.hour, from: d) >= 12 { let early = cal.date(byAdding: .hour, value: -12, to: d)!; if early > Date() { d = early } else if wake { d = cal.date(byAdding: .hour, value: 12, to: d)! } }
+        if d <= Date() { return ("That time has already passed. Please give me a new time.", "") }
+        let what = When.tidy(w.rest), name = what.isEmpty ? (wake ? "Wake up" : "Alarm") : what; store.add(name, d)
+        return ((wake ? "Okay. I will wake you " : "Alarm set for ") + nice(d) + (what.isEmpty ? "" : ": " + what) + ". It is a message with a sound, so do not put the iPhone on silent.", "")
+      }
+    }
     // "put buy milk on my list"
     if let m = t.range(of: #"^(?:put|add|write) (.+?) (?:on|to|in|into) (?:my |the )?(?:to-?do )?list[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) {
       let inner = String(t[m]).replacingOccurrences(of: #"^(?:put|add|write) "#, with: "", options: [.regularExpression, .caseInsensitive]).replacingOccurrences(of: #" (?:on|to|in|into) (?:my |the )?(?:to-?do )?list[.! ]*$"#, with: "", options: [.regularExpression, .caseInsensitive]), w = When.find(inner), what = When.tidy(w?.rest ?? inner)

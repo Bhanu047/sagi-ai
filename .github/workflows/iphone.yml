@@ -5,7 +5,7 @@ on:
 permissions: { contents: read }
 jobs:
   iphone:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -37,5 +37,5 @@ jobs:
         with: { path: got }
       - run: |
           f=$(find got -name Sagi-iPhone.ipa | head -1); [ -n "$f" ] || exit 1; unzip -l "$f" | grep -q Sagi.app/Sagi; sha256sum "$f"
-          gh release view ios-1.05 -R $R > /dev/null 2>&1 || gh release create ios-1.05 -R $R --target "$GITHUB_SHA" --prerelease --latest=false --title "Sagi for iPhone 1.05 (test version)" --notes-file docs/iphone.md
-          gh release upload ios-1.05 "$f" -R $R --clobber
+          gh release view ios-1.06 -R $R > /dev/null 2>&1 || gh release create ios-1.06 -R $R --target "$GITHUB_SHA" --prerelease --latest=false --title "Sagi for iPhone 1.06 (test version)" --notes-file docs/iphone.md
+          gh release upload ios-1.06 "$f" -R $R --clobber
