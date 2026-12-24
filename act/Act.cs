@@ -60,6 +60,8 @@ public static class SagiAct {
       case "screen": return Screenshot();
       case "tree": return Out(Tree(Resolve(S(a, "path"))));
       case "song": return Out(new { items = Songs(S(a, "words")) });
+      case "captions": return Captions(S(a, "url"));
+      case "savepic": return SavePicture(S(a, "url"), S(a, "name"));
       case "sound": return Out(new { level = Sound() });
       case "type": return TypeText(S(a, "words"), S(a, "name"), S(a, "kind"));
       case "target": return Out(new { title = Title(Target(S(a, "name"))) });
@@ -483,6 +485,44 @@ public static class SagiAct {
   }
 
   // ---- songs: the videos that YouTube finds for these words
+  static string Text(string url, string post, string agent) {
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+    HttpWebRequest q = (HttpWebRequest)WebRequest.Create(url); q.Timeout = q.ReadWriteTimeout = 15000; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+    q.UserAgent = agent; q.Headers["Accept-Language"] = "en"; q.Headers["Cookie"] = "SOCS=CAI";
+    if (post != "") { byte[] b = Utf8.GetBytes(post); q.Method = "POST"; q.ContentType = "application/json"; q.ContentLength = b.Length; using (Stream s = q.GetRequestStream()) s.Write(b, 0, b.Length); }
+    using (WebResponse w = q.GetResponse()) using (StreamReader r = new StreamReader(w.GetResponseStream(), Utf8)) {
+      char[] part = new char[65536]; StringBuilder all = new StringBuilder(); for (int n; all.Length < 8000000 && (n = r.Read(part, 0, part.Length)) > 0;) all.Append(part, 0, n); return all.ToString();
+    }
+  }
+  static object At(object o, params string[] path) { foreach (string k in path) { Dictionary<string, object> d = o as Dictionary<string, object>; object v; if (d == null || !d.TryGetValue(k, out v)) return null; o = v; } return o; }
+  const string Chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+  // The spoken words of a YouTube video, from its captions.
+  static byte[] Captions(string id) {
+    if (!Regex.IsMatch(id, "^[\\w-]{11}$")) throw new Exception("Which video?"); string page; Dictionary<string, object> info;
+    try {
+      page = Text("https://www.youtube.com/watch?v=" + id, "", Chrome); Match key = Regex.Match(page, "\"INNERTUBE_API_KEY\":\\s*\"([\\w-]+)\"");
+      info = Big().Deserialize<Dictionary<string, object>>(Text("https://www.youtube.com/youtubei/v1/player" + (key.Success ? "?key=" + key.Groups[1].Value : ""), "{\"context\":{\"client\":{\"clientName\":\"ANDROID\",\"clientVersion\":\"20.10.38\"}},\"videoId\":\"" + id + "\"}", "com.google.android.youtube/20.10.38 (Linux; U; Android 14)"));
+    } catch { throw new Exception("YouTube could not be reached. Check your internet connection."); }
+    string title = Convert.ToString(At(info, "videoDetails", "title")), by = Convert.ToString(At(info, "videoDetails", "author")), state = Convert.ToString(At(info, "playabilityStatus", "status")); int secs; int.TryParse(Convert.ToString(At(info, "videoDetails", "lengthSeconds")), out secs);
+    System.Collections.IList l = At(info, "captions", "playerCaptionsTracklistRenderer", "captionTracks") as System.Collections.IList;
+    if (l == null || l.Count == 0) throw new Exception(state != "OK" && state != "" ? "YouTube does not let Sagi read this video right now." : "This video has no captions, so Sagi cannot know what is said in it.");
+    // Captions written by people are better than automatic ones, and English is best understood.
+    object best = l.Cast<object>().OrderByDescending(x => (Convert.ToString(At(x, "kind")) == "asr" ? 0 : 2) + (Convert.ToString(At(x, "languageCode")).StartsWith("en") ? 1 : 0)).First(); string xml;
+    try { Uri u = new Uri(new Uri("https://www.youtube.com"), Convert.ToString(At(best, "baseUrl")).Replace("&fmt=srv3", "")); if (u.Scheme != "https" || !u.Host.EndsWith(".youtube.com")) throw new Exception(); xml = Text(u.AbsoluteUri, "", Chrome); } catch { throw new Exception("YouTube did not give the words of this video."); }
+    List<object> lines = new List<object>();
+    foreach (Match m in Regex.Matches(xml, "<text start=\"([\\d.]+)\"[^>]*>([\\s\\S]*?)</text>")) { double at; double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out at); string t = WebUtility.HtmlDecode(Regex.Replace(WebUtility.HtmlDecode(m.Groups[2].Value), "<[^>]+>", "")).Replace('\n', ' ').Trim(); if (t != "") lines.Add(new object[] { (int)at, t }); }
+    if (lines.Count == 0) throw new Exception("YouTube did not give the words of this video.");
+    return Utf8.GetBytes(Big().Serialize(new { title = title, by = by, seconds = secs, lang = Convert.ToString(At(best, "languageCode")), lines = lines }));
+  }
+  static JavaScriptSerializer Big() { JavaScriptSerializer j = new JavaScriptSerializer(); j.MaxJsonLength = 40000000; return j; }
+  // A free picture from Wikimedia Commons, saved in Pictures.
+  static byte[] SavePicture(string url, string name) {
+    Uri u; if (!Uri.TryCreate(url, UriKind.Absolute, out u) || u.Scheme != "https" || u.Host != "upload.wikimedia.org") throw new Exception("Sagi saves pictures from Wikimedia only."); string e = Path.GetExtension(u.AbsolutePath).ToLowerInvariant(); if (!Regex.IsMatch(e, "^\\.(jpe?g|png|webp|gif)$")) throw new Exception("That is not a picture.");
+    string n = Regex.Replace(name, "[^\\p{L}\\p{M}\\p{N} _-]+", " ").Trim(); if (n == "") n = "Picture"; if (n.Length > 60) n = n.Substring(0, 60).Trim(); string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Sagi"); Directory.CreateDirectory(d); string f = Path.Combine(d, n + e); for (int i = 2; File.Exists(f); i++) f = Path.Combine(d, n + " " + i + e);
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; HttpWebRequest q = (HttpWebRequest)WebRequest.Create(u); q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "SagiAI/2 (https://github.com/Bhanu047/sagi-ai)"; MemoryStream m = new MemoryStream();
+    try { using (WebResponse w = q.GetResponse()) using (Stream s = w.GetResponseStream()) { byte[] b = new byte[65536]; for (int k; (k = s.Read(b, 0, b.Length)) > 0;) { m.Write(b, 0, k); if (m.Length > 25000000) throw new Exception(); } } } catch { throw new Exception("The picture could not be downloaded."); }
+    File.WriteAllBytes(f, m.ToArray()); return Ok(f);
+  }
   static object[] Songs(string words) {
     if (words.Trim() == "" || words.Length > 200) throw new Exception("Which song?");
     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;

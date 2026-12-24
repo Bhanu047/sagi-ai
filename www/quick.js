@@ -11,7 +11,7 @@ const Quick = (() => {
     return null;
   }
   function direct(text) {
-    const t = text.toLowerCase().replace(/[.!?]+$/, '').replace(/^\W*(?:(?:hey|ok|okay|uh|um|so|now|please|well|yes|just|and|sagi|saghi|sagy)[ ,.!]+)*/, '').replace(/^(?:how )?(?:can|could|will|would) you (?:please |now )?/, '').replace(/^(?:please|just|now) /, '').replace(/[ ,]+(?:please|for me|now|sagi|right now)$/g, '').trim(); if (t.length > 70) return Routine.match(t) || typed(text);
+    const t = text.toLowerCase().replace(/[.!?]+$/, '').replace(/^\W*(?:(?:hey|ok|okay|uh|um|so|now|please|well|yes|just|and|sagi|saghi|sagy)[ ,.!]+)*/, '').replace(/^(?:how )?(?:can|could|will|would) you (?:please |now )?/, '').replace(/^(?:please|just|now) /, '').replace(/[ ,]+(?:please|for me|now|sagi|right now)$/g, '').trim(); if (t.length > 70) return Routine.match(t) || See.match(t, text) || typed(text);
     const go = (action, reply, percent) => ({ args: { action, ...percent == null ? {} : { percent } }, reply }), V = '(?:the |my |your )?(?:volume|sound)'; let m;
     if (/\b(?:volume|sound)\b/.test(t) && /^(?:set|turn|put|make|change|raise|increase|lower|reduce|decrease|bring|keep|volume|sound|full|max|maximum)\b/.test(t)) {
       // "By 10" is a step, not the new volume.
@@ -36,7 +36,7 @@ const Quick = (() => {
     if (m = /^(?:open|show|go to)(?: me)? (?:the |my )?(.+?) settings$/.exec(t)) for (const k in PAGES) if (new RegExp('^(?:' + PAGES[k] + ')$').test(m[1])) return { name: 'open_settings', args: { page: k }, reply: 'Here are the ' + (k === 'windows' ? '' : m[1] + ' ') + 'settings.' };
     const w9 = typed(text); if (w9) return w9;
     if (m = /^(?:press|hit|push)(?: the)? (enter|return|tab|escape|esc|backspace|save|copy|paste|undo|select all|control s|ctrl s)(?: key| button)?$/.exec(t)) return { name: 'type_text', args: { key: { return: 'enter', esc: 'escape', 'select all': 'select_all', 'control s': 'save', 'ctrl s': 'save' }[m[1]] || m[1] }, reply: 'Done.' };
-    const rt = Routine.match(t); if (rt) return rt;
+    const rt = Routine.match(t) || See.match(t, text); if (rt) return rt;
     if (/^(?:turn it up|(?:make it )?(?:a (?:bit|little) )?louder|(?:speak|talk) louder|too (?:quiet|soft)|i can(?:'?t|not) hear(?: you)?)$/.test(t)) return go('volume_up', 'Louder now.'); if (/^(?:turn it down|(?:make it )?(?:a (?:bit|little) )?(?:softer|quieter)|(?:it'?s |it is |that'?s |you are )?(?:too|very) loud)$/.test(t)) return go('volume_down', 'Softer now.');
     if (/^(?:mute|unmute|un mute)(?: (?:it|the |my |this )?(?:computer|pc|laptop|sound|volume|music|video|audio)?)?$|^turn (?:off|on) (?:the |my )?(?:sound|volume|audio)$|^(?:sound|volume) (?:off|on)$/.test(t)) return go('mute', /^un|\bon$|^turn on/.test(t) ? 'The sound is on again.' : 'Muted.');
     if (/^pause$|^(?:pause|stop) it$/.test(t) && text.length < 24 && /^pause/.test(t)) return go('play_pause', 'Paused.');

@@ -51,7 +51,7 @@ function fill(d,m){const open=d.querySelector('details')?.open;d.textContent='';
  else if(m.live&&!m.th&&!Act.asking)d.append(el('div','wait',m.wait||'Sagi is getting ready...'));
  if(m.err)d.append(el('p','err',m.err));
  if(m.stop)d.append(el('p','hint','Stopped.'));
- More.sources(d,m);
+ See.draw(d,m);More.sources(d,m);
  if(m.c&&!m.live){const t=el('div','tools'),lab=(b,x,k)=>{b.textContent=x;b.prepend(icon(k))};
   t.append(tool('copy','Copy',()=>navigator.clipboard.writeText(m.c).then(()=>toast('Copied'),()=>toast('Could not copy'))),tool('say','Listen',b=>{const on=b.textContent==='Stop';hush();if(!on){lab(b,'Stop','stop');say(m.c,()=>lab(b,'Listen','say'))}}),...More.saves(m));d.append(t)}
  More.extras(d,m)}
@@ -141,7 +141,7 @@ async function send(text,spoken,bg){
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
   let tail=doc.cut?doc.s:'';if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
   const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:mind,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
-  want=way.want;const mind=brain(want,chat);chat.ai=mind;if(!bg&&set.lastAI!==mind){set.lastAI=mind;saveSet()}let tools=Act.tools(chat),read=0;const direct=chat.mode||add.length||bg&&!bg.local?null:Quick.direct(text),start=chat.mode||add.length?null:direct?{function:{name:direct.name||'control_pc',arguments:direct.args}}:Life.first(text);
+  want=way.want;const mind=brain(want,chat);chat.ai=mind;if(!bg&&set.lastAI!==mind){set.lastAI=mind;saveSet()}let tools=Act.tools(chat),read=0;const direct=chat.mode||add.length||bg&&!bg.local?null:Quick.direct(text),start=chat.mode||add.length?null:direct?{function:{name:direct.name||'control_pc',arguments:direct.args}}:Life.first(text)||See.first(text);
   for(let round=0;;round++){const calls=[];let part='',raw='';if(!round&&start)calls.push(start);else{let r=await call({think:set.think&&!conv});
   if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think|support tools/i.test(e)){if(/tools/i.test(e))tools=undefined;r=await call(/think/i.test(e)?{}:{think:set.think&&!conv});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';

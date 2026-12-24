@@ -438,6 +438,10 @@ func act(op string, body []byte) ([]byte, error) {
 		return render(a.URL)
 	case "song":
 		return songs(a.Words)
+	case "captions":
+		return captions(a.URL)
+	case "savepic":
+		return savePicture(a.URL, a.Name)
 	case "tree":
 		return tree(p)
 	case "control":

@@ -24,7 +24,7 @@ const { More } = load();
 const now = new Date(2026, 11, 23, 10, 30); // a Wednesday morning
 const at = text => { const d = More.when(text, now).at; return d && [d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join(' '); };
 
-function quick(More, set = {}) { return vm.runInNewContext(read('quick.js') + '\n' + read('routine.js') + ';Quick', { Act: { T: {}, kit: { str: x => x, need: x => x } }, More, set, saveSet() {}, window: {}, $: () => ({}) }); }
+function quick(More, set = {}) { return vm.runInNewContext(read('quick.js') + '\n' + read('routine.js') + '\n' + read('see.js') + ';Quick', { Act: { T: {}, kit: { str: x => x, need: x => x } }, More, set, cur: null, saveSet() {}, window: {}, $: () => ({}) }); }
 test('a plain hour means the next one that makes sense', () => {
   assert.equal(at('at 5 to call Mom'), '12 23 17 0');
   assert.equal(at('at 5:30 p.m. to go'), '12 23 17 30');
@@ -332,4 +332,12 @@ test('orders for the computer, routines and typing', () => {
   for (const [t, w] of [['set brightness to 70', 'control_pc|set_brightness|70'], ['make the screen brighter', 'control_pc|brightness_up|'], ['dim the screen', 'control_pc|brightness_down|'], ['put the computer to sleep', 'control_pc|sleep|'], ['shut down the computer', 'control_pc|shut_down|'], ['Turn off my laptop please', 'control_pc|shut_down|'], ['restart the pc', 'control_pc|restart|'], ['cancel the shutdown', 'control_pc|cancel_shut_down|'], ['take a screenshot', 'control_pc|screenshot|'], ['open bluetooth settings', 'open_settings|bluetooth|'], ['open wi-fi settings', 'open_settings|wifi|'], ['Type hello from Sagi', 'type_text|hello from Sagi|'], ['type Meeting at 5 in notepad', 'type_text|Meeting at 5|notepad'], ['press enter', 'type_text|enter|'], ['movie mode', 'run_routine|start|movie'], ['start my work mode', 'run_routine|start|work'], ['party', 'run_routine|start|party'], ['When I say chill mode, set the volume to 20 and play lofi music', 'run_routine|save|chill mode'], ['delete party mode', 'run_routine|delete|party'], ['what routines do you have', 'run_routine|list|']]) assert.equal(d(t), w, t);
   for (const t of ['what type of dog is this', 'type of music', 'work', 'sleep', 'how do I shut down a server', 'what is screen brightness', 'restart', 'turn off the lights', 'write a poem about sleep', 'play a game mode', 'I like movie mode in my tv', 'open the document settings.txt', 'study tips']) assert.equal(d(t), null, t);
   assert.deepEqual([...Q.direct('when i say chill mode, set the volume to 20, open spotify and play rock and roll').args.steps], ['set the volume to 20', 'open spotify', 'play rock and roll']);
+});
+test('videos and pictures', () => {
+  const See = vm.runInNewContext(read('see.js') + ';See', { Act: { T: {}, kit: { str: x => x } }, cur: { m: [{ pics: [1, 2, 3] }] }, More: load().More });
+  for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s', 'https://youtu.be/dQw4w9WgXcQ?si=x', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ']) assert.equal(See.id(u), 'dQw4w9WgXcQ', u);
+  assert.equal(See.id('https://www.youtube.com/@name'), ''); assert.equal(See.first('open https://youtu.be/dQw4w9WgXcQ'), null); assert.equal(See.first('sum up https://youtu.be/dQw4w9WgXcQ').function.arguments.video, 'https://youtu.be/dQw4w9WgXcQ');
+  assert.equal(See.match('show me pictures of the taj mahal').args.words, 'the taj mahal'); assert.equal(See.match('save the second one').args.number, 2); assert.equal(See.match('save picture three').args.number, 3); assert.equal(See.match('save the last one').args.number, 3);
+  for (const t of ['show me pictures of my dog', 'save the file', 'picture this', 'find photos in my folder']) assert.equal(See.match(t), null, t);
+  const long = Array.from({ length: 3000 }, (_, i) => [i * 4, 'these are some words number ' + i]), s = See.script(long); assert.ok(s.text.length <= 16000 && s.part < 50); assert.match(s.text, /^\[0:00\]/); assert.ok(/\[19\d:/.test(s.text.split('\n').at(-1))); assert.equal(See.script(long.slice(0, 20)).part, 100);
 });
