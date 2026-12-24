@@ -40,6 +40,12 @@ await go('/hear?lang=');
 for (const [lang, near, text] of [['mr', 'mr,te', 'मला मराठीत सांग, आज हवामान कसं आहे'], ['mr', 'te', 'तुला मराठी येते का, मला मराठीत सांग'], ['bn', 'bn,te', 'আজ আবহাওয়া খুব ভালো'], ['pa', 'pa,te', 'ਅੱਜ ਮੌਸਮ ਬਹੁਤ ਵਧੀਆ ਹੈ'], ['kn', 'kn,te', 'ಸದಾ ಕನ್ನಡ ಮೂವಿಗಳು ಬೆಸ್ಟ್ ಕೊಡುತ್ತವೆ'], ['kn', 'kn,te', 'ಇದು ಒಳ್ಳೆಯ ಸಿನಿಮಾ'], ['te', 'kn,te', 'నాకు తెలుగులో చెప్పండి'], ['kn', 'te,kn', 'ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಳೆ ಬರುತ್ತಿದೆ']]) {
   const b = await (await go(`/tts?sid=2&speed=85&lang=${lang}`, text)).arrayBuffer(), h = await go('/stt?lang=&near=' + near, slow(b)); console.log(`asked ${near} ${lang}: ${h.headers.get('x-sagi-lang') === lang ? 'ok' : 'WRONG ' + h.headers.get('x-sagi-lang')}: ${text} => ${await h.text()}`);
 }
+// Silence and room noise are not words, in no language.
+for (const [name, f] of [['silence', () => 0], ['soft noise', () => (Math.random() - .5) * 400], ['fan', i => Math.sin(i / 21) * 700 + (Math.random() - .5) * 700], ['loud noise', () => (Math.random() - .5) * 6000]]) {
+  const n = 32000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(f(i)), 44 + i * 2);
+  const w = JSON.parse(await (await go('/stt?lang=&near=te', b)).text().then(t => /^\s*\{/.test(t) ? t : JSON.stringify({ text: t }))).text.trim(); console.log(`asked ${name}: ${w ? 'WRONG ' + w : 'ok, no words'}`); assert.ok(w.split(/\s+/).length < 3, w);
+}
 for (const [lang, sid, text] of auto) {
   const b = await (await go(`/tts?sid=${sid}&speed=95&lang=${lang}`, text)).arrayBuffer(), t = Date.now(), h = await go('/stt?lang=&near=te', slow(b)), words = await h.text(), got = h.headers.get('x-sagi-lang'); good += got === lang;
   console.log(`follow ${lang}: ${got === lang ? 'ok' : 'WRONG ' + got}, ${Date.now() - t} ms, ${(b.byteLength / 44100).toFixed(1)} s of speech: ${words}`); assert.equal(h.status, 200, words);

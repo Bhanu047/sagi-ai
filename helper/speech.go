@@ -189,7 +189,7 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	sec, ind, eu := float64(len(wav)-44)/32000, in(indian, l), in(europe, l)
 	few := sec < 6
 	if have("te") && (ind || few) {
-		real, k, n, p, tried := l == "en", 0.0, 0, "", false
+		real, k, n, p, tried, mute := l == "en", 0.0, 0, "", false, false
 		if real {
 			k = 1
 		}
@@ -209,6 +209,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 					return "", "", err
 				}
 				k, real = 1, true
+				// Nothing in English is not always silence: it can be a sentence in the owner's own language.
+				if _, m := known(p); m == 0 && near != "" {
+					k, real, mute = 0, false, true
+				}
 			}
 			if real && n > 1 && !ind && near == "" {
 				if !eu {
@@ -226,6 +230,9 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			return "", "", err
 		}
 		all, top, pure := letters(t)
+		if mute && (all < 0.9 || len(strings.Fields(t)) < 2) {
+			return p, "en", nil
+		}
 		// "Tamila Pesse": no English words, and the Indian listener wrote Latin letters. The Telugu listener always writes
 		// what it hears, and that shows whether it was an Indian language.
 		if all < 0.3 && near != "" && k <= 0.5 && n > 0 && have("tl") {

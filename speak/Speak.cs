@@ -154,15 +154,18 @@ public static class SagiSpeak {
     int n = (wav.Length - 44) / 2; float sec = n / 16000f; string l = Guess(wav), top;
     bool indian = Array.IndexOf(Indian, l) >= 0, europe = Array.IndexOf(Europe, l) >= 0, few = sec < 6; double all, pure;
     if (Have("te") && (indian || few)) {
-      string p = null; bool real = l == "en"; int w = 0; double k = real ? 1 : 0;
+      string p = null; bool real = l == "en", mute = false; int w = 0; double k = real ? 1 : 0;
       if (few && Have("en")) {
         Start("en"); p = Words(wav); k = Known(Text(p), out w); real = k >= 0.75 && w > 0;
         // "Ye bare": real words, but nobody says that. A short sentence needs an everyday word, or the sound of English.
         if (real && Near != "" && w < 5 && l != "en" && !Everyday(Text(p))) { real = false; k = 0; }
-        if (w == 0 && !indian) { p = Words(Quiet(wav)); k = 1; real = true; }
+        if (w == 0 && !indian) { p = Words(Quiet(wav)); k = 1; real = true;
+          // Nothing in English is not always silence: it can be a sentence in the owner's own language.
+          int m; Known(Text(p), out m); if (m == 0 && Near != "") { k = 0; real = false; mute = true; } }
         if (real && w > 1 && !indian && Near == "") { Lang = l == "en" || !europe ? "en" : l; return p; }
       }
       Start("te"); string t = Words(few ? Quiet(wav) : wav); Letters(Text(t), out all, out top, out pure);
+      if (mute && (all < 0.9 || Text(t).Trim().Split(' ').Length < 2)) { Lang = "en"; return p; }
       // "Tamila Pesse": no English words, and the Indian listener wrote Latin letters. The Telugu listener always writes what
       // it hears, and that shows whether it was an Indian language.
       if (all < 0.3 && Near != "" && k <= 0.5 && w > 0 && Have("tl")) { Start("tl"); string u = Words(Quiet(wav)); if (SpokenWords(Text(u), Near) != "") { t = u; Letters(Text(t), out all, out top, out pure); } }
