@@ -68,6 +68,8 @@ public static class SagiAct {
       case "captions": return Captions(S(a, "url"));
       case "savepic": return SavePicture(S(a, "url"), S(a, "name"));
       case "sound": return Out(new { level = Sound() });
+      case "window": return Window(S(a, "name"), S(a, "kind"));
+      case "space": { DriveInfo d = new DriveInfo(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))); return Out(new { free = d.AvailableFreeSpace, all = d.TotalSize }); }
       case "type": return TypeText(S(a, "words"), S(a, "name"), S(a, "kind"));
       case "target": return Out(new { title = Title(Target(S(a, "name"))) });
       case "settings": return Settings(S(a, "name"));
@@ -331,6 +333,14 @@ public static class SagiAct {
   static void Keys(params ushort[] l) {
     List<Input> i = new List<Input>(); foreach (ushort k in l) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; i.Add(a); } foreach (ushort k in l.Reverse()) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; a.U.K.Flags = 2; i.Add(a); }
     SendInput((uint)i.Count, i.ToArray(), Marshal.SizeOf(typeof(Input)));
+  }
+  // Close or minimize the window of another program. It closes like the X button: a program with unsaved work asks first.
+  [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr a, IntPtr b);
+  static byte[] Window(string name, string kind) {
+    if (kind != "close" && kind != "minimize") throw new Exception("Sagi cannot do that with a window."); if (kind == "close" && name.Trim() == "") throw new Exception("Which program should be closed?");
+    IntPtr h; try { h = Target(name); } catch { throw new Exception(name.Trim() == "" ? "No other window is open." : name + " is not open."); } string t = Title(h);
+    if (kind == "close" && Shells.Contains(Program(h).Replace(" ", ""))) throw new Exception("For your safety, Sagi does not close " + t + ".");
+    if (kind == "minimize") ShowWindow(h, 6); else PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); return Out(new { ok = true, title = t });
   }
   static byte[] TypeText(string text, string name, string key) {
     IntPtr h = Target(name); if (Shells.Contains(Program(h).Replace(" ", ""))) throw new Exception("For your safety, Sagi does not type into " + Title(h) + ".");
