@@ -64,6 +64,7 @@ enum Tongue {
   static func neat(_ s: String, _ l: String?) -> String {
     var t = swap(s, #"\s*\(\s*(?:followed by|follow this|write (?:the|your) whole answer|answer in the language|from the sagi app|spoken:|this message is in)[^)\n]*(?:\)|$)"#, "")
     t = swap(t, #"(?:\(\s*)?\[(?:App|Tool|System)[^\]\n:]{0,20}:[^\]\n]*(?:\]\s*\)?|$)"#, ""); t = swap(t, #"(?m)(^|\s)\(\s*\)(?=\s*$)"#, "$1")
+    t = swap(t, #"\s*(?:\*+)?(?:Follow (?:this|it)|I (?:will )?follow (?:this|it))[^.\n]{0,20}\bnever write (?:it|this) down[.!]?(?:\*+)?"#, "")
     if indian(l) { t = t.replacingOccurrences(of: #"\s*\((?=[A-Z])[^()\u0900-\u0D7F]{12,}(?:\)|$)"#, with: "", options: .regularExpression); t = swap(t, #"\n+\s*(?:English|Translation)\s*:[\s\S]*$"#, "") }
     if let (from, to) = ["te": (UInt32(0x900), UInt32(0xC00)), "hi": (UInt32(0xC00), UInt32(0x900))][l ?? ""] {
       t = String(String.UnicodeScalarView(t.unicodeScalars.compactMap { c -> Unicode.Scalar? in let x = c.value; if x > from, x < from + 0x70, x != 0x964, x != 0x965 { return x - from == 0x3C ? nil : Unicode.Scalar(x - from + to) }; return c })) }
