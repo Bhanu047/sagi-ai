@@ -307,10 +307,16 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	return t, l, err
 }
 
-// The same recording with a little silence around it. Short sentences are heard better that way.
+// The same recording with a little silence around it. Short sentences are heard better that way. The last part before the first
+// word is a very soft noise, like a quiet room: right after perfect silence the first letter gets lost ("naku" became "aku").
 func quiet(wav []byte) []byte {
 	b := make([]byte, len(wav)+51200)
 	copy(b, wav[:44])
+	for i, r := 44+9600, uint32(7); i < 44+19200; i += 2 {
+		r = r*1103515245 + 12345
+		v := int16((r>>16)%61) - 30
+		b[i], b[i+1] = byte(v), byte(v>>8)
+	}
 	copy(b[44+19200:], wav[44:])
 	return b
 }

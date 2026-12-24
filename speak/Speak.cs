@@ -204,8 +204,9 @@ public static class SagiSpeak {
     System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(json, "\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
     return m.Success ? System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value) : "";
   }
-  // The same recording with a little silence around it. Short sentences are heard better that way.
-  static byte[] Quiet(byte[] wav) { byte[] b = new byte[wav.Length + 51200]; Array.Copy(wav, 0, b, 0, 44); Array.Copy(wav, 44, b, 44 + 19200, wav.Length - 44); return b; }
+  // The same recording with a little silence around it. Short sentences are heard better that way. The last part before the first
+  // word is a very soft noise, like a quiet room: right after perfect silence the first letter gets lost ("naku" became "aku").
+  static byte[] Quiet(byte[] wav) { byte[] b = new byte[wav.Length + 51200]; Array.Copy(wav, 0, b, 0, 44); uint r = 7; for (int i = 44 + 9600; i < 44 + 19200; i += 2) { r = unchecked(r * 1103515245 + 12345); short v = (short)((int)((r >> 16) % 61) - 30); b[i] = (byte)v; b[i + 1] = (byte)(v >> 8); } Array.Copy(wav, 44, b, 44 + 19200, wav.Length - 44); return b; }
   // How many of the words are real English words.
   static HashSet<string> english;
   static double Known(string t, out int words) {
