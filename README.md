@@ -97,7 +97,7 @@ There are also real phone apps with the AI (Qwen) **inside the phone**. It works
 
 ### Sagi in Even G2 glasses
 
-Speak to the glasses and read the answer in them. In the Even Realities app, turn on Developer Mode, open Even Hub and press **Scan QR**. On your computer, open **Sagi on my phone**, then **My smart glasses**, and scan the code. Your computer must be on, and the phone unlocked.
+Speak to the glasses and read the answer in them. The first time, sign in at [hub.evenrealities.com/login](https://hub.evenrealities.com/login) with the account of your Even Realities app, then close the app fully and open it again. Now **Even Hub** in the app has a developer section at the top right. Press **Scan QR** there. On your computer, open **Sagi on my phone**, then **My smart glasses**, and scan the code. Your computer must be on, and the phone unlocked.
 
 ## Privacy
 

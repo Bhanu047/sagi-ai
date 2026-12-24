@@ -13,7 +13,7 @@ document.querySelectorAll('[data-i]').forEach(e=>e.prepend(icon(e.dataset.i)));
 const tool=(k,t,f)=>{const b=el('button','',t);b.prepend(icon(k));b.onclick=()=>f(b);return b};
 let set={name:'',notes:[],model:'sagi',think:false,aloud:false,lang:'',voice:'',sayAs:'Sah-ghee',speed:90,theme:'light',web:false,suggest:true,tasks:[],...get('settings',{})},cur=null,job=null,models=[],timer;set.lang='';set.aloud=false;if(!set.follow){set.follow=true;set.lang='';set.noBetter=false}
 if(!(set.fem>=2)){set.voice='k:2';set.speed=90;set.fem=2}
-const saveSet=()=>{put('settings',set);tellName()},saveChat=c=>put('chat.'+c.id,c);
+const saveSet=()=>put('settings',set),saveChat=c=>put('chat.'+c.id,c);
 const chats=()=>Object.keys(localStorage).filter(k=>k.startsWith('sagi.chat.')).map(k=>get(k.slice(5))).filter(c=>c&&Array.isArray(c.m)).sort((a,b)=>b.t-a.t);
 
 function toast(t,act,fn){const o=$('toast');o.textContent=t;if(act){const b=el('button','',act);b.onclick=()=>{fn();o.classList.remove('on')};o.append(b)}try{if(o.matches(':popover-open'))o.hidePopover();o.showPopover()}catch{}o.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>{o.classList.remove('on');try{o.hidePopover()}catch{}},act?7000:3500)}
@@ -169,8 +169,6 @@ function side(){document.body.classList.toggle('noside',set.side===false)}side()
 // In Sagi's own window the page also draws the top edge. Tell the window which colors its buttons sit on.
 const shell=window.chrome?.webview;if(shell)document.documentElement.classList.add('own');
 function edge(){if(!shell)return;const c=getComputedStyle(document.documentElement),v=n=>c.getPropertyValue(n).trim();const p=$('cv').open?['#0f1235','#f5f3ea']:[v('--paper'),v('--ink')];if(edge.was!==p+'')shell.postMessage('bar:'+(edge.was=p+'')+($('cv').open?'':',keep'))}
-// The start screen greets the owner by name.
-function tellName(){const w=window.chrome?.webview;if(w&&tellName.was!==set.name)w.postMessage('name:'+(tellName.was=set.name))}
 if(shell){new MutationObserver(edge).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});new MutationObserver(edge).observe($('cv'),{attributes:true,attributeFilter:['open']})}
 $('scroll').onclick=()=>document.body.classList.remove('nav');
 $('think').checked=set.think;$('think').onchange=e=>{set.think=e.target.checked;saveSet()};

@@ -24,12 +24,11 @@ final class Sagi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegat
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1200, area.width - 40), height: min(840, area.height - 40)), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     window.title = "Sagi AI"; window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true
     window.minSize = NSSize(width: 420, height: 520); window.isReleasedWhenClosed = false; window.delegate = self; window.backgroundColor = look(UserDefaults.standard.string(forKey: "look") ?? "#f6f5ee")
-    // The welcome while Sagi starts: a night sky, the logo and a greeting with the owner's name.
-    let v = NSView(); window.contentView = v; v.wantsLayer = true; let sky = CAGradientLayer(); sky.type = .radial; sky.colors = [look("#474ea8").cgColor, look("#262b63").cgColor, look("#12153a").cgColor]; sky.locations = [0, 0.5, 1]; sky.startPoint = CGPoint(x: 0.5, y: 0.56); sky.endPoint = CGPoint(x: 1.1, y: 1.3); sky.frame = v.bounds; sky.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]; v.layer = CALayer(); v.layer?.addSublayer(sky)
-    let hour = Calendar.current.component(.hour, from: Date()), name = UserDefaults.standard.string(forKey: "ownerName") ?? ""; note.stringValue = name.isEmpty ? "Welcome" : (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening") + ", " + name; let logo = NSImageView(image: NSImage(contentsOf: folder.appendingPathComponent("www/icon.png")) ?? NSApp.applicationIconImage)
-    note.textColor = look("#f5f3ea"); note.font = NSFont(name: "Georgia", size: 32) ?? .systemFont(ofSize: 30); note.alignment = .center; note.maximumNumberOfLines = 4
+    // A night sky while Sagi starts. Then the page plays the welcome (www/welcome.js) in the same colors.
+    let v = NSView(); window.contentView = v; v.wantsLayer = true; v.layer?.backgroundColor = look("#0b0e2b").cgColor; let logo = NSProgressIndicator(); logo.style = .spinning; logo.appearance = NSAppearance(named: .darkAqua); logo.startAnimation(nil)
+    note.textColor = look("#f5f3ea"); note.font = .systemFont(ofSize: 16); note.alignment = .center; note.maximumNumberOfLines = 4
     for x in [logo, note, web!] as [NSView] { x.translatesAutoresizingMaskIntoConstraints = false; v.addSubview(x) }
-    NSLayoutConstraint.activate([logo.centerXAnchor.constraint(equalTo: v.centerXAnchor), logo.centerYAnchor.constraint(equalTo: v.centerYAnchor, constant: -40), logo.widthAnchor.constraint(equalToConstant: 150), logo.heightAnchor.constraint(equalToConstant: 150), note.topAnchor.constraint(equalTo: logo.bottomAnchor, constant: 24), note.centerXAnchor.constraint(equalTo: v.centerXAnchor), note.widthAnchor.constraint(lessThanOrEqualToConstant: 620), web.topAnchor.constraint(equalTo: v.topAnchor), web.bottomAnchor.constraint(equalTo: v.bottomAnchor), web.leadingAnchor.constraint(equalTo: v.leadingAnchor), web.trailingAnchor.constraint(equalTo: v.trailingAnchor)])
+    NSLayoutConstraint.activate([logo.centerXAnchor.constraint(equalTo: v.centerXAnchor), logo.centerYAnchor.constraint(equalTo: v.centerYAnchor, constant: -40), logo.widthAnchor.constraint(equalToConstant: 32), logo.heightAnchor.constraint(equalToConstant: 32), note.topAnchor.constraint(equalTo: logo.bottomAnchor, constant: 24), note.centerXAnchor.constraint(equalTo: v.centerXAnchor), note.widthAnchor.constraint(lessThanOrEqualToConstant: 620), web.topAnchor.constraint(equalTo: v.topAnchor), web.bottomAnchor.constraint(equalTo: v.bottomAnchor), web.leadingAnchor.constraint(equalTo: v.leadingAnchor), web.trailingAnchor.constraint(equalTo: v.trailingAnchor)])
     window.setFrameAutosaveName("Sagi"); if UserDefaults.standard.string(forKey: "NSWindow Frame Sagi") == nil { window.center() }
     menus(); if !hiddenStart { front() }
     wake(tries: 0)
@@ -96,7 +95,6 @@ final class Sagi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegat
     if s == "ready" { web.isHidden = false; window.makeFirstResponder(web) }
     else if s == "front" { front() } else if s == "away" { window.orderOut(nil) }
     else if s == "print" { let o = web.printOperation(with: .shared); o.view?.frame = web.bounds; o.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) }
-    else if s.hasPrefix("name:") { UserDefaults.standard.set(String(s.dropFirst(5)), forKey: "ownerName") }
     else if s == "key:1" || s == "key:0" { quickKey(s == "key:1") } else if s.hasPrefix("paste:") { putBack(String(s.dropFirst(6))) }
     else if s.hasPrefix("stay:") {
       stay = s == "stay:1"
