@@ -96,13 +96,13 @@ const Welcome = (() => {
   const ALL = [['Lotus', lotus], ['Light', light], ['Silk', silk], ['Galaxy', galaxy], ['World', world]], LONG = 3.2;
   // Sagi greets in the language of the computer: morning, day, evening.
   const HI = { en: 'Good morning|Good afternoon|Good evening', es: 'Buenos d\u00edas|Buenas tardes|Buenas noches', fr: 'Bonjour|Bonjour|Bonsoir', de: 'Guten Morgen|Guten Tag|Guten Abend', it: 'Buongiorno|Buon pomeriggio|Buonasera', pt: 'Bom dia|Boa tarde|Boa noite', nl: 'Goedemorgen|Goedemiddag|Goedenavond', pl: 'Dzie\u0144 dobry|Dzie\u0144 dobry|Dobry wiecz\u00f3r', sv: 'God morgon|God eftermiddag|God kv\u00e4ll', tr: 'G\u00fcnayd\u0131n|\u0130yi g\u00fcnler|\u0130yi ak\u015famlar', id: 'Selamat pagi|Selamat siang|Selamat malam', ru: '\u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e|\u0414\u043e\u0431\u0440\u044b\u0439 \u0434\u0435\u043d\u044c|\u0414\u043e\u0431\u0440\u044b\u0439 \u0432\u0435\u0447\u0435\u0440', ja: '\u304a\u306f\u3088\u3046\u3054\u3056\u3044\u307e\u3059|\u3053\u3093\u306b\u3061\u306f|\u3053\u3093\u3070\u3093\u306f', ko: '\uc88b\uc740 \uc544\uce68\uc774\uc5d0\uc694|\uc548\ub155\ud558\uc138\uc694|\uc88b\uc740 \uc800\ub141\uc774\uc5d0\uc694', zh: '\u65e9\u4e0a\u597d|\u4e0b\u5348\u597d|\u665a\u4e0a\u597d' };
-  const hello = (name, h = new Date().getHours(), l = navigator.language.slice(0, 2)) => (HI[l] || HI.en).split('|')[h < 4 || h >= 17 ? 2 : h < 12 ? 0 : 1] + (name ? ', ' + name : '');
+  const hello = (name, h = new Date().getHours(), l = navigator.language.slice(0, 2)) => (HI[l] || HI.en).split('|')[h >= 17 ? 2 : h < 12 ? 0 : 1] + (name ? ', ' + name : '');
   function frame(cv, n, t, o) { const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); ALL[n][1](c, w, h, t, o); }
   // Plays once and ends. "stop" ends it early.
   function play(cv, n, o, end) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let t0 = 0, off = false; const step = now => { if (off) return; t0 ||= now; const t = (now - t0) / 1000; frame(cv, n, still ? LONG : Math.min(t, o.long || LONG), o); if (t < (still ? 1 : o.long || LONG)) requestAnimationFrame(step); else { off = true; end?.(); } }; requestAnimationFrame(step); return () => { off = true; }; }
   // In Sagi's own window this is the first thing on the page, before the app itself. It covers everything until the flower is
   // open, the greeting was there for a moment and the app is ready. A busy computer makes it slower, but nothing is left out.
-  const PICK = 0, END = 3.9; let over = null, ready = false, on = false;
+  const PICK = 0, END = 3.9; let over = null, ready = false, on = false, seen = 0;
   function open() {
     const shell = window.chrome?.webview; if (!shell) return;
     let name = ''; try { name = JSON.parse(localStorage.getItem('sagi.settings'))?.name || ''; } catch { }
@@ -113,7 +113,8 @@ const Welcome = (() => {
       cv.onclick = press; addEventListener('keydown', press, true);
       const step = now => {
         // Never more than a small step, so that a slow moment does not jump over a part.
-        t += Math.min(.1, last ? (now - last) / 1000 : 0); last = now; frame(cv, PICK, t, o);
+        if (seen || now - began > 5000) t += Math.min(.1, last ? (now - last) / 1000 : 0); last = now; // it waits until the window really shows it
+        frame(cv, PICK, t, o);
         if (!told) { told = true; requestAnimationFrame(() => shell.postMessage('ready')); }
         if (!bye && (ready && (skip || t >= END) || performance.now() - began > 15000)) { bye = now; removeEventListener('keydown', press, true); }
         // First the flower goes into the night, then the night lifts. So two greetings are never on top of each other.
@@ -124,6 +125,6 @@ const Welcome = (() => {
       img.src = '/mark.webp'; Promise.race([Promise.all([img.decode(), document.fonts.load('40px Marcellus')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { }).then(() => { if (img.naturalWidth) o.img = img; requestAnimationFrame(step); });
     });
   }
-  return { open, get over() { return over; }, get on() { return on; }, free() { ready = true; }, ALL, LONG, hello, frame, play };
+  return { open, get over() { return over; }, get on() { return on; }, free() { ready = true; }, go() { seen = 1; }, ALL, LONG, hello, frame, play };
 })();
 Welcome.open();

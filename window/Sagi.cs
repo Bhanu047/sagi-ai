@@ -203,7 +203,7 @@ class SagiWindow : Form {
   // The page says which color is behind the window buttons.
   // Not "waiting.Visible": that is also false while the whole window is hidden near the clock.
   bool revealed; Action after; // the colors of the window buttons, once the welcome is gone
-  void Reveal() { if (revealed) return; revealed = true; waiting.Visible = false; if (after != null) after(); Fit(); view.Focus(); }
+  void Reveal() { if (revealed) return; revealed = true; waiting.Visible = false; if (after != null) after(); Fit(); view.Focus(); view.Update(); Script("Welcome.go()"); }
   void Message(string m) {
     if (m == "ready") { Reveal(); return; }
     if (m == "front") { Front(); return; }
