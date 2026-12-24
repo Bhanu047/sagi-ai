@@ -14,10 +14,10 @@ const Welcome = (() => {
   const NIGHT = ['#090b26', '#171a48', '#2b2352'], BOX = 512;
   // The greeting comes out of the light: from the middle, or from left to right behind a spark.
   function greet(c, text, x, y, size, max, p, side) {
-    if (p <= 0) return; const z = fit(c, text, size, max), half = c.measureText(text).width / 2 * z / size + 30, a = side ? x - half : x, b = x + half, g = c.createLinearGradient(side ? a : x - half, 0, b, 0), e = .18, q = p * (1 + e);
+    if (p <= 0) return; const z = fit(c, text, size, max), half = c.measureText(text).width / 2 * z / size + 30, a = x - half, b = x + half, g = c.createLinearGradient(side ? a : x - half, 0, b, 0), e = .18, q = p * (1 + e);
     const at = (v, al) => g.addColorStop(clamp(v), `rgba(${INK},${al})`);
     if (side) { at(q - e, 1); at(q, 0); } else { at(.5 - q / 2, 0); at(.5 - (q - e) / 2, q > e ? 1 : 0); at(.5 + (q - e) / 2, q > e ? 1 : 0); at(.5 + q / 2, 0); }
-    c.fillStyle = p >= 1 ? `rgb(${INK})` : g; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); return mix(a, b, clamp(q));
+    c.font = `${z}px Marcellus, Georgia, serif`; c.fillStyle = p >= 1 ? `rgb(${INK})` : g; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); return mix(a, b, clamp(q));
   }
   // The logo without its tile. "mask" paints white where it may be seen; its own size is 512.
   let pad = null;

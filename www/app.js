@@ -213,8 +213,13 @@ const LANGS='telugu|hindi|tamil|english|spanish|french|german|italian|portuguese
 const plainEnglish=t=>{const w=t.toLowerCase().match(/[a-z']+/g)||[],n=w.filter(x=>/^(?:the|is|are|was|i|i'm|you|your|what|how|why|when|where|who|which|can|could|will|would|to|a|an|in|my|me|do|does|did|of|and|for|it|this|that|not|have|has|be|with|on|if|so|write|give|show|tell|please|need|want)$/.test(x)).length;return w.length>1&&n>=2&&n/w.length>=.25};
 // Qwen speaks Telugu like a book. Gemma speaks it like a friend, so it answers in Indian languages when the owner has it.
 const INDIAN='gemma4:e4b',isIndian=l=>/^(?:te|hi|ta|kn|ml|bn|gu|pa|mr|or)$/.test(l||''),brain=l=>isIndian(l)&&models.includes(INDIAN)?INDIAN:set.model;
-function follow(text,spoken,said){near(text);const by=named1(text),l0=letters(text),l=by&&isIndian(l0)?by:l0,mixed=said.some(c=>letters(c||''));
+// Some languages share their letters: Urdu and Arabic, Ukrainian and Russian, Marathi and Hindi, Japanese and Chinese.
+// Then special letters decide, or Sagi's ears.
+const KIN={ar:['ur','fa'],ru:['uk','bg'],hi:['mr','ne'],zh:['ja']};
+function kin(t,spoken){const l=letters(t);if(l==='ar'&&/[\u0679\u0688\u0691\u06BA\u06C1\u06D2]/.test(t))return'ur';if(l==='ru'&&/[\u0456\u0457\u0454\u0491]/i.test(t))return'uk';if(l==='hi'&&/\u0933|(?:^|\s)(?:\u0906\u0939\u0947|\u0915\u093e\u092f|\u0915\u0938\u0947|\u0915\u0938\u093e|\u0906\u0923\u093f|\u0928\u093e\u0939\u0940)(?=$|[\s?.!,])/.test(t))return'mr';return spoken&&KIN[l]?.includes(mine())&&TNAME[mine()]?mine():l}
+function follow(text,spoken,said){near(text);const by=named1(text),l0=kin(text,spoken),l=by&&isIndian(l0)?by:l0,mixed=said.some(c=>letters(c||''));
  if(!l&&text.split(/\s+/).length<=16&&!/\b(?:if|when|whenever|why|not)\b/i.test(text)&&new RegExp('\\b(?:speak|talk|answer|reply|respond|say|tell|explain|write|translate|communicate|continue|switch|change|convert|know)\\b.{0,80}\\b(?:'+LANGS+')\\b','i').test(text))return{want:'',line:''};
+ if(!spoken&&/^(?:ar|ru|zh)$/.test(l))return{want:'',line:'(Answer in the language of this message.)'};
  const want=l||(spoken&&TNAME[mine()]?mine():plainEnglish(text)?'en':'');if(!want)return{want:'',line:mixed?'(Answer in the language of this message, not in the one from before.)':''};
  return{want,line:want!=='en'||mixed?'(Write your whole answer in '+TNAME[want]+'.'+(want==='en'?'':' Use everyday spoken '+TNAME[want]+', short and natural, the way friends talk, friendly and polite, not bookish.'+(isIndian(want)?' Write common English words in '+TNAME[want]+' letters too. Do not translate your answer into English.':''))+')':''}}
 // What the owner wants to hear, not to read: a poem in a text box is read aloud too.
@@ -222,7 +227,7 @@ const VERSE=/\b(?:story|stories|poems?|poetry|verse|joke|song|prayer|shloka|slok
 const foreign=t=>(t.match(/[\u0370-\uFFFF]/g)||[]).length>(t.match(/[a-z]/gi)||[]).length;
 const unbox=t=>t.replace(/^[ \t]*```(\w*)[ \t]*\n([\s\S]*?)(?:\n?[ \t]*```[ \t]*(?=\n|$)|(?![\s\S]))/gm,(m,l,b)=>/^te?xt$/i.test(l)||!l&&foreign(b)?b:m);
 // Notes about tools that the AI writes by mistake.
-const clean=t=>t.split(/(```[\s\S]*?(?:```|$))/).map((x,i)=>i%2?x:x.replace(/\(?\s*\[(?:App|Tool|System)[^\]\n:]{0,20}:[^\]\n]*(?:\]\s*\)?|$)/gi,'').replace(/(^|\s)\(\s*\)/g,'$1')).join('');
+const clean=t=>t.split(/(```[\s\S]*?(?:```|$))/).map((x,i)=>i%2?x:x.replace(/(?:\(\s*)?\[(?:App|Tool|System)[^\]\n:]{0,20}:[^\]\n]*(?:\]\s*\)?|$)/gi,'').replace(/(^|\s)\(\s*\)(?=\s*$)/gm,'$1')).join('');
 // No English copy in brackets after a Telugu answer.
 const oneTongue=t=>/```/.test(t)?t:t.replace(/\s*\((?=[A-Z])[^()\u0900-\u0D7F]{12,}(?:\)|$)/g,'').replace(/\n+\s*(?:English|Translation)\s*:[\s\S]*$/i,'');
 // Small examples teach the AI how people really talk.
