@@ -345,6 +345,9 @@ func letters(t string) (all float64, top string, pure float64) {
 
 // The letters of these languages stand in the same order, so a sound written in a neighbour's letters can be written in the right ones.
 func turn(t, to string) string {
+	if to == "mr" || to == "ne" { // written like Hindi
+		to = "hi"
+	}
 	b := rune(0)
 	for i, x := range blocks {
 		if x == to {
@@ -421,7 +424,7 @@ func listener(lang string) string {
 	if (lang == "en" || lang == "es") && have("en") {
 		return "parakeet"
 	}
-	if in(" tl hq tq ", lang) {
+	if in(" tl hq tq rq bq pq gq ", lang) {
 		return lang
 	}
 	if (lang == "te" || lang == "hi" || lang == "ta") && have("te") {
@@ -455,7 +458,7 @@ func hearing(lang string) error {
 		c.text(24, sub("voice", "en-joiner.int8.onnx"))
 		c.text(104, sub("voice", "en-tokens.txt"))
 		c.text(128, "nemo_transducer")
-	case "tl", "hq", "tq":
+	case "tl", "hq", "tq", "rq", "bq", "pq", "gq":
 		c.text(40, sub("voice", kind+"-model.int8.onnx"))
 		c.text(104, sub("voice", kind+"-tokens.txt"))
 	case "omni":
@@ -603,7 +606,7 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 }
 
 // Languages with a listener of their own, which is better than the one for all.
-var ownEar = map[string]string{"te": "tl", "hi": "hq", "ta": "tq"}
+var ownEar = map[string]string{"te": "tl", "hi": "hq", "ta": "tq", "mr": "rq", "bn": "bq", "pa": "pq", "gu": "gq"}
 
 // The voices inside the Indian voice file.
 var indianVoice = map[string]int{"te": 19, "ta": 18, "kn": 8, "ml": 11, "mr": 12, "bn": 2, "pa": 15, "ne": 14}
@@ -665,8 +668,8 @@ func fold(w string) string {
 
 var (
 	smallWords map[string]map[string]bool // for each language; a word that ends with * may go on
-	tongues    = []string{"te", "hi", "ta", "kn", "ml"}
-	called     = map[string][]string{"te": {"తెలుగు"}, "hi": {"హింది"}, "ta": {"తమిళ"}, "kn": {"కనడ"}, "ml": {"మలయాళ", "మలయాల", "మల్యాల"}}
+	tongues    = []string{"te", "hi", "ta", "kn", "ml", "mr"}
+	called     = map[string][]string{"te": {"తెలుగు"}, "hi": {"హింది"}, "ta": {"తమిళ"}, "kn": {"కనడ"}, "ml": {"మలయాళ", "మలయాల", "మల్యాల"}, "mr": {"मराठी"}}
 )
 
 // spokenWords says which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own

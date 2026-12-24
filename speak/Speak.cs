@@ -61,7 +61,7 @@ public static class SagiSpeak {
   static string kind = "";
   static string Listener(string voice, string lang) {
     if ((lang == "en" || lang == "es") && Have("en")) return "parakeet";
-    if (lang == "tl" || lang == "hq" || lang == "tq") return lang;
+    if (lang.Length == 2 && lang[1] == 'q' || lang == "tl") return lang;
     if ((lang == "te" || lang == "hi" || lang == "ta") && Have("te")) return "omni";
     return "whisper " + lang;
   }
@@ -140,7 +140,7 @@ public static class SagiSpeak {
 
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
   // Languages with a listener of their own, which is better than the one for all.
-  static string Ear(string l) { string k = l == "te" ? "tl" : l == "hi" ? "hq" : l == "ta" ? "tq" : ""; return k != "" && Have(k) ? k : ""; }
+  static string Ear(string l) { string k = l == "te" ? "tl" : l == "hi" ? "hq" : l == "ta" ? "tq" : l == "mr" ? "rq" : l == "bn" ? "bq" : l == "pa" ? "pq" : l == "gu" ? "gq" : ""; return k != "" && Have(k) ? k : ""; }
   static string With(string ear, byte[] wav) { Start(ear); return Words(Quiet(wav)); }
   public static string Hear(byte[] wav) {
     // "te,kn": the owner's own language first, then others that they also speak.
@@ -215,7 +215,8 @@ public static class SagiSpeak {
   }
   // The letters of these languages stand in the same order, so a sound written in a neighbour's letters can be written in the right ones.
   static string Turn(string t, string to) {
-    int b = 0x900 + 0x80 * Array.IndexOf(Blocks, to); if (to == "ta") return Tamil(t); StringBuilder o = new StringBuilder();
+    if (to == "mr" || to == "ne") to = "hi"; int k = Array.IndexOf(Blocks, to), b = 0x900 + 0x80 * k; if (k < 0) return t; // Marathi is written like Hindi
+    if (to == "ta") return Tamil(t); StringBuilder o = new StringBuilder();
     foreach (char x in t) { char y = x >= 0x900 && x < 0xD80 && x != 0x964 && x != 0x965 ? (char)(b + (x & 0x7F)) : x; if (y != 0xC3C) o.Append(y); }
     return o.ToString();
   }
@@ -231,7 +232,7 @@ public static class SagiSpeak {
     }
     return o.ToString();
   }
-  static readonly string[] Tongues = { "te", "hi", "ta", "kn", "ml" }, Called = { "\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41", "\u0c39\u0c3f\u0c02\u0c26\u0c3f", "\u0c24\u0c2e\u0c3f\u0c33", "\u0c15\u0c28\u0c21", "\u0c2e\u0c32\u0c2f\u0c3e\u0c33 \u0c2e\u0c32\u0c2f\u0c3e\u0c32 \u0c2e\u0c32\u0c4d\u0c2f\u0c3e\u0c32" };
+  static readonly string[] Tongues = { "te", "hi", "ta", "kn", "ml", "mr" }, Called = { "\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41", "\u0c39\u0c3f\u0c02\u0c26\u0c3f", "\u0c24\u0c2e\u0c3f\u0c33", "\u0c15\u0c28\u0c21", "\u0c2e\u0c32\u0c2f\u0c3e\u0c33 \u0c2e\u0c32\u0c2f\u0c3e\u0c32 \u0c2e\u0c32\u0c4d\u0c2f\u0c3e\u0c32", "\u092e\u0930\u093e\u0920\u0940" };
   static Dictionary<string, HashSet<string>> small; // for each language; a word that ends with * may go on
   // Which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own language wins when
   // it has as many of them.
@@ -390,7 +391,19 @@ public static class SagiSpeak {
   const string O = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/";
   const string C = "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/";
   static readonly Dictionary<string, Part[]> extras = new Dictionary<string, Part[]> {
-    // Better listening for Hindi and Tamil (AI4Bharat IndicConformer).
+    // Better listening for Indian languages (AI4Bharat IndicConformer).
+    { "rq", new[] {
+      new Part("voice", "rq-tokens.txt", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),
+      new Part("voice", "rq-model.int8.onnx", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/mr/model.int8.onnx", 197595593, "1ea81e55c4b9b12624c9d02a5b9c1b6f7c871c78a55ff52d333f81cb5136eaf2") } },
+    { "bq", new[] {
+      new Part("voice", "bq-tokens.txt", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),
+      new Part("voice", "bq-model.int8.onnx", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/bn/model.int8.onnx", 197595578, "e9120a534f69df065314be468bf15579f1b92a4cd8c07ad119b80b69244718a8") } },
+    { "pq", new[] {
+      new Part("voice", "pq-tokens.txt", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),
+      new Part("voice", "pq-model.int8.onnx", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/pa/model.int8.onnx", 197595548, "ccd02e5ae7e71b6719de517c2819ce570247c1d9e79b3348e76cfd5eb3e5dbbc") } },
+    { "gq", new[] {
+      new Part("voice", "gq-tokens.txt", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),
+      new Part("voice", "gq-model.int8.onnx", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/gu/model.int8.onnx", 197595461, "822ed7f0b809bbd479275bf91c913d05564b88c0d082bbcba2f37999b88cb598") } },
     { "hq", new[] {
       new Part("voice", "hq-tokens.txt", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),
       new Part("voice", "hq-model.int8.onnx", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/hi/model.int8.onnx", 197595593, "915c71e04dd7e5378a4057fdebb252b3a587188e4e99db6d7ce0909ad5ad05fa") } },
