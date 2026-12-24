@@ -139,7 +139,7 @@ func front(name string) (string, error) {
 			return name, nil
 		}
 		// "open" says at once when there is no such app. AppleScript would show a window and wait.
-		if err := launch("-a", name); err != nil {
+		if err := exec.Command("open", "-a", name).Run(); err != nil {
 			return "", errors.New("I could not find an app called " + name + ". Open it first.")
 		}
 	} else if _, err := script("tell application \"System Events\"\nif exists process \"Sagi\" then set visible of process \"Sagi\" to false\nif exists process \"Sagi AI\" then set visible of process \"Sagi AI\" to false\nend tell"); err != nil {
