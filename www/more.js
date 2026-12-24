@@ -1,5 +1,5 @@
 'use strict';
-// To-do list, reminders, job helper, web search, memory suggestions, saving answers, dark mode.
+// To-do list, reminders, job helper, web search, saving answers, dark mode.
 const More=(()=>{
  const post=(p,b,signal)=>fetch(p,{method:'POST',body:b,signal});
  // One short, structured question to the AI on this PC.
@@ -147,6 +147,15 @@ const More=(()=>{
    s=s.replace(/ (?:percent|per cent)\b/g,'%').replace(/(\d+(?:\.\d+)?)% (?:of|off) (\d+(?:\.\d+)?)/,(m0,a,b)=>/off/.test(m0)?b+'-'+b+'*'+a+'/100':b+'*'+a+'/100').replace(/\bplus\b/g,'+').replace(/\bminus\b/g,'-').replace(/\b(?:times|multiplied by|into)\b|[\u00d7x](?=\s*\d)/g,'*').replace(/\b(?:divided by|over)\b|\u00f7/g,'/').replace(/\bto the power of\b/g,'^').replace(/\bsquared\b/g,'^2').replace(/ equals?$|\s*=$/,'').trim();
    if(/^[\d\s.+\-*\/^()]+$/.test(s)&&/\d\s*[+*\/^]\s*[\d(]|\d\s+-\s+\d/.test(s)&&!/^\d+\s*[\/\-]\s*\d+(?:\s*[\/\-]\s*\d+)?$/.test(t)){try{const v=sum(s);if(!isFinite(v))return'That cannot be divided by zero.';return show(v)+'.'}catch{}}}
   return null}
+ // What Sagi remembers about the owner. All of it works by saying it.
+ let wipe=0;
+ function memo(t){let m;const s=t.replace(/[?.! ]+$/,'').replace(/^(?:(?:please|and|so|ok|okay|now)[ ,]+)+/i,'').replace(/[ ,]+please$/i,''),l=set.notes;
+  if(wipe&&Date.now()-wipe<6e4){wipe=0;if(/^(?:yes|yeah|yep|sure|ok|okay|do it)(?: .{0,20})?$/i.test(s)){set.notes=[];saveSet();return'Done. I forgot everything you asked me to remember. Your name, town and chats are still here.'}if(/^no\b/i.test(s))return'Okay. I keep them.'}
+  if(/^(?:what|which|show(?: me)?|tell me|list|read)(?: all)?(?: the)?(?: things?| notes?| facts?| what)*(?: do| did| that| have)? you (?:remember|saved?|noted?)(?: (?:about|of|for) me)?$|^(?:show|open|read)(?: me)? (?:your|my) (?:memory|memories|notes)(?: about me)?$/i.test(s))return l.length?'This is what you asked me to remember:\n\n'+l.map(x=>'- '+x).join('\n')+'\n\nTo remove one, say "Forget that ...".':'Nothing yet. Say "Remember that I like short answers", and I keep it for every chat.';
+  if(/^(?:forget|delete|clear|remove|erase) (?:everything|all)(?: of it| of that)?(?: (?:that )?you (?:know|remember|saved)(?: about me)?| about me)?$|^(?:clear|erase|delete|wipe) (?:your|my|the) (?:memory|memories|notes)(?: about me)?$/i.test(s)){if(!l.length)return'There is nothing to forget.';wipe=Date.now();return'I would forget '+(l.length>1?'all '+l.length+' things':'the one thing')+' you asked me to remember. Should I do that? Say yes or no.'}
+  if(m=s.match(/^(?:forget|don'?t remember|do not remember|stop remembering|remove from (?:your )?memory)(?: that| about| the fact that)? (.{3,})$/i)){if(!l.length)return null;const w=(m[1].toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu)||[]).filter(x=>!/^(?:the|and|that|this|like|about|you|your|for|with)$/.test(x)),f=l.map(x=>[w.filter(k=>x.toLowerCase().includes(k)).length,x]).sort((a,b)=>b[0]-a[0])[0];if(!w.length||!f[0]||f[0]<w.length/2)return null;set.notes=l.filter(x=>x!==f[1]);saveSet();return'Okay. I forgot: '+f[1]+'.'}
+  if((m=s.match(/^remember(?: that| this:?| the fact that)? (.{3,400})$/i))&&!/^(?:when|how|what|who|where|the time|me\b|us\b|to\b)/i.test(m[1])&&!/\?\s*$/.test(t)){if(/password|passcode|\bpin\b|\bcvv\b|(?:\d[ -]?){12,}/i.test(m[1]))return'Please do not save passwords or card numbers here. I did not save it.';const f=m[1].replace(/^./u,c=>c.toUpperCase());if(!l.some(x=>x.toLowerCase()===f.toLowerCase())){set.notes=[...l,f];saveSet()}return'Okay. I will remember: '+f+'.'}
+  return null}
  // "Dark mode", "new chat", "open settings": the app does these itself.
  function own(t){t=t.toLowerCase().replace(/[?.! ]+$/,'').replace(/[ ,]+please$/,'');let m;
   if(m=t.match(/^(?:(?:turn on|switch on|switch to|change to|go to|use|enable|set|make it|i want|put on)(?: the)? )?(dark|light|night|day|white|black) (?:mode|theme)(?: on)?$/)||t.match(/^turn off (?:the )?(dark|light) mode$/)){const off=/^turn off/.test(t),dk=/dark|night|black/.test(m[1])!==off;set.theme=dk?'dark':'light';saveSet();theme();document.querySelectorAll('[name=theme]').forEach(x=>{x.checked=x.value===set.theme});return dk?'Dark mode is on.':'Light mode is on.'}
@@ -168,9 +177,10 @@ const More=(()=>{
   if(/^(?:(?:uh|um|so|yes|okay|ok|and|now|please)[ ,]+)*(?:can you |could you )?unlock (?:the |my |this |it)?(?:screen|computer|pc|laptop)?(?:[ ,]*please)?$/i.test(t.replace(/[?.! ]+$/,'')))return'I cannot unlock your screen. For your security, only you can do that, with your PIN or password.';
   if(mine&&/^(?:(?:uh|um|so|and|ok|okay|hey|sagi)[ ,]+)*(?:(?:what|which|tell me|show me|are there|is there|do (?:you|we) have)(?:'s| is| are| what'?s)?(?: the| any| some)? (?:new|newest|latest|recent)(?: (?:changes?|updates?|features?|things?|stuff|version))*(?: (?:changes|updates|features))?(?: (?:do |did )?(?:we|you|i) (?:have|get|got))?(?: (?:in|with|of|for) (?:you|sagi|saghi|this|the|it)(?: (?:new |latest )?(?:version|update|app))?)?(?: now| today)?|what (?:has |was |did )?(?:changed|change)(?: (?:in|with) (?:you|sagi|this|the|it)(?: (?:version|update|app))?)?)$/i.test(t.replace(/[?.! ]+$/,'')))return News.words();
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
-  const o=orders(t)||alarm(t)||exact(t)||own(t);if(o)return o;
+  if(/^(?:(?:so|and|but|hey|ok|okay)[ ,]+)*(?:why (?:are|r) (?:you|u|sagi) (?:so |too |very )?slow|why (?:is|was) (?:the |your |that |this )?(?:response|answer|reply|sagi|it|that)s? (?:so |too )?slow|(?:you are|you're|sagi is|the response is|response is|the answer is|it is|it's|its)? ?(?:too|so|very) slow(?: to answer)?|how fast are you|speed (?:test|report)|show (?:me )?(?:your |the )?speed)$/i.test(t.replace(/[?.! ]+$/,'')))return Speed.words();
+  const o=orders(t)||alarm(t)||exact(t)||own(t)||memo(t);if(o)return o;
   // "Don't let me forget the dentist on Monday at 3", "tomorrow at 9 I have to call the bank, remind me"
-  if((m=t.match(/^(?:and |so |also |please )*(?:(?:make sure|be sure|see) (?:that )?i (?:do not|don['\u2019]?t|won['\u2019]?t|will not|never) forget|(?:do not|don['\u2019]?t) let me forget|help me remember)\b(.*)$/i))||(m=t.match(/^(.{6,}?)[,.; ]+(?:and |so |please )*remind me(?: please| about (?:it|that))?[.! ]*$/i))&&when(m[1]).at){const w=when(m[1]),what=tidy(w.rest.replace(/\b(?:i|we) (?:have|need|want|got) to\b|\bi must\b/i,' '));if(what){const ok=w.at&&w.at>new Date();addT(what,ok?+w.at:0);return ok?'Okay. I will remind you '+at(w.at)+': '+what+'.':'I added "'+what+'" to your list. It has no time yet.'}}
+  if((m=t.match(/^(?:and |so |also |please )*(?:(?:make sure|be sure|see) (?:that )?i (?:do not|don['\u2019]?t|won['\u2019]?t|will not|never) forget|(?:do not|don['\u2019]?t) let me forget|help me remember|remember(?= to\b))\b(.*)$/i))||(m=t.match(/^(.{6,}?)[,.; ]+(?:and |so |please )*remind me(?: please| about (?:it|that))?[.! ]*$/i))&&when(m[1]).at){const w=when(m[1]),what=tidy(w.rest.replace(/\b(?:i|we) (?:have|need|want|got) to\b|\bi must\b/i,' '));if(what){const ok=w.at&&w.at>new Date();addT(what,ok?+w.at:0);return ok?'Okay. I will remind you '+at(w.at)+': '+what+'.':'I added "'+what+'" to your list. It has no time yet.'}}
   if(m=t.match(REMIND)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&(!/^\W*(?:\w+\W+){0,6}?(?:remind|set|create|add|make)\b/i.test(t)||/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim())))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
    if(!w.at&&/^\W*(?:at|by|around|before|after) (?:\d|half|quarter)|^\W*(?:for )?yesterday\b|\d ?(?:[ap]\.?m\b|o'?clock)/i.test(m[1]))return'I did not understand the time. Please say it again, like "Remind me tomorrow at 5 PM to call Mom."';
    if(!w.at){addT(what);return'I added "'+what+'" to your list. It has no time yet. To get a reminder, say the time too, like "Remind me at 5 to '+what[0].toLowerCase()+what.slice(1)+'."'}
@@ -224,12 +234,6 @@ const More=(()=>{
   if(r.status===401||r.status===403){const e=Error('Web search is not set up yet.');e.signin=true;throw e}if(!r.ok)throw Error('error '+r.status);const l=((await r.json()).results||[]).filter(x=>/^https?:\/\//.test(x.url));if(!l.length)throw Error('nothing found');
   return{src:l.map(x=>({title:String(x.title||x.url).slice(0,120),url:x.url})),text:l.map((x,i)=>'['+(i+1)+'] '+x.title+' ('+x.url+')\n'+String(x.content||'').slice(0,1500)).join('\n\n')}}
 
- // ---- memory suggestions: Sagi asks first, and saves only on a click
- let look=null;const stop=()=>{look?.abort();look=null};
- async function after(chat,a,text,base){if(!base||!set.suggest||conv||a.err||a.stop||chat.extra||chat.files?.length||text.length>1500||/^\s*(please )?remember\b/i.test(text)||!/\b(i am|i'm|im|i have|i've|i like|i love|i hate|i prefer|i work|i live|i study|i want to become|my)\b/i.test(text))return;
-  await wait(1200);if(job)return;stop();const c=look=new AbortController();try{const r=await ask([...base,{role:'assistant',content:a.c}],'Look only at my last message before this one. Find ONE lasting fact about me that would help a personal assistant in later chats (job, studies, family, city, tastes, goals). Not one-time tasks, moods, or questions. Never passwords, bank or card details, ID numbers or health details. Write it as a short note that starts with "I", in my words. If there is none, or you already have it in your notes, use an empty string.',{type:'object',properties:{fact:{type:'string'}},required:['fact']},c.signal);
-   const f=String(r.fact||'').trim();if(c.signal.aborted||f.length<6||f.length>200||/\d{6,}|password|passcode|\bpin\b/i.test(f)||set.notes.some(x=>x.toLowerCase()===f.toLowerCase()))return;const live=get('chat.'+chat.id);if(!live)return;a.sug=f;saveChat(chat);if(cur===chat)draw()}catch{}}
-
  // ---- saving an answer as Word or PDF
  const name=m=>{const t=(cur?.title||'Sagi answer').replace(/[^\p{L}\p{M}\p{N} _-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,50);return t||'Sagi answer'};
  function zip(files){const T=new Uint32Array(256).map((_,i)=>{for(let k=0;k<8;k++)i=i&1?0xEDB88320^(i>>>1):i>>>1;return i}),crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return~c>>>0},E=new TextEncoder,out=[],dir=[];let at=0;
@@ -256,8 +260,7 @@ const More=(()=>{
  function sources(d,m){if(m.live)return;if(m.q||m.src?.length){const s=el('div','src');if(m.q)s.append(el('span','','Searched online for: '+m.q));for(const x of m.src||[]){if(!/^https?:\/\//.test(x.url))continue;const a=el('a','',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';s.append(a)}d.append(s)}}
  function extras(d,m){if(m.live)return;
   if(m.note==='signin'){const s=el('div','ask'),b=el('button','','Set up web search');b.onclick=signin;s.append(el('span','','Web search needs a free Ollama account. Sign in once, then ask again.'),b);d.append(s)}else if(m.note)d.append(el('p','hint',m.note));
-  if(m.todos?.length){const s=el('div','ask'),y=el('button','','Add'),n=el('button','','No'),t=m.todos,end=()=>{delete m.todos;if(cur)saveChat(cur);draw()};y.onclick=()=>{t.forEach(x=>addT(x));end();toast(t.length===1?'Added to your list':'Added '+t.length+' things to your list')};n.onclick=end;s.append(el('span','','Add to your to-do list: '+t.join('; ')),y,n);d.append(s)}
-  if(m.sug){const s=el('div','ask'),y=el('button','','Remember'),n=el('button','','No');const end=()=>{delete m.sug;if(cur)saveChat(cur);draw()};y.onclick=()=>{set.notes=[...set.notes,m.sug];if(saveSet())toast('Saved to memory');end()};n.onclick=end;s.append(el('span','','Should I remember this? "'+m.sug+'"'),y,n);d.append(s)}}
+  if(m.todos?.length){const s=el('div','ask'),y=el('button','','Add'),n=el('button','','No'),t=m.todos,end=()=>{delete m.todos;if(cur)saveChat(cur);draw()};y.onclick=()=>{t.forEach(x=>addT(x));end();toast(t.length===1?'Added to your list':'Added '+t.length+' things to your list')};n.onclick=end;s.append(el('span','','Add to your to-do list: '+t.join('; ')),y,n);d.append(s)}}
 
  const saves=m=>[tool('save','Word',()=>word(m)),tool('save','PDF',()=>pdf(m))];
  // Notice when this PC is slow, and offer the smaller, faster AI once.
@@ -276,7 +279,8 @@ const More=(()=>{
 
  // ---- look
  const dark=matchMedia('(prefers-color-scheme:dark)');function theme(){document.documentElement.dataset.theme=set.theme==='dark'||(set.theme==='auto'&&dark.matches)?'dark':'light'}dark.onchange=theme;
- const context=chat=>{const l=openT().slice(0,25);return(l.length?'\n\nYour owner\'s to-do list and reminders (the app keeps this list, you can read it here):\n'+l.map(t=>'- '+t.text+(t.due?' ('+nice(t.due)+')':'')).join('\n'):'')+'\nThe app itself sets reminders and list items when the owner types "remind me ..." or "add ... to my list". You set a reminder with add_reminder. Never claim that you did it without the tool.'+(chat.extra?'\n\n'+chat.extra:'')};
+ const listNote=()=>{const l=openT().slice(0,25);return l.length?'The owner\'s to-do list and reminders now:\n'+l.map(t=>'- '+t.text+(t.due?' ('+whenText(t)+')':'')).join('\n'):''};
+ const context=chat=>'\nThe app keeps the to-do list and the reminders. You get the list with a message when it changes. You set a reminder with add_reminder. Never claim that you did it without the tool.'+(chat.extra?'\n\n'+chat.extra:'');
  function bar(){const on=cur?.mode==='interview'&&cur.m.length>0;$('bar').hidden=!on}
  // A click outside a panel closes it. Press and release must both be outside, so selecting text never closes it.
  function outside(d){let down=false;const out=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};d.addEventListener('pointerdown',e=>{down=out(e)});d.addEventListener('click',e=>{if(down&&out(e))d.close();down=false})}
@@ -292,11 +296,10 @@ const More=(()=>{
   $('find').oninput=()=>list();$('find').onkeydown=e=>{if(e.key==='Escape'){$('find').value='';list()}};
   $('web').checked=set.web;$('web').onchange=e=>{set.web=e.target.checked;saveSet();if(set.web)toast('Sagi can search online without asking. Only the search words go online.');else toast('Sagi will ask before it searches online.')};
   document.querySelectorAll('[name=theme]').forEach(x=>{x.checked=x.value===set.theme;x.onchange=()=>{set.theme=x.value;saveSet();theme()}});
-  $('suggest').checked=set.suggest;$('suggest').onchange=e=>{set.suggest=e.target.checked;saveSet()};
   $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?(set.tray?'tray':'on'):'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();let seen=Date.now();const look=()=>{if(Date.now()-seen>3e5){seen=Date.now();version()}};setInterval(look,12e5);addEventListener('focus',look);
   tick();sync();setInterval(tick,3000);edge()}
- return{repeats,often,again,num:s=>NUM[s],drop,listText,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
+ return{repeats,often,again,num:s=>NUM[s],drop,listText,listNote,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
 Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

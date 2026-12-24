@@ -19,7 +19,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
 - Understand many accents and many languages. Sagi finds out by herself which language you speak, and answers in it
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
-- Remember notes about you, and ask before saving new ones
+- Remember what you ask it to, and forget it when you say so
 - Keep a to-do list, show reminders, and set alarms and timers
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
 - Say "Good morning" for a short summary of your day: weather, calendar, to-do list and new email
@@ -66,7 +66,7 @@ The setup downloads the AI model (about 7 GB) and the voice files (about 730 MB)
 
 More downloads come by themselves in the background, once: better listening for every accent (670 MB) and, only when you speak an Indian language, better listening and a voice for it (570 MB) and a second AI that speaks it naturally (6.6 GB, on computers with enough memory).
 
-To make it yours, open **Memory and settings** and type your name.
+To make it yours, open **Settings** and type your name.
 
 ## Updates
 

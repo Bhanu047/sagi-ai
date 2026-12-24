@@ -320,3 +320,9 @@ test('reminders that come again', () => {
 test('repeating words from the AI are understood', () => {
   const { More } = load(); for (const [t, w] of [['every weekdays at 10:00', 'Monday to Friday at 10 AM'], ['every monday to friday at 6 pm', 'Monday to Friday at 6 PM'], ['every mondays at 9', 'every Monday at 9 AM'], ['daily at 07:15', 'every day at 7:15 AM']]) { const r = More.repeats(t); assert.equal(r && More.often(r.rep), w, t); }
 });
+test('remembering and forgetting by saying it', () => {
+  const b = load(), say = t => b.More.local(t);
+  assert.match(say('Remember that I like short answers.'), /I will remember: I like short answers/); assert.match(say('what do you remember about me?'), /- I like short answers/); assert.equal(say('remember my password is abc123').includes('did not save'), true); assert.equal(b.set.notes.length, 1);
+  assert.match(say('forget that I like short answers'), /I forgot/); assert.equal(b.set.notes.length, 0); assert.match(say('remember to call mom at 5'), /remind you .*Call mom/); say('remember I live in Dallas'); assert.match(say('forget everything about me'), /Should I/); assert.match(say('yes'), /Done/); assert.equal(b.set.notes.length, 0);
+  for (const t of ['forget it', 'do you remember me', 'remember when we talked about dogs', 'yes']) assert.equal(say(t), null, t);
+});
