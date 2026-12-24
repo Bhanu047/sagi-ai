@@ -266,6 +266,7 @@ test('poems are heard, notes about tools are not, and "yeah" is not German', () 
   assert.equal(box.brief('Ja.', 'de'), true); assert.equal(box.brief('Ich spreche jetzt deutsch mit dir', 'de'), false); assert.equal(box.brief('సరే', 'te'), false);
   const poem = 'అటజని కాంచె భూమిసురుడు', f = '```';
   for (const l of ['text', '']) assert.match(box.unbox('ఇదిగో.\n' + f + l + '\n' + poem + '\n' + f), new RegExp('^ఇదిగో.\n' + poem + '\\n?$'));
+  assert.equal(box.unbox(f + 'text\none\ntwo\nthree\n' + f), 'one\ntwo\nthree');
   assert.equal(box.unbox(f + 'python\nprint(1)\n' + f), f + 'python\nprint(1)\n' + f);
   assert.equal(box.clean('సరే. ( [App: Tool output: Audio playback of the poem] )').trim(), 'సరే.'); assert.equal(box.clean('Okay ( )').trim(), 'Okay'); assert.equal(box.clean('[App Store](https://a.b) f( )'), '[App Store](https://a.b) f( )'); assert.equal(box.clean(f + '\nx = ( )\n' + f), f + '\nx = ( )\n' + f);
   for (const t of ['ఆ పద్యం చదువు', 'tell me a story', 'एक कहानी सुनाओ']) assert.ok(box.VERSE.test(t)); assert.ok(!box.VERSE.test('write an email to my manager'));

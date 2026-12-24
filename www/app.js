@@ -222,7 +222,7 @@ function follow(text,spoken,said){near(text);const by=named1(text),l0=letters(te
 // What the owner wants to hear, not to read: a poem in a text box is read aloud too.
 const VERSE=/\b(?:story|stories|poems?|poetry|verse|joke|song|prayer|shloka|sloka|recite|read)\b|\u0c2a\u0c26\u0c4d\u0c2f|\u0c15\u0c35\u0c3f\u0c24|\u0c15\u0c25|\u0c1c\u0c4b\u0c15\u0c4d|\u0c2a\u0c3e\u0c1f|\u0c36\u0c4d\u0c32\u0c4b\u0c15|\u0c1a\u0c26\u0c41\u0c35\u0c41|\u0c1a\u0c26\u0c3f\u0c35\u0c3f|\u0c1a\u0c26\u0c35|\u0c35\u0c3f\u0c28\u0c3f\u0c2a\u0c3f\u0c02\u0c1a|\u0915\u0935\u093f\u0924\u093e|\u0915\u0939\u093e\u0928\u0940|\u091a\u0941\u091f\u0915\u0941\u0932|\u0936\u094d\u0932\u094b\u0915|\u092a\u0922\u093c|\u092a\u0922\u093c|\u0938\u0941\u0928\u093e/i;
 const foreign=t=>(t.match(/[\u0370-\uFFFF]/g)||[]).length>(t.match(/[a-z]/gi)||[]).length;
-const unbox=t=>t.replace(/^[ \t]*```(\w*)[ \t]*\n([\s\S]*?)(?:\n?[ \t]*```[ \t]*(?=\n|$)|$)/gm,(m,l,b)=>/^te?xt$/i.test(l)||!l&&foreign(b)?b:m);
+const unbox=t=>t.replace(/^[ \t]*```(\w*)[ \t]*\n([\s\S]*?)(?:\n?[ \t]*```[ \t]*(?=\n|$)|(?![\s\S]))/gm,(m,l,b)=>/^te?xt$/i.test(l)||!l&&foreign(b)?b:m);
 // Notes about tools that the AI writes by mistake.
 const clean=t=>t.split(/(```[\s\S]*?(?:```|$))/).map((x,i)=>i%2?x:x.replace(/\(?\s*\[(?:App|Tool|System)[^\]\n:]{0,20}:[^\]\n]*(?:\]\s*\)?|$)/gi,'').replace(/(^|\s)\(\s*\)/g,'$1')).join('');
 // No English copy in brackets after a Telugu answer.
