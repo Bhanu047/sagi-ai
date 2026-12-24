@@ -92,6 +92,8 @@ jobs:
           pkill -f sagi-helper; sleep 1
           open "$HOME/Applications/Sagi AI.app"
           for i in $(seq 20); do curl -fsS -m 2 http://localhost:8765/ping && exit 0; sleep 1; done; exit 1
+      - uses: actions/upload-artifact@v4
+        with: { name: SagiWindow-apple, path: mac/SagiWindow, retention-days: 7 }
 
   windows:
     runs-on: windows-latest
@@ -127,6 +129,7 @@ jobs:
 
   # When every check has passed on main, this becomes the version everyone gets.
   release:
+    # The newer Mac is checked too, but GitHub often has no free one for a long time, so it does not hold back a release.
     needs: [rules, mac, windows]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -136,13 +139,14 @@ jobs:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v4
-        with: { name: SagiWindow, path: mac }
+        with: { pattern: 'SagiWindow*', path: mac/got }
+      - run: cp "$(find mac/got -name SagiWindow -type f | head -1)" mac/SagiWindow.new && rm -rf mac/got && mv mac/SagiWindow.new mac/SagiWindow
       - name: Pack and publish
         id: pack
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          # Versions count 2.03, 2.04, 2.05... Inside they are 203, 204, 205.
-          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | tr -dc 0-9); N=$(( L < 203 ? 203 : L + 1 )); V="$((N / 100)).$(printf %02d $((N % 100)))"
+          # Versions count 1.10, 1.11, 1.12... Inside they are 241, 242, 243, because the Update button compares the number inside.
+          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | tr -dc 0-9); N=$(( L < 203 ? 203 : L + 1 )); V="$(((N - 131) / 100)).$(printf %02d $(((N - 131) % 100)))"
           echo "n=$N" >> "$GITHUB_OUTPUT"
           chmod +x mac/SagiWindow; echo "$N" > www/version.txt
           zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
@@ -153,6 +157,7 @@ jobs:
   # Updates an older Sagi with the Update button's own code.
   update:
     needs: release
+    if: ${{ always() && needs.release.result == 'success' }}
     strategy:
       fail-fast: false
       matrix: { os: [windows-latest, macos-15-intel] }

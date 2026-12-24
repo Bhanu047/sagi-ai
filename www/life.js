@@ -13,7 +13,7 @@ const Life = (() => {
     const iso = s.match(/^(\d{4})-(\d\d?)-(\d\d?)/);
     if (iso) from = new Date(+iso[1], iso[2] - 1, +iso[3]);
     else if (/week ?end/.test(s)) { from = plus(t0, t0.getDay() === 0 ? 0 : 6 - t0.getDay()); n = t0.getDay() === 0 ? 1 : 2; if (/next/.test(s)) from = plus(from, 7); }
-    else if (/next week/.test(s)) { from = plus(t0, (8 - t0.getDay()) % 7 || 7); n = 7; } else if (/week/.test(s)) n = Math.max(n, 7); else if (/month/.test(s)) n = 31;
+    else if (/next week/.test(s)) { from = plus(t0, (8 - t0.getDay()) % 7 || 7); n = 7; } else if (/week/.test(s)) n = Math.max(n, 7); else if (/next month/.test(s)) { from = new Date(t0.getFullYear(), t0.getMonth() + 1, 1); n = Math.round((new Date(t0.getFullYear(), t0.getMonth() + 2, 1) - from) / 864e5); } else if (/month/.test(s)) n = 31;
     else if (!/^(today|now|tonight)/.test(s)) { const w = More.when(s).at; if (w) from = midnight(w); }
     return { from, to: plus(from, n), n };
   }
@@ -22,11 +22,21 @@ const Life = (() => {
   const T = {
     read_calendar: {
       about: 'Read the owner\'s calendar: what is planned on a day, this week, or when something is.',
-      args: { day: str('today, tomorrow, friday, this week, next week, or a date like 2026-12-28'), days: { type: 'integer', description: 'How many days from there, 1 if not given' }, words: str('Optional: only events with these words') },
-      async plan(a) {
+      args: { day: str('today, tomorrow, friday, this week, next week, or a date like 2026-12-28'), days: { type: 'integer', description: 'How many days from there, 1 if not given' }, words: str('Optional: only events with these words'), time_zone: str('Only if the owner asked for another time zone, like IST') },
+      async plan(a, x) {
         if (!hasCal) throw noCal(); const w = String(a.words || '').trim(), r = range(a.day, w && !a.day ? 60 : a.days);
         return { ask: 'Look in your calendar?', rows: [['When', label(r)], w && ['Words', w]], yes: 'Yes, look', safe: true, doing: 'Looking in your calendar...', done: 'Looked in your calendar',
-          run: async (_, sig) => { let l = Cal.between(await events(sig), +r.from, +r.to); const k = w.toLowerCase().split(/\s+/).filter(Boolean); if (k.length) l = l.filter(e => k.some(x => (e.title + ' ' + e.place).toLowerCase().includes(x))); return l.length ? OUTSIDE + Cal.words(l.slice(0, 60), +r.from) : 'Nothing is planned for ' + label(r) + '.'; } };
+          run: async (_, sig) => { let l = Cal.between(await events(sig), +r.from, +r.to); if (w) l = l.filter(e => Dates.match(e, w)); const z = Dates.zoneOf(x?.text || '') || Dates.zoneOf('in ' + String(a.time_zone || '') + ' time') || Dates.zoneOf('in ' + String(a.time_zone || '')); if (l.length) Dates.keep({ l, zone: z, what: '', when: 'for ' + label(r), t: Date.now() }); return l.length ? OUTSIDE + Dates.lines(l.slice(0, 60), z) : 'Nothing is planned for ' + label(r) + '.'; } };
+      }
+    },
+    // "When is my interview, in IST?" The answer is complete, and the AI does not touch it.
+    my_dates: {
+      hidden: true, about: 'Interviews, calls and meetings with exact times.', args: {},
+      async plan(a) {
+        if (a.again && Dates.last) { const k = Dates.last; return { quiet: true, doing: 'One moment...', done: '', run: async () => { k.zone = a.zone || k.zone; k.t = Date.now(); return Dates.answer(k.l, k.zone, k.what, k.when); } }; }
+        if (!hasCal) throw Object.assign(Error('No calendar is connected yet. Press Calendar on the left and connect it.'), { setup: 'cal' }); const [from, to, when] = Dates.span1(a.text);
+        // The owner asked for exactly this, in their own words, so it needs no extra Yes.
+        return { quiet: true, doing: 'Looking in your calendar...', done: 'Looked in your calendar', run: async (_, sig) => { const l = Cal.between(await events(sig), Math.max(+from, Date.now() - 36e5), +to).filter(e => a.what === 'meeting' ? !e.day : Dates.match(e, a.what)); Dates.keep({ l, zone: a.zone, what: a.what, when, t: Date.now() }); return Dates.answer(l, a.zone, a.what, when); } };
       }
     },
     weather_now: {
@@ -78,7 +88,7 @@ const Life = (() => {
               'TO-DO LIST\n' + More.dayList(),
               hasCal ? safe('CALENDAR TODAY', async () => Cal.words(Cal.between(await events(sig), Math.max(+r.from, Date.now() - 36e5), +r.to), +r.from) || 'Nothing planned.') : '',
               ...mail.map(m => safe('UNREAD EMAIL, ' + m.email, () => Act.unread(m, sig)))]);
-            return OUTSIDE + parts.filter(Boolean).join('\n\n') + '\n\nNow greet the owner and tell them about their day in 3 to 6 short sentences: weather first, then what is planned, then only the emails that look personal or important. Skip advertising. Do not use a table.';
+            return OUTSIDE + 'All times are ' + Dates.label(Dates.mine()) + '.\n\n' + parts.filter(Boolean).join('\n\n') + '\n\nNow greet the owner and tell them about their day in 3 to 6 short sentences: weather first, then what is planned, then only the emails that look personal or important. Skip advertising. Do not use a table.';
           } };
       }
     },

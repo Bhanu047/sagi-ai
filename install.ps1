@@ -47,8 +47,17 @@ if (Get-Command ollama -ErrorAction SilentlyContinue) {
   $ErrorActionPreference = 'Continue'
   $have = (& ollama list | Out-String)
   if ($LASTEXITCODE -eq 0 -and $have -notmatch '(?m)^sagi:') {
-    Write-Host 'Setting up the Sagi model. The first time, this downloads about 7 GB.'
-    & ollama create sagi -f "$here\Sagi.modelfile"
+    # The big AI does not fit in 8 GB of memory: it would be very slow, or stop. Such a PC gets the smaller one of the same family.
+    $model = "$here\Sagi.modelfile"; $size = 'about 7 GB'
+    try {
+      if ((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory -lt 12GB) {
+        $model = Join-Path ([IO.Path]::GetTempPath()) 'Sagi-small.modelfile'; $size = 'about 4 GB'
+        [IO.File]::WriteAllText($model, ([IO.File]::ReadAllText("$here\Sagi.modelfile") -replace '(?m)^FROM qwen3\.5:9b', 'FROM qwen3.5:4b'))
+        Write-Host 'This PC has 8 GB of memory, so Sagi uses her smaller AI.'
+      }
+    } catch { $model = "$here\Sagi.modelfile" }
+    Write-Host "Setting up the Sagi model. The first time, this downloads $size. If it stops, run this setup again: it goes on where it was."
+    & ollama create sagi -f $model
   }
 } else { Write-Host 'Ollama was not found. Install it from https://ollama.com/download' }
 

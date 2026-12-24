@@ -191,7 +191,7 @@ func typeText(text, name, key string) ([]byte, error) {
 		}
 		time.Sleep(200 * time.Millisecond)
 		_, err = script(`tell application "System Events" to keystroke "v" using command down`)
-		time.Sleep(600 * time.Millisecond)
+		time.Sleep(1200 * time.Millisecond) // a busy Mac needs a moment before the old clipboard may come back
 		_ = put(old)
 		if err != nil {
 			return nil, errors.New(askAccess)
@@ -203,4 +203,41 @@ func typeText(text, name, key string) ([]byte, error) {
 		}
 	}
 	return json.Marshal(map[string]any{"ok": true, "title": f})
+}
+
+var plainName = regexp.MustCompile(`^[\p{L}\p{N} .&+-]{1,60}$`)
+
+// Close or hide another program. It closes like Command-Q: a program with unsaved work asks first.
+func window(name, kind string) ([]byte, error) {
+	if kind != "close" && kind != "minimize" {
+		return nil, errors.New("Sagi cannot do that with a window.")
+	}
+	if name = strings.TrimSpace(name); name == "" || !plainName.MatchString(name) {
+		return nil, errors.New("Which program?")
+	}
+	l, err := script(`tell application "System Events" to get name of every process whose background only is false`)
+	if err != nil {
+		return nil, errors.New(askAccess)
+	}
+	app := ""
+	for _, x := range strings.Split(strings.TrimSpace(l), ", ") {
+		if strings.Contains(strings.ToLower(x), strings.ToLower(name)) && plainName.MatchString(x) {
+			app = x
+			break
+		}
+	}
+	if app == "" {
+		return nil, errors.New(name + " is not open.")
+	}
+	if shells.MatchString(app) || app == "Finder" || strings.HasPrefix(app, "Sagi") {
+		return nil, errors.New("For your safety, Sagi does not close " + app + ".")
+	}
+	order := `tell application "` + app + `" to quit`
+	if kind == "minimize" {
+		order = `tell application "System Events" to set visible of process "` + app + `" to false`
+	}
+	if _, err = script(order); err != nil {
+		return nil, errors.New(app + " did not answer.")
+	}
+	return json.Marshal(map[string]any{"ok": true, "title": app})
 }

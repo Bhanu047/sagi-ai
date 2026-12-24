@@ -12,7 +12,9 @@ const Extra = (() => {
   }
   // The second AI speaks Indian languages like a friend. It is large (6.6 GB) and comes through Ollama, like the first one.
   async function gemma() {
-    if (models.includes(INDIAN) || !models.length) return; state.gm = '0';
+    if (models.includes(INDIAN) || !models.length) return;
+    // A computer that got the smaller AI has no room for this large one.
+    try { const m = (await (await fetch(API + '/api/tags')).json()).models.find(m => /^sagi(?::latest)?$/.test(m.name)); if (m?.size < 5e9) return; } catch { return; } state.gm = '0';
     try {
       const r = await fetch(API + '/api/pull', { method: 'POST', body: JSON.stringify({ model: INDIAN }) }); if (!r.ok) throw Error(); const rd = r.body.getReader(); while (!(await rd.read()).done); await check();
     } catch { } state.gm = models.includes(INDIAN) ? 'ready' : 'missing';
@@ -38,6 +40,6 @@ const Extra = (() => {
   async function hear(l) { try { if (state.te !== 'ready') await get('te'); const k = EAR[l]; if (k && state[k] !== 'ready' && !coming.has(k)) { coming.add(k); await get(k); coming.delete(k); } if (!isIndian(set.near)) await get('in'); } catch { coming.delete(EAR[l]); } }
   // The owner speaks an Indian language for the first time.
   const need = l => { if (isIndian(l) && set.near && state.te !== 'ready' && !running) { last = 0; quietly(); } };
-  const fetch1 = k => { if (!coming.has(k)) { coming.add(k); get(k).catch(() => {}).finally(() => coming.delete(k)); } };
+  const fetch1 = k => get(k).catch(() => {});
   return { fetch: fetch1, begin, need, hear, voice, quietly, state: k => state[k], ready: k => state[k] === 'ready' };
 })();

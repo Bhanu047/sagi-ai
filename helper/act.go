@@ -20,6 +20,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -37,6 +38,8 @@ type item struct {
 	Size int64  `json:"size"`
 	Time int64  `json:"time"`
 }
+
+var callOrText = regexp.MustCompile(`^(?:tel:\+\d{8,15}|sms:\+\d{8,15}(?:[?&]body=[A-Za-z0-9%._~!*()'-]*)?)$`)
 
 func words(s string) map[string]bool {
 	m := map[string]bool{}
@@ -417,6 +420,13 @@ func act(op string, body []byte) ([]byte, error) {
 		}
 		return done(p)
 	case "web":
+		// A phone call or a text message: only a plain number, and for a message its text.
+		if callOrText.MatchString(a.URL) {
+			if launch(a.URL) != nil {
+				return nil, errors.New("This computer has no app for calls and text messages.")
+			}
+			return json.Marshal(map[string]any{"ok": true})
+		}
 		u, err := url.Parse(a.URL)
 		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 			return nil, errors.New("That is not a website address.")
@@ -446,6 +456,14 @@ func act(op string, body []byte) ([]byte, error) {
 		return tree(p)
 	case "control":
 		return power(a.Kind, a.Count)
+	case "window":
+		return window(a.Name, a.Kind)
+	case "space":
+		var s syscall.Statfs_t
+		if err := syscall.Statfs(sub(""), &s); err != nil {
+			return nil, errors.New("The free space could not be read.")
+		}
+		return json.Marshal(map[string]any{"free": s.Bavail * uint64(s.Bsize), "all": s.Blocks * uint64(s.Bsize)})
 	case "type":
 		return typeText(a.Words, a.Name, a.Kind)
 	case "target":
@@ -523,6 +541,9 @@ func act(op string, body []byte) ([]byte, error) {
 			return nil, err
 		}
 		return done(p)
+	}
+	if b, err, mine := smartHome(op, a); mine {
+		return b, err
 	}
 	if b, err, mine := calendar(op, a); mine {
 		return b, err

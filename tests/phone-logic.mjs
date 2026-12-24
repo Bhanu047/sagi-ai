@@ -9,15 +9,17 @@ const setTimeout = () => 0, clearTimeout = () => {}, setInterval = () => 0, elem
 const $ = () => element, el = () => element, saveSet = () => true, toast = () => {}, fetch = () => new Promise(() => {}), matchMedia = () => ({ matches: false }), document = { querySelectorAll: () => [], documentElement: { dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, style: {} }, body: { classList: { toggle() {}, add() {}, remove() {} } } };
 let conv = null, rec = null, cur = null, job = null, count = 0; const fid = () => 'b' + Date.now().toString(36) + (count++).toString(36) + 'phone';
 const TNAME = Object.assign(${names}, { kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', mr: 'Marathi' }), isIndian = () => false, mine = () => set.own || 'en';
-const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} }, Alert = { order: () => null }, Me = { order: () => null, blocks: () => false };
+const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} }, Alert = { order: () => null }, Me = { order: () => null, blocks: () => false }, People = { order: () => null }, Home = { order: () => null };
 ${read('interpret.js')}
 ${read('bills.js')}
 ${read('morning.js')}
+${read('dates.js')}
+${read('handy.js')}
 ${more}
 // What the app calls. Everything goes in and out as text.
 const keep = ['tasks', 'notes', 'bills', 'spent', 'call', 'theme'], start = s => { Object.assign(set, { tasks: [], notes: [], bills: [], spent: [], call: undefined, theme: '' }, JSON.parse(s)); }, end = r => JSON.stringify({ r: r || '', set: Object.fromEntries(keep.map(k => [k, set[k] ?? null])) });
 const PC = /computer|sidebar|bottom left|\\bPC\\b|version|sagi numbers/i;
-globalThis.sagiLocal = (text, s) => { start(s); let r = More.local(text) || ''; r = r.replace(/ Keep the computer awake and the sound on\\./, ' It is a message with a sound, so do not put the iPhone on silent.').replace(/, with the weather, your calendar[\\s\\S]*$/, '. A message with a sound comes. Tap it, and I tell you the weather, your bills and your reminders.').replace(/ in the to-do panel/g, ''); if (PC.test(r) || /^(?:Press Start|Here are the settings|One moment)/.test(r)) r = ''; return end(r); };
+globalThis.sagiLocal = (text, s) => { start(s); let r = More.local(text) || ''; r = r.replace(/ Keep the computer awake and the sound on\\./, ' It is a message with a sound, so do not put the iPhone on silent.').replace(/, with the weather, your calendar[\\s\\S]*$/, '. A message with a sound comes. Tap it, and I tell you the weather, your bills and your reminders.').replace(/ in the to-do panel/g, ''); if (PC.test(r.replace(/^- .*$/gm, '').replace(/"[^"]*"/g, '')) || /^(?:Press Start|Here are the settings|One moment)/.test(r)) r = ''; return end(r); };
 // Once when the app opens: reminders that come again get their next time, and new warnings for bills are planned.
 globalThis.sagiWake = s => { start(s); for (const t of set.tasks) if (t.rep && !t.done && t.due <= Date.now()) t.due = More.again(t.rep); Bills.warn(); return end(''); };
 // Every message that iOS should show, with the next times of the reminders that come again.
