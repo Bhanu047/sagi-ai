@@ -1,6 +1,5 @@
 import Foundation
 import NaturalLanguage
-import Speech
 
 /// Which language a text is in, and small repairs of what was heard and what the AI wrote.
 enum Tongue {
@@ -56,8 +55,9 @@ enum Tongue {
   /// The creator's name in the letters that say it right.
   static func owner(_ s: String, _ l: String?) -> String { guard let n = ["te": ("భాను", "వేజండ్ల"), "hi": ("भानु", "वेजंड्ला")][l ?? ""] else { return s }; return s.replacingOccurrences(of: #"\bBhanu(?= Vejendla\b)"#, with: n.0, options: .regularExpression).replacingOccurrences(of: #"\bVejendla\b"#, with: n.1, options: .regularExpression) }
 
-  /// Every language that this iPhone can hear.
-  static let all: [(String, String)] = { let en = Locale(identifier: "en_US"); var seen = Set<String>(); return SFSpeechRecognizer.supportedLocales().map { l -> (String, String) in let i = l.identifier.replacingOccurrences(of: "_", with: "-"); return (i, en.localizedString(forIdentifier: i) ?? i) }.filter { seen.insert($0.0).inserted }.sorted { $0.1 < $1.1 } }()
+  /// The languages to choose from. A fixed list: asking the iPhone for its own list can take long, and Sagi must not wait for it.
+  /// When an iPhone cannot hear one of them, Sagi says so when it is used.
+  static let all: [(String, String)] = "ar-SA Arabic|ca-ES Catalan|cs-CZ Czech|da-DK Danish|de-DE German|el-GR Greek|en-AU English (Australia)|en-CA English (Canada)|en-GB English (UK)|en-IE English (Ireland)|en-IN English (India)|en-NZ English (New Zealand)|en-SG English (Singapore)|en-US English (US)|en-ZA English (South Africa)|es-ES Spanish (Spain)|es-MX Spanish (Mexico)|es-US Spanish (US)|fi-FI Finnish|fr-CA French (Canada)|fr-FR French|he-IL Hebrew|hi-IN Hindi|hr-HR Croatian|hu-HU Hungarian|id-ID Indonesian|it-IT Italian|ja-JP Japanese|kn-IN Kannada|ko-KR Korean|ml-IN Malayalam|mr-IN Marathi|ms-MY Malay|nb-NO Norwegian|nl-NL Dutch|pa-IN Punjabi|pl-PL Polish|pt-BR Portuguese (Brazil)|pt-PT Portuguese (Portugal)|ro-RO Romanian|ru-RU Russian|sk-SK Slovak|sv-SE Swedish|ta-IN Tamil|te-IN Telugu|th-TH Thai|tr-TR Turkish|uk-UA Ukrainian|ur-IN Urdu|vi-VN Vietnamese|yue-HK Cantonese|zh-CN Chinese|zh-TW Chinese (Taiwan)|bn-IN Bengali|gu-IN Gujarati".split(separator: "|").map { let p = $0.split(separator: " ", maxSplits: 1); return (String(p[0]), String(p[1])) }.sorted { $0.1 < $1.1 }
   /// The first time: the languages that the owner uses on the phone.
   static func mine() -> (String, String) {
     func find(_ p: String) -> String? { let q = p.split(separator: "-"), l = String(q[0]), r = q.count > 1 ? String(q.last!) : ""; return all.first { $0.0 == l + "-" + r }?.0 ?? all.first { $0.0.hasPrefix(l + "-") }?.0 }
