@@ -5,7 +5,7 @@ on:
 permissions: { contents: read }
 jobs:
   iphone:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
