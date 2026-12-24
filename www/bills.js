@@ -116,5 +116,11 @@ const Bills = (() => {
     const s = sums(period('month')[0]); $('billSum').textContent = s ? 'You spent ' + s + ' this month.' : ''; $('billSum').hidden = !s;
   }
   function begin() { data(); warn(); setInterval(warn, 36e5); }
-  return { begin, order, amount, date, monthly, due, line, soon, draw, warn, listText };
+  // From a backup: only what is complete, and nothing twice.
+  function restore(s) {
+    const CURS = ['$', '\u20b9', '\u20ac', '\u00a3'], day = x => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) ? x : ''; data();
+    for (const b of Array.isArray(s.bills) ? s.bills : []) { if (!b || typeof b.name !== 'string' || !b.name || !(b.kind === 'end' || b.kind === 'bill') || !(Number.isInteger(b.day) && b.day > 0 && b.day < 32) && !day(b.date) || set.bills.some(x => x.kind === b.kind && x.name.toLowerCase() === b.name.toLowerCase())) continue; set.bills.push({ id: 'b' + fid(), kind: b.kind, name: b.name.slice(0, 50), a: +b.a || 0, cur: CURS.includes(b.cur) ? b.cur : '$', from: day(b.from) || key(day0()), paid: day(b.paid), ...(day(b.date) ? { date: day(b.date), ...(b.rep === 'year' ? { rep: 'year' } : {}) } : { day: b.day }) }); }
+    for (const x of Array.isArray(s.spent) ? s.spent : []) if (x && +x.t > 0 && +x.a > 0 && typeof x.what === 'string' && !set.spent.some(y => y.t === x.t && y.a === x.a)) set.spent.push({ t: +x.t, a: +x.a, cur: CURS.includes(x.cur) ? x.cur : '$', what: x.what.slice(0, 60) }); set.spent.sort((x, y) => x.t - y.t); warn();
+  }
+  return { restore, begin, order, amount, date, monthly, due, line, soon, draw, warn, listText };
 })();

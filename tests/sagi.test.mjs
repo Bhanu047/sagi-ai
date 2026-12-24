@@ -386,3 +386,7 @@ test('the logic for the phone loads without a page', async () => {
   const { execFileSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), box = {}; vm.createContext(box); vm.runInContext(execFileSync(process.execPath, [fileURLToPath(new URL('phone-logic.mjs', import.meta.url))], { encoding: 'utf8' }), box);
   const say = t => JSON.parse(box.sagiLocal(t, '{}')).r; assert.match(say('remind me every day at 8 to take my vitamins'), /every day at 8 AM/); assert.match(say('call me every morning at 7'), /Tap it/); assert.equal(say('start meeting notes'), ''); assert.equal(box.sagiPair('translate between English and Spanish', 'en'), 'en,es');
 });
+test('a backup brings back bills and spending, and skips broken ones', () => {
+  const b = load(); b.More.local('my rent is 1450 dollars on the 1st'); b.More.local('my passport ends in march 2029'); b.More.local('I spent 40 dollars on food'); const s = JSON.parse(JSON.stringify(b.set)); s.bills.push({ kind: 'bill', name: 'x' }, null, { kind: 'bad', name: 'y', day: 3 }); s.spent.push({ t: 1 });
+  const c = load(); c.Bills.restore(s); c.Bills.restore(s); assert.deepEqual(c.set.bills.map(x => x.name), ['rent', 'passport']); assert.equal(c.set.spent.length, 1); assert.match(c.More.local('what bills are due'), /\$1,450/); assert.ok(c.set.tasks.some(t => t.bill)); load().Bills.restore({});
+});
