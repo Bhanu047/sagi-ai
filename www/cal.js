@@ -31,7 +31,7 @@ const Cal = (() => {
       if (k === 'BEGIN') { if (v === 'VEVENT') { e = { ex: [], title: 'Busy', place: '' }; deep = 0; } else if (e) deep++; continue; }
       if (k === 'END') { if (v === 'VEVENT') { if (e?.start) out.push(e); e = null; } else if (e) deep--; continue; }
       if (!e || deep) continue;
-      if (k === 'SUMMARY') e.title = text(v) || 'Busy'; else if (k === 'LOCATION') e.place = text(v); else if (k === 'UID') e.uid = v;
+      if (k === 'SUMMARY') e.title = text(v) || 'Busy'; else if (k === 'LOCATION') e.place = text(v); else if (k === 'DESCRIPTION') e.note = text(v).replace(/<[^>]*>/g, ' ').slice(0, 1500); else if (k === 'UID') e.uid = v;
       else if (k === 'DTSTART') e.start = time(v, p); else if (k === 'DTEND') e.end = time(v, p); else if (k === 'DURATION') e.len = length(v);
       else if (k === 'RRULE') e.rule = Object.fromEntries(v.split(';').map(x => x.split('=')).map(([a, b]) => [a.toUpperCase(), b]));
       else if (k === 'EXDATE') e.ex.push(...v.split(',').map(x => time(x, p)).filter(Boolean)); else if (k === 'RECURRENCE-ID') e.of = time(v, p); else if (k === 'STATUS') e.off = /^CANCELLED$/i.test(v);
@@ -71,7 +71,7 @@ const Cal = (() => {
   // Everything between two moments, in order.
   function between(events, from, to) {
     const out = [], changed = new Set(events.filter(e => e.of).map(e => e.uid + ' ' + at(e.of)));
-    const add = (e, start) => { const len = e.len ?? (e.end ? (e.start.day ? e.end.wall - e.start.wall : at(e.end) - at(e.start)) : e.start.day ? DAY : 0), end = e.start.day ? real(e.wall + len, null) : start + len; if (start < to && (end > from || (start === end && start >= from))) out.push({ title: e.title, place: e.place, start: new Date(start), end: new Date(end), day: e.start.day }); };
+    const add = (e, start) => { const len = e.len ?? (e.end ? (e.start.day ? e.end.wall - e.start.wall : at(e.end) - at(e.start)) : e.start.day ? DAY : 0), end = e.start.day ? real(e.wall + len, null) : start + len; if (start < to && (end > from || (start === end && start >= from))) out.push({ title: e.title, place: e.place, ...(e.note ? { note: e.note } : {}), start: new Date(start), end: new Date(end), day: e.start.day }); };
     for (const e of events) {
       if (e.off) continue;
       if (!e.rule || e.of) { e.wall = e.start.wall; add(e, at(e.start)); continue; }

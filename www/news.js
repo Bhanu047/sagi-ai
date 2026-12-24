@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [240, ['Interview and meeting times are exact in every time zone: "When are my interviews, in IST?" The AI no longer works out times', 'Interviews that are called "Initial Call" or "Screening" are found too, and one that is saved twice counts once', '"What is 8 AM EST in IST?" is answered at once']],
     [239, ['Remove spending: "Remove the 40 dollars for food", "Clear my spending", or press Remove. "Undo" brings it back', 'When something failed, Sagi says so']],
     [238, ['"Learn my voice" starts by itself now, and Sagi asks the four questions out loud']],
     [237, ['Smart home, for later: say "Connect my smart home". Then "Turn off all lights" or "Set the AC to 72". It needs the free Home Assistant']],

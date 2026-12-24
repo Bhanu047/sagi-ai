@@ -3,7 +3,7 @@
 // voice only for the owner. The voice stays on this computer as a list of numbers. It is a help, not a lock: a good recording can
 // fool it, so sending and deleting still ask for a Yes, and typing always works.
 const Me = (() => {
-  const LIMIT = .42, NEED = 4, PRIVATE = /^(?:find_files|read_file|open_file|move_file|delete_file|list_emails|read_email|send_email|send_message|call_person|delete_email|read_calendar|day_summary|search_chats|look_at_screen|bills)$/;
+  const LIMIT = .42, NEED = 4, PRIVATE = /^(?:find_files|read_file|open_file|move_file|delete_file|list_emails|read_email|send_email|send_message|call_person|delete_email|read_calendar|my_dates|day_summary|search_chats|look_at_screen|bills)$/;
   let got = null, last = null, sure = 0; // got: sentences while learning. last: how much the last sentence sounded like the owner, or null
   const unit = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); }, like = (a, b) => a.reduce((s, x, i) => s + x * (b[i] || 0), 0), mean = l => unit(l[0].map((_, i) => l.reduce((s, v) => s + v[i], 0)));
   const on = () => Array.isArray(set.me) && set.me.length > 50, name = () => set.name || 'the owner';
