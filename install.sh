@@ -75,8 +75,11 @@ OLLAMA="$(command -v ollama || true)"
 if [ -n "$OLLAMA" ]; then
   if ! "$OLLAMA" list >/dev/null 2>&1; then open -ga Ollama 2>/dev/null || true; for _ in 1 2 3 4 5 6 7 8 9 10; do "$OLLAMA" list >/dev/null 2>&1 && break; sleep 2; done; fi
   if ! "$OLLAMA" list 2>/dev/null | grep -q '^sagi:'; then
-    echo "Setting up the Sagi model. The first time, this downloads about 7 GB."
-    "$OLLAMA" create sagi -f "$DEST/Sagi.modelfile" || echo "The model is not ready yet. Open Ollama, then run this setup again."
+    # The big AI does not fit in 8 GB of memory: it would be very slow, or stop. Such a Mac gets the smaller one of the same family.
+    MODEL="$DEST/Sagi.modelfile"; SIZE="about 7 GB"
+    if [ "$(sysctl -n hw.memsize 2>/dev/null || echo 99999999999)" -lt 12000000000 ]; then MODEL="$TMP/Sagi.modelfile"; SIZE="about 4 GB"; sed 's/^FROM qwen3.5:9b/FROM qwen3.5:4b/' "$DEST/Sagi.modelfile" > "$MODEL"; echo "This Mac has 8 GB of memory, so Sagi uses her smaller AI."; fi
+    echo "Setting up the Sagi model. The first time, this downloads $SIZE. If it stops, run this setup again: it goes on where it was."
+    "$OLLAMA" create sagi -f "$MODEL" || echo "The model is not ready yet. Open Ollama, then run this setup again."
   fi
 else
   echo "Ollama was not found. Install it from https://ollama.com/download, then run this setup again."

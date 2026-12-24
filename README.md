@@ -50,7 +50,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 
 ## Install
 
-You need [Ollama](https://ollama.com/download) and about 9 GB of free disk space. 16 GB of memory or more is best.
+You need [Ollama](https://ollama.com/download) and about 9 GB of free disk space. 16 GB of memory or more is best. With 8 GB, Sagi sets up a smaller AI by herself (about 4 GB): it is quicker to download, but it makes more mistakes.
 
 ### Mac
 
