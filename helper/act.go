@@ -533,6 +533,9 @@ func act(op string, body []byte) ([]byte, error) {
 		}
 		return done(p)
 	}
+	if b, err, mine := smartHome(op, a); mine {
+		return b, err
+	}
 	if b, err, mine := calendar(op, a); mine {
 		return b, err
 	}

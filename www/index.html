@@ -133,6 +133,18 @@
     <div id="calOn" hidden><p class="hint">Your calendar is connected. Sagi can read it, and asks you first.</p><button id="calOff" class="quiet">Disconnect</button></div>
   </section>
 </dialog>
+<dialog id="pHome" class="sheet" aria-labelledby="homeT">
+  <div class="dhead"><h2 id="homeT">Smart home</h2><button id="closeHome" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Say "Turn on the kitchen light", "Turn off all lights" or "Set the AC to 72".</p>
+  <form id="homeForm">
+    <ol class="steps"><li>You need <a href="https://www.home-assistant.io/installation/" target="_blank" rel="noopener noreferrer">Home Assistant</a>. It is free, runs in your own home, and knows nearly every brand of lights, TVs and AC. Add your devices there first.</li><li>In Home Assistant, press your name at the bottom left, then <b>Security</b>.</li><li>Under <b>Long-lived access tokens</b>, press <b>Create token</b>, call it Sagi, and copy the key.</li></ol>
+    <label class="f">Address<input id="homeUrl" autocomplete="off" value="http://homeassistant.local:8123"></label>
+    <label class="f">Key<input id="homeKey" type="password" autocomplete="off"></label>
+    <p class="hint" style="margin:10px 0">The key is stored locked on this computer. Sagi can turn things on and off with it. She asks before she opens a garage or a blind, and she never unlocks a door.</p>
+    <p id="homeNote" class="hint" role="status"></p><button id="homeGo">Connect</button>
+  </form>
+  <div id="homeOn" hidden><p id="homeN" class="hint"></p><button id="homeOff" class="quiet">Disconnect</button></div>
+</dialog>
 <dialog id="pNum" class="sheet" aria-labelledby="numT">
   <div class="dhead"><h2 id="numT">Sagi numbers</h2><button id="closeNum" class="ib" data-i="x" aria-label="Close"></button></div>
   <div id="numB"></div>
@@ -263,6 +275,7 @@
 <script src="/bills.js"></script>
 <script src="/me.js"></script>
 <script src="/people.js"></script>
+<script src="/home.js"></script>
 <script src="/alert.js"></script>
 <script src="/morning.js"></script>
 <script src="/daily.js"></script>

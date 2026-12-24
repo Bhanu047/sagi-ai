@@ -143,7 +143,7 @@ async function send(text,spoken,bg){
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
   let tail=doc.cut?doc.s:'';if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
   const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:mind,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
-  want=way.want;const mind=brain(want,chat);chat.ai=mind;if(!bg&&set.lastAI!==mind){set.lastAI=mind;saveSet()}let tools=Act.tools(chat),read=0;const direct=chat.mode||add.length||bg&&!bg.local?null:People.direct(text)||Quick.direct(text),start=chat.mode||add.length?null:direct?{function:{name:direct.name||'control_pc',arguments:direct.args}}:Life.first(text)||See.first(text);
+  want=way.want;const mind=brain(want,chat);chat.ai=mind;if(!bg&&set.lastAI!==mind){set.lastAI=mind;saveSet()}let tools=Act.tools(chat),read=0;const direct=chat.mode||add.length||bg&&!bg.local?null:People.direct(text)||Home.direct(text)||Quick.direct(text),start=chat.mode||add.length?null:direct?{function:{name:direct.name||'control_pc',arguments:direct.args}}:Life.first(text)||See.first(text);
   for(let round=0;;round++){const calls=[];let part='',raw='';if(!round&&start)calls.push(start);else{let r=await call({think:set.think&&!conv});
   if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think|support tools/i.test(e)){if(/tools/i.test(e))tools=undefined;r=await call(/think/i.test(e)?{}:{think:set.think&&!conv});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
@@ -185,7 +185,7 @@ function memory(){$('uname').value=set.name;voices();$('fastRow').hidden=!models
 $('openMem').onclick=async()=>{await check();memory();$('mem').showModal()};
 $('closeMem').onclick=()=>$('mem').close();$('mem').onclose=()=>{if(!job)draw()};
 $('uname').oninput=e=>{set.name=e.target.value.trim();saveSet()};$('fast').onchange=e=>{set.model=e.target.checked?FAST:'sagi';saveSet();prime()};
-$('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({sagi:1,settings:{...set,me:undefined,phone:undefined},chats:chats()})],{type:'application/json'})),a=el('a');a.href=u;a.download='Sagi backup '+new Date().toLocaleDateString('en-CA')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+$('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({sagi:1,settings:{...set,me:undefined,home:undefined,phone:undefined},chats:chats()})],{type:'application/json'})),a=el('a');a.href=u;a.download='Sagi backup '+new Date().toLocaleDateString('en-CA')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.sagi!==1||!Array.isArray(d.chats))throw 0;
  const ok=d.chats.filter(c=>c&&/^\w+$/.test(c.id)&&typeof c.title==='string'&&Array.isArray(c.m)&&c.m.every(m=>m&&typeof m.c==='string'));if(!ok.every(saveChat))return;

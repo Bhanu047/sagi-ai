@@ -28,6 +28,7 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Remember your bills, spending and important dates (passport, visa, insurance), and warn you in time
 - Translate live between two people, by voice
 - Speak up by herself: before a meeting, and when somebody you wait for sends an email
+- Control lights, TV, AC and more at home, through the free Home Assistant
 - Know your voice, so that email, files and the calendar open by voice only for you
 - Prepare WhatsApp and text messages, and start calls
 - Sum up YouTube videos, and find free pictures

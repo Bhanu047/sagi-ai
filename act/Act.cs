@@ -57,6 +57,11 @@ public static class SagiAct {
       case "caladd": return CalAdd(S(a, "url"));
       case "caldel": File.Delete(CalFile); return Out(new { ok = true });
       case "cal": return CalGet(CalUrl());
+      case "homehas": return Out(new { ok = File.Exists(HomeFile) });
+      case "homeadd": return HomeAdd(S(a, "url"), S(a, "password").Trim());
+      case "homedel": File.Delete(HomeFile); return Out(new { ok = true });
+      case "home": { string[] h = HomeOpen(); return Utf8.GetBytes(HomeCall(h[0], h[1], "/api/states", "")); }
+      case "homedo": return HomeDo(S(a, "name"), S(a, "kind"), N(a, "count", 0, 1000));
       case "screen": return Screenshot();
       case "tree": return Out(Tree(Resolve(S(a, "path"))));
       case "song": return Out(new { items = Songs(S(a, "words")) });
@@ -487,6 +492,51 @@ public static class SagiAct {
     } catch { throw new Exception("Your calendar could not be opened. Check the address and your internet connection. Use the secret address, not the public one."); }
     if (Utf8.GetString(b, 0, Math.Min(b.Length, 300)).IndexOf("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase) < 0) throw new Exception("That address is not a calendar. Copy the secret address in iCal format.");
     return b;
+  }
+
+  // ---- smart home, through the free Home Assistant that runs in the owner's own home. The key is locked like the email password.
+  // Only the few actions below are possible. Unlocking a door is not one of them. helper/home.go does the same on Mac.
+  static string HomeFile { get { return Path.Combine(data, "home.json"); } }
+  static readonly Dictionary<string, string> HomeCan = new Dictionary<string, string> { { "light", "turn_on turn_off" }, { "switch", "turn_on turn_off" }, { "fan", "turn_on turn_off" }, { "input_boolean", "turn_on turn_off" }, { "scene", "turn_on" },
+    { "climate", "turn_on turn_off set_temperature" }, { "media_player", "turn_on turn_off media_play media_pause volume_set" }, { "cover", "open_cover close_cover" }, { "lock", "lock" }, { "vacuum", "start return_to_base" } };
+  static string[] HomeOpen() {
+    if (!File.Exists(HomeFile)) throw new Exception("No smart home is connected.");
+    try { return Utf8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(File.ReadAllText(HomeFile, Utf8)), null, DataProtectionScope.CurrentUser)).Split(new[] { ' ' }, 2); }
+    catch { throw new Exception("The saved key no longer works on this PC. Disconnect the smart home and connect it again."); }
+  }
+  // Without https the key would travel in the open, so that is allowed only inside the home.
+  static string HomeAddress(string s) {
+    Uri u; IPAddress ip; Exception bad = new Exception("That is not the address of Home Assistant. It looks like http://homeassistant.local:8123");
+    if (!Uri.TryCreate(s.Trim().TrimEnd('/'), UriKind.Absolute, out u) || u.UserInfo != "" || u.PathAndQuery != "/") throw bad;
+    if (u.Scheme == "https") return u.GetLeftPart(UriPartial.Authority);
+    if (u.Scheme != "http") throw bad; string h = u.DnsSafeHost.ToLowerInvariant(); bool near = h == "localhost" || h.EndsWith(".local");
+    if (IPAddress.TryParse(h, out ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) { byte[] b = ip.GetAddressBytes(); near = b[0] == 10 || b[0] == 127 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] < 32; }
+    if (!near) throw bad; return u.GetLeftPart(UriPartial.Authority);
+  }
+  static string HomeCall(string address, string key, string path, string post) {
+    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; string none = "Home Assistant did not answer. Is it on, and is this computer at home on the same network?";
+    try {
+      HttpWebRequest q = (HttpWebRequest)WebRequest.Create(address + path); q.Timeout = q.ReadWriteTimeout = 12000; q.AllowAutoRedirect = false; q.Proxy = null; q.Headers["Authorization"] = "Bearer " + key; q.ContentType = "application/json";
+      if (post != "") { byte[] b = Utf8.GetBytes(post); q.Method = "POST"; q.ContentLength = b.Length; using (Stream s = q.GetRequestStream()) s.Write(b, 0, b.Length); }
+      using (HttpWebResponse w = (HttpWebResponse)q.GetResponse()) using (StreamReader r = new StreamReader(w.GetResponseStream(), Utf8)) {
+        if ((int)w.StatusCode > 201) throw new Exception(none);
+        char[] part = new char[65536]; StringBuilder all = new StringBuilder(); for (int n; all.Length < 8000000 && (n = r.Read(part, 0, part.Length)) > 0;) all.Append(part, 0, n); return all.ToString();
+      }
+    } catch (WebException e) {
+      HttpWebResponse w = e.Response as HttpWebResponse; if (w != null && ((int)w.StatusCode == 401 || (int)w.StatusCode == 403)) throw new Exception("Home Assistant does not accept this key. Make a new one and connect again.");
+      throw new Exception(none);
+    }
+  }
+  static byte[] HomeAdd(string url, string key) {
+    url = HomeAddress(url); if (!Regex.IsMatch(key, "^[A-Za-z0-9._~+/=-]{20,2000}\\z")) throw new Exception("Paste the long key from Home Assistant first.");
+    HomeCall(url, key, "/api/", ""); File.WriteAllText(HomeFile, Convert.ToBase64String(ProtectedData.Protect(Utf8.GetBytes(url + " " + key), null, DataProtectionScope.CurrentUser)), Utf8); return Out(new { ok = true });
+  }
+  static byte[] HomeDo(string name, string kind, int count) {
+    string type = name.Split('.')[0], can; if (!Regex.IsMatch(name, "^[a-z_]{2,20}\\.[a-z0-9_]{1,120}\\z") || kind == "" || !HomeCan.TryGetValue(type, out can) || Array.IndexOf(can.Split(' '), kind) < 0) throw new Exception("Sagi cannot do that with this device.");
+    string more = ""; if (type == "light" && kind == "turn_on" && count > 0) more = ",\"brightness_pct\":" + Math.Min(count, 100);
+    else if (kind == "set_temperature") { if (count < 5 || count > 95) throw new Exception("Which temperature?"); more = ",\"temperature\":" + count; }
+    else if (kind == "volume_set") more = ",\"volume_level\":" + (Math.Min(count, 100) / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    string[] h = HomeOpen(); HomeCall(h[0], h[1], "/api/services/" + type + "/" + kind, "{\"entity_id\":\"" + name + "\"" + more + "}"); return Out(new { ok = true });
   }
 
   // ---- songs: the videos that YouTube finds for these words

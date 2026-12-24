@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('people.js') + '\nglobalThis.People = People;\n' + read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('home.js') + '\nglobalThis.Home = Home;\n' + read('people.js') + '\nglobalThis.People = People;\n' + read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -294,7 +294,7 @@ test('alarms and cancelling need no AI', () => {
   assert.match(say('wake me up at 6 tomorrow'), /tomorrow at 6 AM/); assert.match(say('set alarm for tomorrow 5 30 am'), /tomorrow at 5:30 AM/); say('remind me tomorrow at 10 to call the dentist'); say('remind me tomorrow at 11 to pay rent'); say('set a timer for 10 minutes');
   assert.match(say('how much time is left on the timer'), /left\.$/); assert.match(say('cancel the timer'), /timer for 10 minutes/); assert.match(say('cancel the reminder'), /Which one/); assert.match(say('the dentist one'), /cancelled "Call the dentist"/i);
   assert.match(say('delete the 5:30 alarm'), /5:30/); assert.match(say('cancel the rent reminder'), /Pay rent/); assert.match(say('cancel all alarms'), /Wake up/); assert.equal(say('what are my reminders'), 'Your list is empty.');
-  for (const t of ['stop', 'cancel', 'cancel that', 'turn off the lights', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
+  for (const t of ['stop', 'cancel', 'cancel that', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
 });
 test('the clock, the date and sums are exact', () => {
   const { More } = load(), say = t => More.local(t);
@@ -411,4 +411,11 @@ test('numbers, messages and calls', () => {
   assert.equal(d('Text Mom that I am late'), 'send_message|mom|I am late|messages'); assert.equal(d('send a WhatsApp message to Raj saying i will come at 7'), 'send_message|brother raj|I will come at 7|whatsapp'); assert.equal(d('message mom happy birthday'), 'send_message|mom|Happy birthday|whatsapp'); assert.equal(d('send mom a text saying hello'), 'send_message|mom|Hello|messages'); assert.equal(d('call mom'), 'call_person|mom||'); assert.equal(d('call dad'), 'call_person|dad||');
   for (const t of ['text me when you are done', 'call me Bhanu', 'call the police', 'message in a bottle', 'send a message to the team', 'what does text mining mean', 'send an email to mom', 'call me every morning at 8']) assert.equal(d(t), null, t);
   assert.match(say("forget mom's number"), /forgot/); assert.equal(b.set.people.mom, undefined);
+});
+test('smart home: which device and what to do', () => {
+  const b = load(), p = t => { const x = b.Home.parse(t); return x && [x.action, x.device, x.value ?? ''].join('|'); }, names = t => b.Home.find(t).f.map(d => d.name).join(); assert.equal(b.Home.direct('turn on the kitchen light'), null); assert.match(b.More.local('turn on the kitchen light'), /No smart home is connected/);
+  b.set.home = [['light.kitchen', 'Kitchen Light'], ['light.bed', 'Bedroom Lamp'], ['light.living', 'Living Room Light'], ['climate.home', 'Main Thermostat'], ['media_player.tv', 'Living Room TV'], ['cover.garage', 'Garage Door'], ['lock.front', 'Front Door'], ['switch.coffee', 'Coffee Machine'], ['fan.bed', 'Bedroom Fan']].map(([id, name]) => ({ id, name }));
+  assert.equal(p('Turn on the kitchen light'), 'on|the kitchen light|'); assert.equal(names('the kitchen light'), 'Kitchen Light'); assert.equal(names('all lights'), 'Kitchen Light,Bedroom Lamp,Living Room Light'); assert.equal(names('living room light'), 'Living Room Light'); assert.equal(names('living room tv'), 'Living Room TV'); assert.equal(names('the coffee machine'), 'Coffee Machine'); assert.equal(names('the tv'), 'Living Room TV');
+  assert.equal(p('switch the bedroom fan off'), 'off|the bedroom fan|'); assert.equal(p('lights off'), 'off|all lights|'); assert.equal(p('set the AC to 72'), 'temperature|the ac|72'); assert.equal(p('dim the living room light to 40%'), 'brightness|the living room light|40'); assert.equal(p('open the garage door'), 'open|the garage door|'); assert.equal(p('lock the front door'), 'lock|the front door|'); assert.equal(p('unlock the front door'), null); assert.equal(p('is the front door locked?'), 'state|the front door|'); assert.equal(p('which devices do you know'), 'list||'); assert.equal(p('is the kitchen light on?'), 'state|the kitchen light|'); assert.equal(p('turn off the porch light'), 'off|the porch light|');
+  for (const t of ['turn off dark mode', 'turn off the computer', 'set the volume to 40', 'open notepad', 'turn on bluetooth', 'turn off the alarm', 'close the door please tell me a story', 'start a timer', 'is it on', 'set an alarm for 7']) assert.equal(p(t), null, t);
 });
