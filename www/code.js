@@ -47,18 +47,24 @@ const Code = (() => {
   return { blocks, paint, order, dress, title, page };
 })();
 
-// The window beside the talk screen. It is the real chat, moved there while the owner talks, so everything can be seen:
-// answers, reminders, emails before they are sent, results and code.
+// The window beside the talk screen. It comes only for a real task: a reminder, an email before it is sent, results, a list or
+// code. It shows that task and nothing else. Small talk has no window.
 const Win = (() => {
   let home = null, watch = null;
-  const has = () => !!$('msgs').childElementCount, on = () => !!home && !set.noWin && has();
-  function show() { if (!home) return; const p = $('cvWin'); p.hidden = !on(); p.classList.toggle('big', !!set.winBig); $('cv').classList.toggle('win', on()); $('winSize').lastChild.textContent = set.winBig ? 'Smaller' : 'Bigger'; $('winBack').hidden = !set.noWin || !has(); }
+  const LOCAL = /^(?:Okay\. I will remind|I added |Added to your list|Here is your list|Your list is empty|Done\. I checked)/, NAMES = { send_email: 'Email', list_emails: 'Email', read_email: 'Email', delete_email: 'Email', add_event: 'Calendar', read_calendar: 'Calendar', add_reminder: 'Reminder', get_weather: 'Weather', web_search: 'Found online', read_website: 'Website', open_website: 'Website', day_summary: 'Your day', create_file: 'File', find_files: 'Files', read_file: 'File' };
+  const task = m => m.r === 'assistant' && ((m.acts || []).some(a => a.line) || m.live && !!Act.asking || m.src?.length || LOCAL.test(m.c) || /```|^\s*\|.*\|\s*$/m.test(m.c) || (m.c.match(/^\s*(?:[-*+]|\d+[.)])\s/gm) || []).length > 2 || m.c.length > 420);
+  // The message to show: the newest task, as long as only small orders like "run it" came after it.
+  function which() { const l = cur?.m || []; for (let i = l.length - 1; i > 0; i--) { if (task(l[i])) return i; if (l[i].r === 'assistant' && !l[i].order && !force) return -1; } return -1; }
+  let force = false; const has = () => which() > 0, on = () => !!home && !set.noWin && has();
+  function pick() { const n = which(), k = [...$('msgs').children]; if (n < 0) return; k.forEach((e, i) => e.classList.toggle('away', !!home && i !== n && i !== n - 1)); const m = cur.m[n], b = Code.blocks(m.c).pop(), a = (m.acts || []).filter(a => a.line || m.live).at(-1); $('winT').textContent = a ? NAMES[a.n] || 'Task' : LOCAL.test(m.c) ? 'Reminder' : b ? Code.title(b) : 'Details'; }
+  function show() { if (!home) return; const p = $('cvWin'); p.hidden = !on(); p.classList.toggle('big', !!set.winBig); $('cv').classList.toggle('win', on()); if (on()) pick(); $('winSize').lastChild.textContent = set.winBig ? 'Smaller' : 'Bigger'; $('winBack').hidden = !set.noWin || !has(); }
+  let seen = '';
   function open() {
     if (home) return; const m = $('msgs'), b = $('winBody'); home = document.createComment('chat'); m.replaceWith(home); b.append(m); let near = true; b.onscroll = () => { near = b.scrollHeight - b.scrollTop - b.clientHeight < 120; };
-    watch = new MutationObserver(() => { if (!on() !== $('cvWin').hidden) show(); if (near) b.scrollTop = 1e9; }); watch.observe(m, { childList: true, subtree: true, characterData: true }); show(); b.scrollTop = 1e9;
+    force = false; seen = ''; watch = new MutationObserver(() => { const k = (cur?.m.length || 0) + ' ' + which(); if (k !== seen) { if (seen.split(' ')[1] !== k.split(' ')[1]) near = true; seen = k; } show(); if (near) b.scrollTop = 1e9; }); watch.observe(m, { childList: true, subtree: true, characterData: true }); show(); b.scrollTop = 1e9;
   }
-  function back() { if (!home) return; watch.disconnect(); home.replaceWith($('msgs')); home = null; $('cvWin').hidden = true; $('cv').classList.remove('win'); $('scroll').scrollTop = 1e9; }
-  const hide = v => { set.noWin = v; saveSet(); show(); if (!v) $('winBody').scrollTop = 1e9; }, size = big => { set.winBig = big; set.noWin = false; saveSet(); const p = $('cvWin'); p.style.width = p.style.height = ''; show(); $('winBody').scrollTop = 1e9; };
+  function back() { if (!home) return; watch.disconnect(); home.replaceWith($('msgs')); home = null; for (const e of $('msgs').children) e.classList.remove('away'); $('cvWin').hidden = true; $('cv').classList.remove('win'); $('scroll').scrollTop = 1e9; }
+  const hide = v => { set.noWin = v; force = !v; saveSet(); show(); if (!v) $('winBody').scrollTop = 1e9; }, size = big => { set.winBig = big; set.noWin = false; saveSet(); const p = $('cvWin'); p.style.width = p.style.height = ''; show(); $('winBody').scrollTop = 1e9; };
   function begin() { const lab = (id, k, t, f) => { const b = $(id); b.append(icon(k), t); b.onclick = f; }; lab('winSize', 'panel', 'Bigger', () => size(!set.winBig)); lab('winX', 'x', 'Close', () => hide(true)); $('winBack').onclick = () => hide(false); }
   return { open, back, hide, size, begin, get on() { return on(); } };
 })();
