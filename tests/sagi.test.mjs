@@ -293,7 +293,7 @@ test('alarms and cancelling need no AI', () => {
   assert.match(say('wake me up at 6 tomorrow'), /tomorrow at 6 AM/); assert.match(say('set alarm for tomorrow 5 30 am'), /tomorrow at 5:30 AM/); say('remind me tomorrow at 10 to call the dentist'); say('remind me tomorrow at 11 to pay rent'); say('set a timer for 10 minutes');
   assert.match(say('how much time is left on the timer'), /left\.$/); assert.match(say('cancel the timer'), /timer for 10 minutes/); assert.match(say('cancel the reminder'), /Which one/); assert.match(say('the dentist one'), /cancelled "Call the dentist"/i);
   assert.match(say('delete the 5:30 alarm'), /5:30/); assert.match(say('cancel the rent reminder'), /Pay rent/); assert.match(say('cancel all alarms'), /Wake up/); assert.equal(say('what are my reminders'), 'Your list is empty.');
-  for (const t of ['stop', 'cancel', 'cancel that', 'turn off the lights', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'wake me up at 7 every day', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
+  for (const t of ['stop', 'cancel', 'cancel that', 'turn off the lights', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
 });
 test('the clock, the date and sums are exact', () => {
   const { More } = load(), say = t => More.local(t);
@@ -305,4 +305,18 @@ test('orders for the volume', () => {
   const Q = vm.runInNewContext(read('quick.js') + ';Quick', { Act: { T: {}, kit: { str: x => x } }, More, window: {}, $: () => ({}) });
   for (const [t, a] of [['increase volume by 10', 'volume_up'], ['reduce the volume by 20 percent', 'volume_down'], ['mute', 'mute'], ['unmute the computer', 'mute'], ['too loud', 'volume_down'], ['skip this song', 'next_song']]) assert.equal(Q.direct(t)?.args.action, a, t);
   assert.equal(Q.direct('turn volume up to 80').args.percent, 80);
+});
+test('timers with seconds, dates with a slash, alarms on a day', () => {
+  for (const [t, s] of [['set a timer for 5 minutes and 30 seconds', 330], ['timer 1 minute 30 seconds', 90], ['set a timer for 1 hour 20 minutes', 4800], ['set a timer for 1 hour and 20 minutes', 4800]]) { const b = load(); b.More.local(t); assert.ok(Math.abs(b.set.tasks[0].due - Date.now() - s * 1e3) < 3000, t + ' ' + (b.set.tasks[0].due - Date.now())); }
+  for (const [t, d] of [['on 12/28 at 5 pm to call', '12 28 17 0'], ['on 28/12 to call', '12 28 9 0'], ['tomorrow night to call', '12 24 20 0'], ['5 minutes before 6 to go', '12 23 17 55'], ['in 5 to call', '12 23 10 35']]) assert.equal(at(t), d, t);
+  const b = load(); b.More.local('set an alarm for monday at 8'); const d = new Date(b.set.tasks[0].due); assert.equal(d.getDay(), 1); assert.equal(d.getHours(), 8); assert.match(load().More.local("remind me at 25 o'clock to go"), /did not understand the time/);
+});
+test('reminders that come again', () => {
+  for (const [t, w, what] of [['remind me every day at 8 to take vitamins', 'every day at 8 AM', 'Take vitamins'], ['set a daily reminder at 9 pm to lock the door', 'every day at 9 PM', 'Lock the door'], ['every night at half past nine remind me to lock the door', 'every day at 9:30 PM', 'Lock the door'], ['every monday and wednesday at 6 pm remind me to go to the gym', 'every Monday and Wednesday at 6 PM', 'Go to the gym'], ['remind me every 2 hours to stretch', 'every 2 hours', 'Stretch'], ['remind me every other day to run', 'every 2 days', 'Run'], ['remind me on the 5th of every month to pay the card', 'every month on day 5 at 9 AM', 'Pay the card'], ['wake me up every weekday at 6:30', 'Monday to Friday at 6:30 AM', 'Wake up']]) { const b = load(), r = b.More.local(t); assert.ok(r?.includes(w), t + ' => ' + r); assert.equal(b.set.tasks[0].text, what, t); assert.ok(b.set.tasks[0].rep && b.set.tasks[0].due > Date.now(), t); }
+  const d = [0, 1, 2, 3, 4, 5, 6], next = (rep, y, m, x, h) => { const r = new Date(More.again(rep, +new Date(y, m, x, h))); return [r.getMonth() + 1, r.getDate(), r.getHours()].join(' '); };
+  assert.equal(next({ d, h: 8, mi: 0 }, 2026, 11, 23, 8), '12 24 8'); assert.equal(next({ d, h: 8, mi: 0 }, 2026, 11, 23, 7), '12 23 8'); assert.equal(next({ day: 31, h: 9, mi: 0 }, 2027, 1, 1, 10), '2 28 9'); assert.equal(next({ d: [1], h: 9, mi: 0 }, 2026, 11, 28, 9), '1 4 9');
+  for (const t of ['read me the news every day at 8', 'how can i remind me every day', 'tell me the weather every morning']) assert.equal(load().More.local(t), null, t);
+});
+test('repeating words from the AI are understood', () => {
+  const { More } = load(); for (const [t, w] of [['every weekdays at 10:00', 'Monday to Friday at 10 AM'], ['every monday to friday at 6 pm', 'Monday to Friday at 6 PM'], ['every mondays at 9', 'every Monday at 9 AM'], ['daily at 07:15', 'every day at 7:15 AM']]) { const r = More.repeats(t); assert.equal(r && More.often(r.rep), w, t); }
 });

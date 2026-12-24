@@ -50,13 +50,17 @@ const Daily = (() => {
     about: 'Make something happen by itself at a set time every day or week, like "every morning at 8 read me the news". Not for single reminders.',
     args: { what: Act.kit.str('What Sagi should do each time, written as a request to Sagi, without the time'), time: Act.kit.str('Like 08:00 or 5 pm'), days: Act.kit.str('every day, weekdays, or one day like monday'), read_aloud: { type: 'boolean', description: 'true if it should be spoken' } }, must: ['what', 'time'],
     async plan(a) {
-      const what = Act.kit.need(a.what, 'what'), p = parse('every ' + String(a.days || 'day').replace(/^every\s+/i, '').replace(/s$/i, '').replace(/^daily$/i, 'day') + ' at ' + String(a.time).replace(/^at\s+/i, '')) || {}; if (!p.at) throw Error('The time is not clear. Ask the owner.');
+      const what = Act.kit.need(a.what, 'what'), re = /^\W*(?:please )?(?:remind (?:me|the owner|him|her|them)(?: to| about| of)?|wake (?:me|the owner)(?: up)?)\b\s*/i;
+      if (re.test(what)) return Act.T.add_reminder.plan({ text: what.replace(re, '') || 'Wake up', when: 'at ' + String(a.time).replace(/^at\s+/i, ''), repeat: String(a.days || 'every day') }, { text: '' });
+      const p = parse('every ' + String(a.days || 'day').replace(/^every\s+/i, '').replace(/s$/i, '').replace(/^daily$/i, 'day') + ' at ' + String(a.time).replace(/^at\s+/i, '')) || {}; if (!p.at) throw Error('The time is not clear. Ask the owner.');
       return { ask: 'Do this by yourself?', rows: [['When', label(p.days) + ' at ' + nice(p.at)], ['Aloud', a.read_aloud ? 'Yes' : 'No']], fields: [['what', 'What Sagi does', what, true]], yes: 'Yes, every time', doing: 'Saving...', done: 'Saved a daily job, ' + label(p.days).toLowerCase() + ' at ' + nice(p.at),
         run: async v => { add(v.what || what, p.at, p.days, a.read_aloud); return 'Saved. Tell the owner in one sentence. It works while Sagi is open or waiting near the clock. They can change it under Daily jobs in the sidebar.'; } };
     }
   };
   function begin() {
     if (!Array.isArray(set.daily)) set.daily = [];
+    // Older versions saved "remind me every day ..." as a job for the AI. These become real reminders.
+    for (const j of set.daily.filter(j => /^\W*remind me\b/i.test(j.text))) { const [h, mi] = j.at.split(':').map(Number); set.daily = set.daily.filter(x => x !== j); if (!j.off) More.addT(j.text.replace(/^\W*remind me(?: to| about| of)?\s*/i, '').replace(/^./, c => c.toUpperCase()), 0, { d: j.days === 'all' ? [0, 1, 2, 3, 4, 5, 6] : j.days === 'work' ? [1, 2, 3, 4, 5] : [+j.days], h, mi }); saveSet(); }
     $('openDaily').onclick = () => { document.body.classList.remove('nav'); openPanel(); }; $('closeDaily').onclick = () => $('pDaily').close();
     $('dailyForm').onsubmit = e => { e.preventDefault(); const t = $('dText').value.trim(), at = $('dAt').value; if (!t) return $('dText').focus(); if (!at) return toast('Choose a time.'); const j = add(t, at, $('dDays').value, $('dAloud').checked); $('dText').value = ''; draw1(); toast('Saved. The next one is ' + (j.last ? 'tomorrow or later' : 'at ' + nice(at))); };
     document.querySelectorAll('[data-daily]').forEach(b => { b.onclick = () => { $('dText').value = b.dataset.daily; $('dText').focus(); }; });
