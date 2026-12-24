@@ -24,6 +24,7 @@ const { More } = load();
 const now = new Date(2026, 11, 23, 10, 30); // a Wednesday morning
 const at = text => { const d = More.when(text, now).at; return d && [d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join(' '); };
 
+function quick(More, set = {}) { return vm.runInNewContext(read('quick.js') + '\n' + read('routine.js') + ';Quick', { Act: { T: {}, kit: { str: x => x, need: x => x } }, More, set, saveSet() {}, window: {}, $: () => ({}) }); }
 test('a plain hour means the next one that makes sense', () => {
   assert.equal(at('at 5 to call Mom'), '12 23 17 0');
   assert.equal(at('at 5:30 p.m. to go'), '12 23 17 30');
@@ -244,7 +245,7 @@ test('timers and seconds', () => {
   assert.match(More.local('Yes, Sagi, can you unlock, please?') || More.local('can you unlock the screen please'), /cannot unlock/);
 });
 test('simple orders need no AI', () => {
-  const Q = vm.runInNewContext(read('quick.js') + ';Quick', { Act: { T: {}, kit: { str: x => x } }, More, window: {}, $: () => ({}) });
+  const Q = quick(More);
   for (const [t, a, p] of [['How can you set the volume for hundred percent?', 'set_volume', 100], ['Sagi set the volume for a hundred percent.', 'set_volume', 100], ['set volume to 30', 'set_volume', 30], ['turn the volume down please', 'volume_down'], ['Uh Sagi, can you lock the screen, please?', 'lock'], ['volume up', 'volume_up'], ['next song', 'next_song'], ['pause the music', 'play_pause'], ['make the sound twenty five percent', 'set_volume', 25]]) { const d = Q.direct(t); assert.equal(d?.args.action, a, t); if (p != null) assert.equal(d.args.percent, p, t); }
   for (const t of ['what is the volume of a sphere', 'unlock the screen', 'lock the door reminder', 'play Krishna Maya', 'how are you']) assert.equal(Q.direct(t), null, t);
   assert.equal(Act.claimed('Done! Your screen is now locked. Would you like me to do anything else?'), true); assert.equal(Act.claimed('Tokyo is the capital of Japan.'), false);
@@ -302,7 +303,7 @@ test('the clock, the date and sums are exact', () => {
   for (const t of ['12/25', '24/7', '9-5', 'one and two', 'covid 19', 'what is the time complexity of sorting', 'what is the best time', '2026-12-25', 'what is the capital']) assert.equal(say(t), null, t);
 });
 test('orders for the volume', () => {
-  const Q = vm.runInNewContext(read('quick.js') + ';Quick', { Act: { T: {}, kit: { str: x => x } }, More, window: {}, $: () => ({}) });
+  const Q = quick(More);
   for (const [t, a] of [['increase volume by 10', 'volume_up'], ['reduce the volume by 20 percent', 'volume_down'], ['mute', 'mute'], ['unmute the computer', 'mute'], ['too loud', 'volume_down'], ['skip this song', 'next_song']]) assert.equal(Q.direct(t)?.args.action, a, t);
   assert.equal(Q.direct('turn volume up to 80').args.percent, 80);
 });
@@ -325,4 +326,10 @@ test('remembering and forgetting by saying it', () => {
   assert.match(say('Remember that I like short answers.'), /I will remember: I like short answers/); assert.match(say('what do you remember about me?'), /- I like short answers/); assert.equal(say('remember my password is abc123').includes('did not save'), true); assert.equal(b.set.notes.length, 1);
   assert.match(say('forget that I like short answers'), /I forgot/); assert.equal(b.set.notes.length, 0); assert.match(say('remember to call mom at 5'), /remind you .*Call mom/); say('remember I live in Dallas'); assert.match(say('forget everything about me'), /Should I/); assert.match(say('yes'), /Done/); assert.equal(b.set.notes.length, 0);
   for (const t of ['forget it', 'do you remember me', 'remember when we talked about dogs', 'yes']) assert.equal(say(t), null, t);
+});
+test('orders for the computer, routines and typing', () => {
+  const Q = quick(load().More, { routines: { party: ['set volume to 80'] } }), d = t => { const r = Q.direct(t); return r && [r.name || 'control_pc', r.args.action || r.args.page || r.args.key || r.args.text, r.args.percent ?? r.args.name ?? r.args.app ?? ''].join('|'); };
+  for (const [t, w] of [['set brightness to 70', 'control_pc|set_brightness|70'], ['make the screen brighter', 'control_pc|brightness_up|'], ['dim the screen', 'control_pc|brightness_down|'], ['put the computer to sleep', 'control_pc|sleep|'], ['shut down the computer', 'control_pc|shut_down|'], ['Turn off my laptop please', 'control_pc|shut_down|'], ['restart the pc', 'control_pc|restart|'], ['cancel the shutdown', 'control_pc|cancel_shut_down|'], ['take a screenshot', 'control_pc|screenshot|'], ['open bluetooth settings', 'open_settings|bluetooth|'], ['open wi-fi settings', 'open_settings|wifi|'], ['Type hello from Sagi', 'type_text|hello from Sagi|'], ['type Meeting at 5 in notepad', 'type_text|Meeting at 5|notepad'], ['press enter', 'type_text|enter|'], ['movie mode', 'run_routine|start|movie'], ['start my work mode', 'run_routine|start|work'], ['party', 'run_routine|start|party'], ['When I say chill mode, set the volume to 20 and play lofi music', 'run_routine|save|chill mode'], ['delete party mode', 'run_routine|delete|party'], ['what routines do you have', 'run_routine|list|']]) assert.equal(d(t), w, t);
+  for (const t of ['what type of dog is this', 'type of music', 'work', 'sleep', 'how do I shut down a server', 'what is screen brightness', 'restart', 'turn off the lights', 'write a poem about sleep', 'play a game mode', 'I like movie mode in my tv', 'open the document settings.txt', 'study tips']) assert.equal(d(t), null, t);
+  assert.deepEqual([...Q.direct('when i say chill mode, set the volume to 20, open spotify and play rock and roll').args.steps], ['set the volume to 20', 'open spotify', 'play rock and roll']);
 });

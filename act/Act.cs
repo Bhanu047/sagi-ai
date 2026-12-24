@@ -61,6 +61,9 @@ public static class SagiAct {
       case "tree": return Out(Tree(Resolve(S(a, "path"))));
       case "song": return Out(new { items = Songs(S(a, "words")) });
       case "sound": return Out(new { level = Sound() });
+      case "type": return TypeText(S(a, "words"), S(a, "name"), S(a, "kind"));
+      case "target": return Out(new { title = Title(Target(S(a, "name"))) });
+      case "settings": return Settings(S(a, "name"));
       case "control": return Control(S(a, "kind"), N(a, "count", 0, 101));
     }
     throw new Exception("Sagi does not know how to do that.");
@@ -238,10 +241,104 @@ public static class SagiAct {
       case "previous_song": Press(0xB1, 1); break;
       case "play_video": return Out(new { ok = PlayVideo() });
       case "save_event": case "send_mail": return Page(kind);
+      case "brightness_up": case "brightness_down": case "set_brightness": return Out(new { ok = true, level = Bright(kind, n) });
+      case "sleep": Later(3, delegate { SetSuspendState(false, false, false); }); break;
+      case "screen_off": Later(2, delegate { SendMessageTimeout(new IntPtr(0xFFFF), 0x112, new IntPtr(0xF170), new IntPtr(2), 2, 1000, IntPtr.Zero); }); break;
+      case "shut_down": Shutdown("/s /t 60"); break;
+      case "restart": Shutdown("/r /t 60"); break;
+      case "cancel_shut_down": Shutdown("/a"); break;
+      case "screenshot": {
+        string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots"); Directory.CreateDirectory(d);
+        string f = Path.Combine(d, "Sagi " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".png"); File.WriteAllBytes(f, Screenshot()); return Ok(f);
+      }
       case "lock": if (!LockWorkStation()) throw new Exception("Windows did not lock."); break;
       default: throw new Exception("Sagi does not know how to do that.");
     }
     return Out(new { ok = true });
+  }
+
+  static void Later(int seconds, Action go) { System.Threading.Thread t = new System.Threading.Thread(delegate() { System.Threading.Thread.Sleep(seconds * 1000); try { go(); } catch { } }); t.IsBackground = true; t.Start(); }
+  [DllImport("powrprof")] static extern bool SetSuspendState(bool hibernate, bool force, bool noWake);
+  [DllImport("user32")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint flags, uint ms, IntPtr result);
+  static void Shutdown(string args) {
+    ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), args); i.UseShellExecute = false; i.CreateNoWindow = true;
+    using (Process p = Process.Start(i)) { p.WaitForExit(8000); if (!p.HasExited || p.ExitCode != 0) throw new Exception(args == "/a" ? "Nothing was waiting to shut down." : "Windows did not do that."); }
+  }
+  // Laptops change the brightness through Windows. Most other screens listen on the cable (DDC/CI).
+  delegate bool EachMonitor(IntPtr m, IntPtr dc, IntPtr rect, IntPtr x);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Panel { public IntPtr H; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Name; }
+  [DllImport("user32")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, EachMonitor f, IntPtr x);
+  [DllImport("dxva2")] static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr m, out uint n);
+  [DllImport("dxva2", CharSet = CharSet.Unicode)] static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr m, uint n, [Out] Panel[] l);
+  [DllImport("dxva2")] static extern bool GetMonitorBrightness(IntPtr h, out uint min, out uint now, out uint max);
+  [DllImport("dxva2")] static extern bool SetMonitorBrightness(IntPtr h, uint v);
+  [DllImport("dxva2")] static extern bool DestroyPhysicalMonitor(IntPtr h);
+  static int Next(string kind, int now, int n) { return Math.Max(0, Math.Min(100, kind == "set_brightness" ? n - 1 : kind == "brightness_up" ? now + 20 : now - 20)); }
+  static int Bright(string kind, int n) {
+    if (kind == "set_brightness" && n < 1) throw new Exception("How bright?"); int level = -1;
+    try {
+      int now = 50; System.Management.ManagementScope s = new System.Management.ManagementScope("root\\wmi");
+      using (var q = new System.Management.ManagementObjectSearcher(s, new System.Management.ObjectQuery("SELECT CurrentBrightness FROM WmiMonitorBrightness"))) foreach (System.Management.ManagementObject o in q.Get()) now = Convert.ToInt32(o["CurrentBrightness"]);
+      using (var q = new System.Management.ManagementObjectSearcher(s, new System.Management.ObjectQuery("SELECT * FROM WmiMonitorBrightnessMethods"))) foreach (System.Management.ManagementObject o in q.Get()) { int to = Next(kind, now, n); o.InvokeMethod("WmiSetBrightness", new object[] { 1u, (byte)to }); level = to; }
+    } catch { }
+    EachMonitor each = delegate(IntPtr m, IntPtr dc, IntPtr r, IntPtr x) {
+      uint c; if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, out c) || c == 0) return true; Panel[] l = new Panel[c]; if (!GetPhysicalMonitorsFromHMONITOR(m, c, l)) return true;
+      foreach (Panel p in l) { uint lo, at, hi; if (GetMonitorBrightness(p.H, out lo, out at, out hi) && hi > lo) { int to = Next(kind, (int)((at - lo) * 100 / (hi - lo)), n); if (SetMonitorBrightness(p.H, (uint)(lo + (hi - lo) * to / 100))) level = to; } DestroyPhysicalMonitor(p.H); }
+      return true;
+    };
+    try { EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, each, IntPtr.Zero); } catch { }
+    if (level < 0) throw new Exception("This screen does not let programs change its brightness. Use the buttons on the screen."); return level;
+  }
+  // Pages of the Windows settings that people ask for by name.
+  static byte[] Settings(string name) {
+    string[] l = "wifi network-wifi bluetooth bluetooth display display sound sound focus quiethours do-not-disturb quiethours battery batterysaver night-light nightlight update windowsupdate apps appsfeatures printers printers microphone privacy-microphone camera privacy-webcam mouse mousetouchpad keyboard typing language regionlanguage date dateandtime background personalization-background colors colors storage storagesense notifications notifications vpn network-vpn windows ".Split(' ');
+    for (int i = 0; i + 1 < l.Length; i += 2) if (l[i] == name) { ProcessStartInfo p = new ProcessStartInfo("ms-settings:" + l[i + 1]); p.UseShellExecute = true; using (Process.Start(p)) { } return Out(new { ok = true }); }
+    throw new Exception("I do not know that page of the settings.");
+  }
+  // ---- typing into another program. Never into a command window: there, typed words can do anything.
+  delegate bool EachWindow(IntPtr h, IntPtr x);
+  [DllImport("user32")] static extern bool EnumWindows(EachWindow f, IntPtr x);
+  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32")] static extern bool ShowWindow(IntPtr h, int how);
+  [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i);
+  [StructLayout(LayoutKind.Sequential)] struct KeyIn { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
+  [StructLayout(LayoutKind.Explicit)] struct Either { [FieldOffset(0)] public KeyIn K; [FieldOffset(0)] public MouseIn M; }
+  [StructLayout(LayoutKind.Sequential)] struct MouseIn { public int X, Y; public uint Data, Flags, Time; public IntPtr Extra; }
+  [StructLayout(LayoutKind.Sequential)] struct Input { public uint Type; public Either U; }
+  [DllImport("user32", SetLastError = true)] static extern uint SendInput(uint n, Input[] l, int size);
+  static readonly HashSet<string> Shells = Set("cmd powershell pwsh powershell_ise windowsterminal wt conhost openconsole regedit mmc taskmgr putty mintty bash wsl ubuntu consent credentialuibroker lockapp keepass keepassxc 1password bitwarden");
+  static string Title(IntPtr h) { StringBuilder s = new StringBuilder(400); GetWindowText(h, s, 400); return s.ToString(); }
+  static string Program(IntPtr h) { try { uint id; GetWindowThreadProcessId(h, out id); using (Process p = Process.GetProcessById((int)id)) return p.ProcessName; } catch { return ""; } }
+  // The window with that name, or else the one that was used before Sagi.
+  static IntPtr Target(string name) {
+    IntPtr best = IntPtr.Zero; string n = name.Trim().ToLowerInvariant();
+    EnumWindows(delegate(IntPtr h, IntPtr x) {
+      if (!IsWindowVisible(h) || (GetWindowLong(h, -20) & 0x80) != 0) return true; string t = Title(h), p = Program(h).ToLowerInvariant(); if (t == "" || t == "Program Manager" || p == "" || p == "textinputhost" || p == "sagi" || Regex.IsMatch(t, "^Sagi( AI)?( |$)")) return true;
+      if (n != "" && !t.ToLowerInvariant().Contains(n) && !p.Contains(n.Replace(" ", "")) && !(n == "word" && p == "winword")) return true; if (n == "" && IsIconic(h)) return true; best = h; return false;
+    }, IntPtr.Zero);
+    if (best == IntPtr.Zero) throw new Exception(n == "" ? "No other window is open to type in." : "I could not find a window called " + name + ". Open it first."); return best;
+  }
+  static void Keys(params ushort[] l) {
+    List<Input> i = new List<Input>(); foreach (ushort k in l) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; i.Add(a); } foreach (ushort k in l.Reverse()) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; a.U.K.Flags = 2; i.Add(a); }
+    SendInput((uint)i.Count, i.ToArray(), Marshal.SizeOf(typeof(Input)));
+  }
+  static byte[] TypeText(string text, string name, string key) {
+    IntPtr h = Target(name); if (Shells.Contains(Program(h).Replace(" ", ""))) throw new Exception("For your safety, Sagi does not type into " + Title(h) + ".");
+    ushort[] keys = null;
+    if (key != "") { switch (key) { case "enter": keys = new ushort[] { 13 }; break; case "tab": keys = new ushort[] { 9 }; break; case "escape": keys = new ushort[] { 27 }; break; case "backspace": keys = new ushort[] { 8 }; break; case "save": keys = new ushort[] { 17, 83 }; break; case "copy": keys = new ushort[] { 17, 67 }; break; case "paste": keys = new ushort[] { 17, 86 }; break; case "undo": keys = new ushort[] { 17, 90 }; break; case "select_all": keys = new ushort[] { 17, 65 }; break; default: throw new Exception("Sagi cannot press that key."); } }
+    if (GetForegroundWindow() != h) { if (IsIconic(h)) ShowWindow(h, 9); Keys(18); SetForegroundWindow(h); for (int i = 0; i < 20 && GetForegroundWindow() != h; i++) System.Threading.Thread.Sleep(50); System.Threading.Thread.Sleep(150); }
+    if (GetForegroundWindow() != h) throw new Exception("Windows did not let Sagi go to " + Title(h) + ". Click in that window once, and ask again.");
+    int done = 0; text = text.Replace("\r\n", "\n"); if (text.Length > 5000) throw new Exception("That is too long to type.");
+    foreach (char c in text) {
+      if (GetForegroundWindow() != h) throw new Exception("Another window came to the front, so Sagi stopped typing after " + done + " letters.");
+      if (c == '\n') { Keys(16, 13); done++; continue; } // a new line, never "send"
+      if (c < ' ') continue; Input[] l = new Input[2]; for (int i = 0; i < 2; i++) { l[i].Type = 1; l[i].U.K.Scan = c; l[i].U.K.Flags = (uint)(i == 0 ? 4 : 6); }
+      if (SendInput(2, l, Marshal.SizeOf(typeof(Input))) != 2) throw new Exception("Windows did not let Sagi type there."); done++; if (done % 20 == 0) System.Threading.Thread.Sleep(5);
+    }
+    if (keys != null) Keys(keys); return Out(new { ok = true, title = Title(h) });
   }
 
   static string[] Entries(string d) {
