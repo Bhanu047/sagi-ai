@@ -132,7 +132,7 @@ func captions(id string) ([]byte, error) {
 
 func savePicture(address, name string) ([]byte, error) {
 	u, err := url.Parse(address)
-	if err != nil || u.Scheme != "https" || u.Host != "upload.wikimedia.org" {
+	if err != nil || u.Scheme != "https" || !strings.HasSuffix(u.Host, ".wikimedia.org") {
 		return nil, errors.New("Sagi saves pictures from Wikimedia only.")
 	}
 	e := strings.ToLower(filepath.Ext(u.Path))
