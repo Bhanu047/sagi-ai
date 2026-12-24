@@ -29,6 +29,13 @@ const Life = (() => {
           run: async (_, sig) => { let l = Cal.between(await events(sig), +r.from, +r.to); const k = w.toLowerCase().split(/\s+/).filter(Boolean); if (k.length) l = l.filter(e => k.some(x => (e.title + ' ' + e.place).toLowerCase().includes(x))); return l.length ? OUTSIDE + Cal.words(l.slice(0, 60), +r.from) : 'Nothing is planned for ' + label(r) + '.'; } };
       }
     },
+    weather_now: {
+      hidden: true, about: '', args: {},
+      async plan(a) {
+        const p = String(a.place || set.town || '').trim(); if (!p) throw Error('I do not know your town yet. Say "I live in Dallas, Texas", or ask "What is the weather in Dallas?"');
+        return { quiet: true, doing: 'Checking the weather...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : Error('I could not find the weather for "' + p + '".'); }), l = r.text.split('\n'), k = a.day === 'tomorrow' ? 3 : 2, place = l[0].replace(/^Weather for /, '').split(', ').slice(0, 2).join(', '), day = (l[k] || '').replace(/^[^:]*: ?/, ''); return a.day === 'tomorrow' ? place + ' tomorrow: ' + day + '.' : place + ' now: ' + l[1].replace(/^Now: /, '') + '. Today: ' + day + '.'; } };
+      }
+    },
     add_reminder: {
       about: 'Remind the owner of something at a time. Sagi shows a message and says it aloud, no calendar is needed. Use it for every "remind me", "set a reminder", "wake me", "tell me in 5 minutes to ...". It is saved right away.',
       args: { text: str('What to do, for example "Drink some water"'), when: str('In English: "in 50 seconds", "in 1 minute", "tomorrow at 5 pm"'), repeat: str('Only when it should come again, in English: "every day", "every monday", "every 2 hours", "every month on the 1st"') }, must: ['text', 'when'],
