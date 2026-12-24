@@ -145,8 +145,8 @@ jobs:
         id: pack
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          # Versions count 2.03, 2.04, 2.05... Inside they are 203, 204, 205.
-          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | tr -dc 0-9); N=$(( L < 203 ? 203 : L + 1 )); V="$((N / 100)).$(printf %02d $((N % 100)))"
+          # Versions count 1.10, 1.11, 1.12... Inside they are 240, 241, 242, because the Update button compares the number inside.
+          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | tr -dc 0-9); N=$(( L < 203 ? 203 : L + 1 )); V="$(((N - 130) / 100)).$(printf %02d $(((N - 130) % 100)))"
           echo "n=$N" >> "$GITHUB_OUTPUT"
           chmod +x mac/SagiWindow; echo "$N" > www/version.txt
           zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
