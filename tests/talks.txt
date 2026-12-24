@@ -71,3 +71,76 @@ no => AI
 cancel it => AI
 make it 5 => AI
 and eggs => AI
+# Ordinary sentences right after an order: they belong to the AI.
+# x
+remind me tomorrow at 9 to call mom => 
+make it shorter => AI
+# x
+remind me tomorrow at 9 to call mom => 
+remove the last sentence => AI
+# x
+remind me tomorrow at 9 to call mom => 
+make it sound better => AI
+# x
+remind me tomorrow at 9 to call mom => 
+at what age can i drive => AI
+# x
+remind me tomorrow at 9 to call mom => 
+on what date did ww2 end => AI
+# x
+remind me tomorrow at 9 to call mom => 
+10 tips for sleep => AI
+# x
+remind me tomorrow at 9 to call mom => 
+to be honest i am tired => AI
+# x
+remind me tomorrow at 9 to call mom => 
+delete my last email => AI
+# x
+add milk to my list => 
+and what about you => AI
+# x
+add milk to my list => 
+also tell me a joke => AI
+# x
+add milk to my list => 
+and then we went home => AI
+# x
+add milk to my list => 
+thanks => AI
+# x
+add milk to my list => 
+and that is it => AI
+# x
+my rent is 1450 dollars on the 1st => 
+make it rhyme => AI
+# x
+my rent is 1450 dollars on the 1st => 
+delete my chat => AI
+# x
+my rent is 1450 dollars on the 1st => 
+it is a nice house => AI
+# x
+i spent 40 dollars on food => 
+it was delicious => AI
+# x
+i spent 40 dollars on food => 
+it was 5 stars => AI
+# x
+what time is it in india => 
+what about you => AI
+# x
+what time is it in india => 
+what about the weather => AI
+# x
+weather in dallas => 
+what about you => AI
+# x
+25 times 4 => 
+plus size clothes => AI
+# x
+5 miles in km => 
+what about 2 of them => AI
+# x
+raj's number is +91 98480 22338 => 
+call him an ambulance => AI
