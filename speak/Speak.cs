@@ -179,7 +179,7 @@ public static class SagiSpeak {
         string to = own ? Near : !few || l == top ? top : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
         Lang = to; if (Ear(to) == "") return Turn(t, to);
         // A second look at what this listener wrote: "tamila pesu" in Telugu letters is still Tamil.
-        t = With(Ear(to), wav); string again = Near == "" ? "" : SpokenWords(Text(t), to); if (again == "" || again == to) return t;
+        t = With(Ear(to), wav); string again = Near == "" ? "" : SpokenWords(Text(t), to); if (again == "" || again == to || again == "hi" && Array.IndexOf(new[] { "pa", "gu", "bn", "or" }, to) >= 0) return t;
         Lang = again; return Ear(again) != "" ? With(Ear(again), wav) : Turn(t, again);
       }
       if (p != null && (real || !europe)) { Lang = "en"; return p; }

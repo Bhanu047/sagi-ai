@@ -269,7 +269,7 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 					return t, to, err
 				}
 				// A second look at what this listener wrote: "tamila pesu" in Telugu letters is still Tamil.
-				if other := spokenWords(t, to); near != "" && other != "" && other != to {
+				if other := spokenWords(t, to); near != "" && other != "" && other != to && !(other == "hi" && in(" pa gu bn or ", to)) {
 					if e = ownEar[other]; e != "" && have(e) {
 						t, err = hear(quiet(wav), e)
 						return t, other, err
