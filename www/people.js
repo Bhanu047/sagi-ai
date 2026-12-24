@@ -28,16 +28,16 @@ const People = (() => {
     if (m = /^(?:call|phone|ring|dial)(?: up)? (?:my )?([\p{L} ]{2,30}?)(?: now| please| for me)?$/iu.exec(t)) { const n = find(m[1]); return n || KIN.test(m[1].toLowerCase()) ? { name: 'call_person', args: { to: n || m[1].toLowerCase() }, reply: '' } : null; }
     return null;
   }
-  const need = to => { const n = find(String(to || '')), x = n && all()[n] || number(to || ''); if (!x) throw Error('The number of ' + cap(String(to || 'this person')) + ' is not saved. Tell the owner to say, for example: "' + cap(String(to || 'Mom')) + '\'s number is", then the number with its country code. Do not guess a number.'); return [n ? cap(n) : x, x]; };
+  const need = to => { const n = find(String(to || '')), x = n && all()[n] || number(to || ''); if (!x) throw Error('I do not have the number of ' + cap(String(to || 'this person')) + ' yet. Say "' + cap(String(to || 'Mom')) + '\'s number is", and then the number with its country code.'); return [n ? cap(n) : x, x]; };
   if (typeof Act !== 'undefined') Object.assign(Act.T, {
     send_message: {
       about: 'Write a WhatsApp or text message (SMS) to a person whose number is saved. It opens with the text filled in, and the owner presses Send there. Not for email.', args: { to: Act.kit.str('The person, like Mom or Raj'), text: Act.kit.str('The message, in the owner\'s words'), app: { type: 'string', enum: ['whatsapp', 'messages'] } }, must: ['to', 'text'],
-      async plan(a) { const [n, x] = need(a.to), text = String(a.text || '').trim(); if (!text) throw Error('What should the message say? Ask the owner.'); const sms = a.app === 'messages';
+      async plan(a) { const [n, x] = need(a.to), text = String(a.text || '').trim(); if (!text) throw Error('What should the message to ' + n + ' say?'); const sms = a.app === 'messages';
         return { ask: 'Open this message to ' + n + '?', rows: [['To', n + ', ' + x], ['In', sms ? 'Messages on this computer' : 'WhatsApp']], fields: [['text', 'Message', text, true]], yes: 'Yes, open it', doing: 'Opening the message...', done: 'Opened a message to ' + n, check: v => v.text.trim() ? '' : 'The message is empty.',
-          run: async (v, sig) => { await Act.kit.call('web', { url: sms ? 'sms:' + x + (MAC ? '&' : '?') + 'body=' + encodeURIComponent(v.text) : 'https://wa.me/' + x.slice(1) + '?text=' + encodeURIComponent(v.text) }, sig); return 'The message is NOT sent yet. It is open in ' + (sms ? 'Messages' : 'WhatsApp') + ', with the text filled in. Tell the owner in one short sentence to press Send there.'; } }; } },
+          run: async (v, sig) => { await Act.kit.call('web', { url: sms ? 'sms:' + x + (MAC ? '&' : '?') + 'body=' + encodeURIComponent(v.text) : 'https://wa.me/' + x.slice(1) + '?text=' + encodeURIComponent(v.text) }, sig); return 'Your message to ' + n + ' is open in ' + (sms ? 'Messages' : 'WhatsApp') + '. It is not sent yet: press Send there.'; } }; } },
     call_person: {
       about: 'Start a phone call to a person whose number is saved.', args: { to: Act.kit.str('The person, like Mom or Raj') }, must: ['to'],
-      async plan(a) { const [n, x] = need(a.to); return { ask: 'Call ' + n + '?', rows: [['Number', x]], yes: 'Yes, call', doing: 'Opening the call...', done: 'Opened a call to ' + n, run: async (_, sig) => { await Act.kit.call('web', { url: 'tel:' + x }, sig); return 'The computer opened its phone app' + (MAC ? ' (FaceTime)' : ' (Phone Link)') + ' with this number. It works when the phone is connected to the computer. Tell the owner to press the call button there. Do not say that the call has started.'; } }; } }
+      async plan(a) { const [n, x] = need(a.to); return { ask: 'Call ' + n + '?', rows: [['Number', x]], yes: 'Yes, call', doing: 'Opening the call...', done: 'Opened a call to ' + n, run: async (_, sig) => { await Act.kit.call('web', { url: 'tel:' + x }, sig); return 'The number of ' + n + ' is open in ' + (MAC ? 'FaceTime' : 'Phone Link') + '. Press the call button there. Your phone must be connected to this computer.'; } }; } }
   });
   return { order, direct, number };
 })();
