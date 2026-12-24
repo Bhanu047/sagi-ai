@@ -46,8 +46,9 @@ const See = (() => {
     d.append(g);
   }
   // Orders that need no AI to understand. Summing up does need it, but not to choose the tool.
+  const own = (w, text) => { const i = String(text || '').toLowerCase().indexOf(w); return i < 0 ? w : text.slice(i, i + w.length); }; // with the capitals of the owner
   function match(t, text) {
-    let m; if (m = /^(?:show|find|get|give)(?: me)? (?:some |a few |a |the )?(?:pictures?|photos?|images?|pics?) (?:of|about|with|for) (.{2,80})$/.exec(t) || /^(?:show me|find) (.{2,60}?) (?:pictures|photos|images|pics)$/.exec(t)) return /\b(?:my|our|this|that|these|screen|folder|computer|pc|phone)\b/.test(m[1]) ? null : { name: 'pictures', args: { action: 'find', words: m[1] }, reply: '' };
+    let m; if (m = /^(?:show|find|get|give)(?: me)? (?:some |a few |a |the )?(?:pictures?|photos?|images?|pics?) (?:of|about|with|for) (.{2,80})$/.exec(t) || /^(?:show me|find) (.{2,60}?) (?:pictures|photos|images|pics)$/.exec(t)) return /\b(?:my|our|this|that|these|screen|folder|computer|pc|phone)\b/.test(m[1]) ? null : { name: 'pictures', args: { action: 'find', words: own(m[1], text) }, reply: '' };
     if (shown().length && (m = /^(?:save|download|keep)(?: me)? (?:the )?(?:(first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th)(?: one| picture| photo| image)?|(?:picture|photo|image|number) (\d|one|two|three|four|five|six)|(?:it|this|that)(?: picture| photo| image)?)$/.exec(t))) { const o = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, last: shown().length }; return { name: 'pictures', args: { action: 'save', number: m[1] ? o[m[1]] || parseInt(m[1]) : m[2] ? More.num(m[2]) || +m[2] : 1 }, reply: '' }; }
     return null;
   }
