@@ -46,7 +46,7 @@ jobs:
           pkill -f sagi-helper; sleep 1; touch sent
           node tests/mail-server.mjs c.pem k.pem sent & 
           env -u SAGI_NO_OPEN "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
-          node tests/check-act.mjs sent
+          node tests/check-act.mjs sent && node tests/check-pc.mjs
       - name: The app icon starts the helper
         run: |
           pkill -f sagi-helper; sleep 1
@@ -86,7 +86,7 @@ jobs:
           pkill -f sagi-helper; sleep 1; touch sent
           node tests/mail-server.mjs c.pem k.pem sent & 
           env -u SAGI_NO_OPEN "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
-          node tests/check-act.mjs sent
+          node tests/check-act.mjs sent && node tests/check-pc.mjs
       - name: The app icon starts the helper
         run: |
           pkill -f sagi-helper; sleep 1
@@ -123,7 +123,7 @@ jobs:
           certutil -addstore Root c.pem > /dev/null; touch sent
           node tests/mail-server.mjs c.pem k.pem sent &
           curl -fsS http://localhost:8765/ping || powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper2.log 2>&1 &
-          node tests/check-act.mjs sent
+          node tests/check-act.mjs sent && node tests/check-pc.mjs
 
   # When every check has passed on main, this becomes the version everyone gets.
   release:

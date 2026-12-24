@@ -21,6 +21,9 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 - Read PDF, Word, Excel, PowerPoint and text files, and look at pictures
 - Remember what you ask it to, and forget it when you say so
 - Keep a to-do list, show reminders, and set alarms and timers
+- Change the volume and brightness, take a screenshot, put the computer to sleep or shut it down
+- Start routines like "movie mode", and make your own by saying it
+- Type into other programs
 - Help with jobs: compare a job post with your resume, improve resume lines, practice interviews
 - Say "Good morning" for a short summary of your day: weather, calendar, to-do list and new email
 - Read your Google Calendar, and prepare new events

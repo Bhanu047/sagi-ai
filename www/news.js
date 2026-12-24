@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [230, ['The screen and the computer by voice: "Set brightness to 60", "Take a screenshot", "Shut down the computer"', 'Say "Movie mode", "Work mode" or "Study mode". Make your own: "When I say party mode, set the volume to 80 and play dance music"', 'Sagi types for you: "Type hello in Notepad", "Press Enter"', 'Opens pages of the settings, like "Open Bluetooth settings"']],
     [229, ['Answers start much sooner, above all when you talk or change the language', 'Say "What do you remember about me?" or "Forget that ...". It is no longer in Settings', 'Ask "Why are you slow?" and Sagi shows how long each step took']],
     [228, ['Reminders that come again: "Remind me every day at 8 to take my vitamins"', 'Timers with minutes and seconds are exact now', 'Alarms on a day, like "Set an alarm for Monday at 8"', 'Dates like 12/28, "tomorrow night" and "3 days before January 15"']],
     [227, ['Alarms: say "Set an alarm for 7" or "Wake me up at 6"', 'Say "Cancel the timer" or "Cancel the dentist reminder", and Sagi does it', 'Reminders understand "quarter past 5", "in 1 hour 30 minutes" and "next week"', 'The exact time, date and sums, at once. Also "What time is it in India?"', 'Sagi listens and speaks in Marathi, Bengali and Punjabi']],

@@ -17,8 +17,8 @@ await step('settings', async () => { const r = await act('settings', { name: 'di
 await step('type into another program', async () => {
   const d = path.join(os.homedir(), 'Documents', 'Sagi type test'), f = path.join(d, 'note.txt'), text = 'Hello from Sagi, నమస్తే 5+5=10\nSecond line'; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, '');
   if (WIN) spawn('notepad.exe', [f], { detached: true, stdio: 'ignore' }).unref(); else execSync(`open -a TextEdit "${f}"`); await nap(6);
-  const r = await act('type', { words: text, name: WIN ? 'notepad' : 'TextEdit', kind: 'save' }); console.log('     ' + r.s + ' ' + r.t); if (r.s !== 200 && !WIN) { assert.match(r.t, /Accessibility/); return r.t; } assert.equal(r.s, 200, r.t); await nap(2);
-  const got = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n').replace(/^\uFEFF/, ''); if (WIN) assert.equal(got, text); else assert.match(got, /Hello from Sagi/);
+  const r = await act('type', { words: text, name: WIN ? 'notepad' : 'TextEdit', kind: 'save' }); console.log('     ' + r.s + ' ' + r.t); if (r.s !== 200 && !WIN) { assert.match(r.t, /Accessibility/); return r.t; } assert.equal(r.s, 200, r.t); await nap(4);
+  const got = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n').replace(/^\uFEFF/, ''); if (WIN) assert.equal(got, text); else assert.match(got, /Hello from Sagi, నమస్తే/);
   const last = await act('type', { words: ' and more', name: '' }); console.log('     without a name: ' + last.s + ' ' + last.t); return JSON.stringify(got);
 });
 await step('never into a command window', async () => { if (WIN) { spawn('cmd.exe', ['/c', 'start', 'cmd.exe', '/k', 'title Shell window'], { detached: true, stdio: 'ignore' }).unref(); await nap(4); } const r = await act('type', { words: 'echo no', name: WIN ? 'Shell window' : 'Terminal', kind: 'enter' }); assert.equal(r.s, 400, r.t); assert.match(r.t, /For your safety/); return r.t; });

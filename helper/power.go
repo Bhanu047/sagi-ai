@@ -3,6 +3,7 @@ package main
 // Brightness, sleep, shutting down, screenshots, pages of the settings, and typing into another app on a Mac.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -137,7 +138,8 @@ func front(name string) (string, error) {
 		if shells.MatchString(name) {
 			return name, nil
 		}
-		if _, err := script("on run a\ntell application (item 1 of a) to activate\nend run", name); err != nil {
+		// "open" says at once when there is no such app. AppleScript would show a window and wait.
+		if err := launch("-a", name); err != nil {
 			return "", errors.New("I could not find an app called " + name + ". Open it first.")
 		}
 	} else if _, err := script("tell application \"System Events\"\nif exists process \"Sagi\" then set visible of process \"Sagi\" to false\nif exists process \"Sagi AI\" then set visible of process \"Sagi AI\" to false\nend tell"); err != nil {
@@ -175,12 +177,23 @@ func typeText(text, name, key string) ([]byte, error) {
 	if shells.MatchString(f) {
 		return nil, errors.New("For your safety, Sagi does not type into " + f + ".")
 	}
-	for i, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		s := "on run a\ntell application \"System Events\"\n"
-		if i > 0 {
-			s += "key code 36 using shift down\n" // a new line, never "send"
+	if text != "" {
+		// Letters of every language arrive correctly only through the clipboard. What was in it comes back afterwards.
+		old, _ := exec.Command("pbpaste").Output()
+		put := func(b []byte) error {
+			c := exec.Command("pbcopy")
+			c.Env = append(os.Environ(), "LC_CTYPE=UTF-8")
+			c.Stdin = bytes.NewReader(b)
+			return c.Run()
 		}
-		if _, err = script(s+"keystroke (item 1 of a)\nend tell\nend run", l); err != nil {
+		if put([]byte(text)) != nil {
+			return nil, errors.New("Your Mac did not take the text.")
+		}
+		time.Sleep(200 * time.Millisecond)
+		_, err = script(`tell application "System Events" to keystroke "v" using command down`)
+		time.Sleep(600 * time.Millisecond)
+		_ = put(old)
+		if err != nil {
 			return nil, errors.New(askAccess)
 		}
 	}
