@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;
@@ -398,4 +398,10 @@ test('Sagi speaks up: meetings and awaited emails', () => {
   const now = Date.now(), ev = [{ title: 'Standup', start: new Date(now + 9 * 6e4), place: 'https://zoom.us/j/1' }, { title: 'Dentist', start: new Date(now + 28 * 6e4), place: '12 Main St, Dallas' }, { title: 'Later', start: new Date(now + 50 * 6e4), place: '' }, { title: 'Holiday', day: true, start: new Date(now), place: '' }]; a.before = 10;
   const m = b.Alert.meetings(ev, a, now); assert.equal(m.map(x => x[1]).join(' '), 'In 9 minutes: Standup. In 28 minutes: Dentist, at 12 Main St. Time to go.'); a.told.push(m[0][0], m[1][0]); assert.equal(b.Alert.meetings(ev, a, now).length, 0);
   for (const t of ['tell me when the bus comes', 'tell me when it rains', 'tell me about emails', 'remind me before 5 to call Mom', 'let me know if you are ready', 'tell me about Raj']) assert.equal(b.Alert.order(t), null, t);
+});
+test('Sagi knows the voice of the owner', async () => {
+  const b = load(), V = (a, z = 0) => Array.from({ length: 60 }, (_, i) => i < 30 ? a : z).join(); let voice = V(1, .1); b.converse = () => {}; b.toast = () => {}; b.fetch = async p => ({ ok: true, text: async () => p === '/who' ? voice : 'ready' }); b.conv = {}; b.set.name = 'Bhanu'; const long = { byteLength: 32000 * 3 };
+  assert.equal(b.Me.blocks('read_email'), false); assert.match(b.More.local('learn my voice'), /four sentences/); await new Promise(r => setTimeout(r, 5)); for (let i = 0; i < 4; i++) { await b.Me.hear(long); var r = b.More.local('some words here'); } assert.match(r, /I know your voice now/); assert.equal(b.set.me.length, 60);
+  await b.Me.hear(long); assert.equal(b.Me.blocks('read_email'), false); voice = V(0, 1); await b.Me.hear(long); assert.equal(b.Me.blocks('read_email'), true); assert.equal(b.Me.blocks('web_search'), false); assert.match(b.More.local('what bills are due'), /did not sound like you/); assert.match(b.More.local('forget my voice'), /did not sound like you/);
+  b.conv = null; assert.equal(b.Me.blocks('read_email'), false); assert.match(b.More.local('forget my voice'), /I forgot your voice/); assert.equal(b.set.me, undefined); assert.equal(b.Me.order('learn my lesson'), null);
 });

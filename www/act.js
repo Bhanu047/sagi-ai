@@ -321,6 +321,7 @@ const Act = (() => {
     const t = T[name], entry = { n: name, a: args, r: '', line: '' }; m.acts = [...(m.acts || []), entry];
     try {
       if (!t) throw Error('There is no tool called ' + name + '.');
+      if (!x.auto && Me.blocks(name)) { entry.no = true; entry.line = 'Not done: this did not sound like the owner'; return entry.r = 'Not done. The voice did not sound like the owner. Say exactly this: ' + Me.NO; }
       if (typeof args === 'string') args = entry.a = JSON.parse(args);
       m.wait = 'One moment...'; x.paint();
       x.m = m; const p = await t.plan(args || {}, x), choice = p.account && p.account[0].length > 1 && !p.account[1];

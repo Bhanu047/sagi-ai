@@ -185,7 +185,7 @@ function memory(){$('uname').value=set.name;voices();$('fastRow').hidden=!models
 $('openMem').onclick=async()=>{await check();memory();$('mem').showModal()};
 $('closeMem').onclick=()=>$('mem').close();$('mem').onclose=()=>{if(!job)draw()};
 $('uname').oninput=e=>{set.name=e.target.value.trim();saveSet()};$('fast').onchange=e=>{set.model=e.target.checked?FAST:'sagi';saveSet();prime()};
-$('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({sagi:1,settings:set,chats:chats()})],{type:'application/json'})),a=el('a');a.href=u;a.download='Sagi backup '+new Date().toLocaleDateString('en-CA')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+$('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({sagi:1,settings:{...set,me:undefined,phone:undefined},chats:chats()})],{type:'application/json'})),a=el('a');a.href=u;a.download='Sagi backup '+new Date().toLocaleDateString('en-CA')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.sagi!==1||!Array.isArray(d.chats))throw 0;
  const ok=d.chats.filter(c=>c&&/^\w+$/.test(c.id)&&typeof c.title==='string'&&Array.isArray(c.m)&&c.m.every(m=>m&&typeof m.c==='string'));if(!ok.every(saveChat))return;
@@ -236,7 +236,7 @@ function tongues0(){if(set.tongues)return;const n={};for(const c of chats())for(
 const mine=()=>set.lang||spoke;
 // What the ears should expect: the language that was asked for, the owner's own one, and others that they really speak.
 const ears=()=>{const tr=Interpret.near();if(tr)return tr.join(',');const n=Object.entries(set.tongues||{}).filter(([l,c])=>c>=3&&isIndian(l)).map(([l])=>l),l=[isIndian(stick)?stick:'',set.near||'',...n].filter(Boolean);return isIndian(l[0])?[...new Set(l)].slice(0,4).join(','):l[0]||''};
-async function stt(body){const r=await fetch('/stt?lang='+(conv?.tr?'':set.lang)+'&near='+ears(),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);const l=!conv?.tr&&set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');if(!conv?.tr&&brief(t,l))return Wake.latin(t).replace(/^\W*jah?\b/i,'Yeah');spoke=l;return spoke==='en'?Wake.latin(t):t}
+async function stt(body){const r=await(async()=>{const x=await fetch('/stt?lang='+(conv?.tr?'':set.lang)+'&near='+ears(),{method:'POST',body});const t=await x.text();if(x.ok)await Me.hear(body);return{ok:x.ok,status:x.status,headers:x.headers,t}})(),t=r.t;if(!r.ok)throw Error(t||'error '+r.status);const l=!conv?.tr&&set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');if(!conv?.tr&&brief(t,l))return Wake.latin(t).replace(/^\W*jah?\b/i,'Yeah');spoke=l;return spoke==='en'?Wake.latin(t):t}
 // One to three words are too short to say "now they speak German": "yeah" sounds like "ja". The language stays as it was.
 const brief=(t,l)=>!set.lang&&l!=='en'&&l!==spoke&&!isIndian(l)&&!letters(t)&&t.trim().split(/\s+/).length<4;
 const letters=t=>{for(const[l,re]of[['te',/[\u0C00-\u0C7F]/g],['hi',/[\u0900-\u097F]/g],['ta',/[\u0B80-\u0BFF]/g],['kn',/[\u0C80-\u0CFF]/g],['ml',/[\u0D00-\u0D7F]/g],['bn',/[\u0980-\u09FF]/g],['gu',/[\u0A80-\u0AFF]/g],['pa',/[\u0A00-\u0A7F]/g],['or',/[\u0B00-\u0B7F]/g],['ar',/[\u0600-\u06FF]/g],['ru',/[\u0400-\u04FF]/g],['ja',/[\u3040-\u30FF]/g],['ko',/[\uAC00-\uD7AF]/g],['zh',/[\u4E00-\u9FFF]/g]])if((t.match(re)||[]).length>2)return l;return''};
