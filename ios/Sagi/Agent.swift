@@ -35,6 +35,9 @@ import Foundation
     if low.range(of: #"^who (created|made|built|developed|designed|owns) (you|sagi( ai)?)$|^who is your (creator|maker|owner|developer)$"#, options: .regularExpression) != nil { return ("Sagi AI was created by Bhanu Vejendla.", "") }
     if low.range(of: #"నిన్ను\s+(?:ఎవరు\s+)?(?:తయారు\s+)?చేసి|నిన్ను.{0,16}(?:తయారు చేశారు|చేశారు|సృష్టించ)"#, options: .regularExpression) != nil { return ("నన్ను భాను వేజండ్ల గారు తయారు చేశారు.", "") }
     if low.range(of: #"(?:तुम्हें|तुमको|तुझे|आपको)\s+(?:किसने|कौन).{0,12}(?:बनाया|बनाई)"#, options: .regularExpression) != nil { return ("मुझे भानु वेजंड्ला ने बनाया है।", "") }
+    if low.range(of: #"^(?:(?:what|which|tell me)(?:'s| is)? )?(?:the |your )?(?:sagi )?version(?: (?:number|are you|is this|do you have))?$|^(?:what|which) version (?:are|is|do) (?:you|sagi|this)"#, options: .regularExpression) != nil { return ("I am Sagi for iPhone, version " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") + ".", "") }
+    // The same instant answers as on the computer. What follows below is only for the rare case that they did not load.
+    if Local.shared.trouble.isEmpty { return Local.shared.answer(t, store).map { ($0, "") } }
     if low.range(of: #"^(what('s| is)|show( me)?|read( me)?) (on )?(my )?(to-?do( list)?|list|tasks|reminders)$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
     if low.range(of: #"^what (do|did) i (have|need|want) to do( today)?$|^what('s| is) on my (to-?do list|list|plate)( today)?$"#, options: .regularExpression) != nil { return (store.open.isEmpty ? "Your list is empty." : "Here is your list:\n\n" + store.listText, "") }
     if low.range(of: #"^(?:do you know |tell me )?(?:what('s| is)? (?:the )?(?:current )?time(?: is it)?|what time (?:is it|it is)|(?:the )?time)(?: now| right now)?$"#, options: .regularExpression) != nil { return ("It is " + Date().formatted(date: .omitted, time: .shortened) + ".", "") }
@@ -138,6 +141,13 @@ import Foundation
     case "remember": let f = String(a("fact").prefix(300)); if f.isEmpty { return ("Missing: fact.", "") }; if !store.settings.notes.contains(f) { store.settings.notes.append(f); store.save() }; return ("Saved.", "Saved to memory")
     default: return ("There is no tool called " + c.name + ".", "") }
   }
+
+  /// Only a translation, for the live translator. The fixed beginning stays the same, so the next chat starts quickly too.
+  func translate(_ text: String, _ from: String, _ to: String) async throws -> String {
+    let ask = "Translate this from " + Tongue.name(from) + " to " + Tongue.name(to) + ". Write only the translation, in natural spoken " + Tongue.name(to) + (Tongue.indian(to) ? ", the way friends talk, in its own letters" : "") + ". Keep names and numbers. Do not answer it, do not explain, and use no tool:\n\n"
+    let out = try await brain.answer(system: system(), rest: "<|im_start|>user\n" + ask + Self.clean(String(text.prefix(1500))) + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n", most: 300) { _ in }
+    return Self.bare(Tongue.neat(out.components(separatedBy: "<tool_call>")[0], to)) }
+  static func bare(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: #"^["\u201c]|["\u201d]$"#, with: "", options: .regularExpression) }
 
   /// One answer. `show` gets the text so far and the lines about what was done.
   func answer(_ chat: Chat, spoken: Bool, show: @escaping (String, String) -> Void) async throws -> (String, String) {

@@ -13,6 +13,8 @@ enum Tongue {
     let words = s.split(whereSeparator: { !$0.isLetter && $0 != "'" && $0 != "\u{2019}" }); if words.count < 3 || words.reduce(0, { $0 + $1.count }) < 10 { return nil }
     return guess(s, [], 0.7) }
   private static func guess(_ s: String, _ only: [NLLanguage], _ need: Double) -> String? { let r = NLLanguageRecognizer(); if !only.isEmpty { r.languageConstraints = only }; r.processString(s); guard let (l, p) = r.languageHypotheses(withMaximum: 1).first, p >= need else { return nil }; return String(l.rawValue.prefix(2)) }
+  /// The full code that the iPhone uses for listening: the owner's own kind of English or Spanish first.
+  static func code(_ l: String, _ mine: [String]) -> String { mine.first { $0.hasPrefix(l + "-") } ?? ["en": "en-US", "es": "es-MX", "pt": "pt-BR", "zh": "zh-CN", "fr": "fr-FR", "ar": "ar-SA"][l] ?? all.first { $0.0.hasPrefix(l + "-") }?.0 ?? l }
   static func name(_ l: String) -> String { Locale(identifier: "en_US").localizedString(forLanguageCode: l) ?? l }
   static func indian(_ l: String?) -> Bool { ["te", "hi", "ta", "kn", "ml", "bn", "gu", "pa", "mr"].contains(l ?? "") }
 
@@ -46,7 +48,7 @@ enum Tongue {
 
   /// Takes out notes that belong to the app, an English copy after an answer in another language, and letters of a neighbour language.
   static func neat(_ s: String, _ l: String?) -> String {
-    var t = swap(s, #"\s*\(\s*(?:followed by|write (?:the|your) whole answer|answer in the language|from the sagi app|spoken:|this message is in)[^)\n]*(?:\)|$)"#, "")
+    var t = swap(s, #"\s*\(\s*(?:followed by|follow this|write (?:the|your) whole answer|answer in the language|from the sagi app|spoken:|this message is in)[^)\n]*(?:\)|$)"#, "")
     t = swap(t, #"(?:\(\s*)?\[(?:App|Tool|System)[^\]\n:]{0,20}:[^\]\n]*(?:\]\s*\)?|$)"#, ""); t = swap(t, #"(?m)(^|\s)\(\s*\)(?=\s*$)"#, "$1")
     if indian(l) { t = t.replacingOccurrences(of: #"\s*\((?=[A-Z])[^()\u0900-\u0D7F]{12,}(?:\)|$)"#, with: "", options: .regularExpression); t = swap(t, #"\n+\s*(?:English|Translation)\s*:[\s\S]*$"#, "") }
     if let (from, to) = ["te": (UInt32(0x900), UInt32(0xC00)), "hi": (UInt32(0xC00), UInt32(0x900))][l ?? ""] {

@@ -14,7 +14,7 @@ if [ ! -d Frameworks/sherpa-onnx.xcframework ]; then
   find /tmp/speech -maxdepth 5 -name "*.xcframework"; for x in sherpa-onnx onnxruntime; do cp -RL "$(find /tmp/speech -type d -name $x.xcframework | sed -n 1p)" Frameworks/; ls Frameworks/$x.xcframework; done
 fi
 [ "${1:-}" != engine ] || exit 0
-rm -rf Extra; mkdir -p Extra/speak; cp -R ../speak/espeak-ng-data ../speak/tokens.txt ../speak/lexicon-us-en.txt ../speak/LICENSE-kokoro.txt ../speak/LICENSE-sherpa-onnx.txt ../speak/LICENSE-onnxruntime.txt Extra/speak/
+rm -rf Extra; mkdir -p Extra/speak; cp -R ../speak/espeak-ng-data ../speak/tokens.txt ../speak/lexicon-us-en.txt ../speak/LICENSE-kokoro.txt ../speak/LICENSE-sherpa-onnx.txt ../speak/LICENSE-onnxruntime.txt Extra/speak/; node ../tests/phone-logic.mjs > Extra/speak/local.js; ls -la Extra/speak/local.js
 which xcodegen > /dev/null || brew install -q xcodegen; xcodegen -q
 xcodebuild -version | sed -n 1p
 build() { xcodebuild -project Sagi.xcodeproj -scheme Sagi -configuration Release -derivedDataPath /tmp/dd "$@" > /tmp/build.log 2>&1 || { grep -E "error:|error " /tmp/build.log | sort -u | sed -n 1,60p; tail -5 /tmp/build.log; exit 1; }; }

@@ -69,6 +69,7 @@ struct Root: View {
     VStack(spacing: 12) {
       HStack(spacing: 12) { card("waveform", "Talk with Sagi", "Just speak, like a call") { typing = false; me.talk() }; card("bell", "Remind me", "At 5 to call Mom") { put("Remind me ") } }
       HStack(spacing: 12) { card("newspaper", "News today", "The latest headlines") { me.start("What is the news today?") }; card("pencil.line", "Fix my message", "Clear, friendly English") { put("Fix the English in this message and keep it friendly: ") } }
+      HStack(spacing: 12) { card("character.bubble", "Translator", "Two people, two languages") { put("Translate between English and ") }; card("calendar.badge.clock", "Bills and dates", "I warn you in time") { put("My rent is 1,000 dollars on the 1st") } }
     }.fixedSize(horizontal: false, vertical: true)
   }
   func card(_ i: String, _ t: String, _ s: String, _ f: @escaping () -> Void) -> some View {
@@ -177,11 +178,12 @@ struct Chats: View {
 struct Todos: View {
   @EnvironmentObject var me: Me; @EnvironmentObject var store: Store; @EnvironmentObject var link: Link; @State private var text = ""; @State private var timed = false; @State private var date = Date().addingTimeInterval(3600)
   var all: [Todo] { store.open + store.todos.filter(\.done).suffix(10).reversed() }
+  var bills: [Bill] { Local.shared.bills(store) }
   func share() { if link.paired { Task { await link.sync() } } }
   func add() { let t = text.trimmingCharacters(in: .whitespaces); if t.isEmpty { return }; store.add(t, timed ? date : nil); text = ""; timed = false; share() }
   func row(_ t: Todo) -> some View {
     let late = !t.done && (t.date ?? .distantFuture) < Date()
-    return HStack(spacing: 12) { Button { store.toggle(t); share() } label: { HStack(spacing: 13) { Image(systemName: t.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(Color.gold); VStack(alignment: .leading, spacing: 1) { Text(t.text).strikethrough(t.done).foregroundStyle(t.done ? Color.mute : Color.text).multilineTextAlignment(.leading); if let d = t.date { Text(nice(d)).font(.body(15.5)).foregroundStyle(late ? Color.bad : Color.mute) } }; Spacer(minLength: 0) }.contentShape(Rectangle()) }.accessibilityLabel((t.done ? "Done: " : "Not done: ") + t.text); Bin(of: t.text) { store.delete(t); share() } }.padding(.vertical, 9)
+    return HStack(spacing: 12) { Button { store.toggle(t); share() } label: { HStack(spacing: 13) { Image(systemName: t.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(Color.gold); VStack(alignment: .leading, spacing: 1) { Text(t.text).strikethrough(t.done).foregroundStyle(t.done ? Color.mute : Color.text).multilineTextAlignment(.leading); if t.date != nil { Text(store.time(t)).font(.body(15.5)).foregroundStyle(late ? Color.bad : Color.mute) } }; Spacer(minLength: 0) }.contentShape(Rectangle()) }.accessibilityLabel((t.done ? "Done: " : "Not done: ") + t.text); Bin(of: t.text) { store.delete(t); share() } }.padding(.vertical, 9)
   }
   var body: some View {
     Sheet(title: "To-do and reminders") {
@@ -189,6 +191,9 @@ struct Todos: View {
       Button("Add", action: add).buttonStyle(GoldButton()).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).opacity(text.isEmpty ? 0.5 : 1).padding(.vertical, 14)
       if all.isEmpty { Nothing(icon: "bell", title: "Nothing to do", text: "Say \"Remind me at 5 to call Mom\"") }
       else { VStack(spacing: 0) { ForEach(all) { t in if t.id != all.first?.id { Cut() }; row(t) } }.padding(.leading, 14).padding(.trailing, 8).modifier(Boxed()) }
+      Text("Bills and important dates").font(.strong(16.5)).padding(.leading, 4).padding(.top, 24).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+      if !bills.isEmpty { VStack(spacing: 0) { ForEach(bills) { b in if b.id != bills.first?.id { Cut() }; HStack { Text(b.line).padding(.vertical, 12); Spacer(); if b.bill, !b.line.hasSuffix("is paid") { Button("Paid") { me.note = Local.shared.answer("I paid the " + b.name, store) ?? "" }.font(.strong()).foregroundStyle(Color.link).frame(minHeight: 44) }; Bin(of: b.name) { _ = Local.shared.answer("delete the " + b.name + (b.bill ? " bill" : " date"), store) } } } }.padding(.leading, 14).padding(.trailing, 8).modifier(Boxed()) }
+      Text("Say or type: \"My rent is 1,450 dollars on the 1st\", \"My passport ends in March 2027\" or \"I spent 40 dollars on food\". Sagi never pays anything.").font(.body(15.5)).foregroundStyle(Color.mute).padding(.horizontal, 6).padding(.top, 9)
     }
   }
 }
@@ -248,7 +253,10 @@ struct Scanner: UIViewControllerRepresentable {
     for (t, want) in [("Will it rain tomorrow?", "Dallas, Texas"), ("what is the weather in New York today", "New York"), ("weather in Hyderabad, India", "Hyderabad, India"), ("What is the news today?", "top news"), ("latest news about India", "India news"), ("is my brain ok", "none"), ("who won in the rain in 1999", "none")] { let c = me.agent.sure(t), g = c?.args["place"] ?? c?.args["words"] ?? "none"; out("TEST sure \"\(t)\" -> \(g) \(g == want ? "ok" : "MISS")") }
     for (t, want) in [("నాకు ఒక పాట పెట్టు", "te"), ("कल मौसम कैसा रहेगा", "hi"), ("Wie wird das Wetter morgen in Berlin?", "de"), ("What is the weather today?", "en"), ("Ja", "none"), ("کل موسم کیسا رہے گا", "ur"), ("Яка завтра погода?", "uk"), ("明日の天気はどうですか", "ja"), ("¿Qué tiempo hace hoy en Madrid?", "es")] { let g = Tongue.of(t) ?? "none"; out("TEST tongue \(t) -> \(g) \(g == want ? "ok" : "MISS")") }
     func asks(_ t: String, _ want: String) { let g = me.agent.local(t)?.0 ?? "none"; out("TEST order \(t) -> \(g.replacingOccurrences(of: "\n", with: " / ")) \(g.contains(want) ? "ok" : "MISS, not " + want)") }
-    asks("what time is it", "It is "); asks("wake me up at 6 tomorrow", "tomorrow at 6"); asks("set an alarm for 5 30 am tomorrow", "tomorrow at 5:30"); asks("remind me tomorrow at 10 to call the dentist", "Call the dentist"); asks("cancel the dentist reminder", "I cancelled \"Call the dentist\""); asks("cancel all alarms", "I cancelled all 2"); asks("cancel the zebra reminder", "nothing like that"); asks("delete my last email", "none"); asks("what is an alarm", "none"); asks("turn off the lights", "none")
+    asks("what time is it", "It is "); asks("wake me up at 6 tomorrow", "tomorrow at 6"); asks("set an alarm for 5 30 am tomorrow", "tomorrow at 5:30"); asks("remind me tomorrow at 10 to call the dentist", "Call the dentist"); asks("cancel the dentist reminder", "I cancelled \"Call the dentist\""); asks("cancel all alarms", "I cancelled all 2"); asks("cancel the zebra reminder", "nothing like that"); out("TEST text local.js \(Local.shared.trouble) \(Local.shared.trouble.isEmpty ? "ok" : "MISS")")
+    asks("remind me every day at 8 to take my vitamins", "every day at 8"); asks("what is 15% of 80", "12."); asks("what time is it in India", "In India it is"); asks("my rent is 1450 dollars on the 1st", "Saved: rent, $1,450"); asks("My passport ends in March 2027", "March 31, 2027"); asks("what bills are due", "Every month that is $1,450"); asks("I paid the rent", "Rent is paid"); asks("I spent 40 dollars on food", "This month you spent $1,490"); asks("call me every morning at 7", "every day at 7 AM"); asks("what version are you", "1.07"); asks("start meeting notes", "none"); asks("what is on my list", "Take my vitamins, every day at 8")
+    out("TEST text rings \(Local.shared.rings(me.store).count) bills \(Local.shared.bills(me.store).map(\.line)) \(Local.shared.rings(me.store).count > 10 && Local.shared.bills(me.store).count == 2 ? "ok" : "MISS")"); out("TEST day " + Local.shared.day(me.store, (try? await Web.weather("Dallas, Texas")) ?? "")); asks("cancel the vitamins reminder", "I cancelled")
+    for (t, want) in [("translate between English and Spanish", "en es"), ("be my translator for Telugu", "en te"), ("start translator", "ask "), ("translate this to Spanish", "none")] { let g = Local.shared.pair(t, "en").map { $0.0 + " " + $0.1 } ?? "none"; out("TEST pair \(t) -> \(g) \(g == want ? "ok" : "MISS")") } asks("delete my last email", "none"); asks("what is an alarm", "none"); asks("turn off the lights", "none")
     func same(_ got: String, _ want: String) { out("TEST text \(got) \(got == want ? "ok" : "MISS, not " + want)") }
     same(Tongue.neat("సరే, చెప్పండి.\n\n(followed by a line in round brackets)", "te"), "సరే, చెప్పండి.")
     same(Tongue.neat("సరే. (Okay, I will speak in Telugu now.)", "te"), "సరే.")
@@ -273,6 +281,7 @@ struct Scanner: UIViewControllerRepresentable {
     same(Tongue.heard("please speak in Canada"), "please speak in Kannada")
     out("TEST languages: \(Tongue.all.count), first time \(Tongue.mine())"); try? await Task.sleep(for: .seconds(1))
     for t in q.components(separatedBy: "|") where !t.isEmpty { if t == "NEW" { me.fresh(); continue }; if t == "PC" { me.store.settings.usePc.toggle(); continue }; let a = Date(); await me.send(t); let m = me.chat.m.last!; out("TEST > \(t)\n     [\(m.did.replacingOccurrences(of: "\n", with: "; "))] \(m.c.replacingOccurrences(of: "\n", with: " ").prefix(420)) (\(String(format: "%.1f", Date().timeIntervalSince(a))) s, first word \(String(format: "%.1f", me.agent.brain.first)), \(String(format: "%.1f", me.agent.brain.speed)) words/s)") }
+    if me.agent.brain.ready { for (s, a, b) in [("Where is the train station?", "en", "es"), ("Me duele la cabeza, necesito un médico.", "es", "en"), ("How much does this cost?", "en", "hi"), ("What is your name?", "en", "te")] { out("TEST translate \(s) -> \((try? await me.agent.translate(s, a, b)) ?? "FAILED")") } }
     if e["SAGI_VOICE"] != nil { me.voice.mouth.start(); while me.voice.mouth.busy { try? await Task.sleep(for: .seconds(1)) }; let a = Date(), o = me.voice.own, r = await Task.detached { o.make("Hello Bhanu, I am Sagi. How can I help you today?") }.value; out("TEST voice \(me.voice.mouth.ready) \(me.voice.mouth.state) \(r.map { "\(Double($0.samples.count) / $0.rate) s of sound, loudest \($0.samples.map { abs($0) }.max() ?? 0)" } ?? "NO SOUND"), made in \(Date().timeIntervalSince(a)) s") }
     out("TEST list: " + me.store.listText.replacingOccurrences(of: "\n", with: " / ")); if e["SAGI_PAIR"] != nil { await me.link.sync(); out("TEST last sync: \(me.link.state)") }; out("TEST over")
   }

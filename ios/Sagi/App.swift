@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import UserNotifications
 
 @main struct SagiApp: App {
   @StateObject private var me = Me()
@@ -11,6 +12,13 @@ struct TalkToSagi: AppIntent { static var title: LocalizedStringResource = "Talk
 struct Shortcuts: AppShortcutsProvider { static var appShortcuts: [AppShortcut] { AppShortcut(intent: TalkToSagi(), phrases: ["Talk to \(.applicationName)", "Hey \(.applicationName)", "Open \(.applicationName)"], shortTitle: "Talk to Sagi", systemImageName: "waveform") } }
 extension Notification.Name { static let talk = Notification.Name("talk") }
 
+/// Messages from iOS: they are shown while Sagi is open too, and a tap on the morning call starts it.
+final class Bell: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+  var morning: (@MainActor () -> Void)?
+  func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+  func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { if r.notification.request.identifier.hasPrefix("morning") { await MainActor.run { morning?() } } }
+}
+
 /// The conversation: what is on the screen, who is answering, and hands-free talking.
 @MainActor final class Me: ObservableObject {
   static var talkSoon = false
@@ -18,13 +26,15 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
   @Published var chat = Chat(id: newId(), title: "", t: 0, m: [])
   @Published var busy = false; @Published var note = ""; @Published var talking = false; @Published var talkState = ""; @Published var text = ""
   private var work: Task<Void, Never>?, loading: Task<Void, Error>?
-  init() { link = Link(store); agent = Agent(store); NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in Task { @MainActor in if !self.busy { self.agent.brain.unload(); self.loading = nil } } } }
+  /// The two languages of the live translator, while it is on.
+  @Published var pair: (String, String)?; private let bell = Bell()
+  init() { link = Link(store); agent = Agent(store); UNUserNotificationCenter.current().delegate = bell; bell.morning = { [weak self] in self?.morning() }; NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in Task { @MainActor in if !self.busy { self.agent.brain.unload(); self.loading = nil } } } }
   /// "Hey Sagi" while the app is open. Everything that uses the microphone or speaks stops the waiting first.
   private var ear: Task<Void, Never>?
   func listenForName() { ear?.cancel(); ear = nil; guard store.settings.hey == true, download.ready, UIApplication.shared.applicationState == .active, !talking, !busy, !voice.speaking else { return }
     ear = Task { if let rest = await voice.waitForName(store.settings.language), !Task.isCancelled { ear = nil; talk(first: rest) } } }
   func deaf() { if ear != nil { ear?.cancel(); ear = nil; voice.stop() } }
-  func wake() { agent.brain.paused = false; listenForName(); if download.ready { _ = load() }; if voice.mouth.ready { voice.own.warm() }; store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }
+  func wake() { agent.brain.paused = false; listenForName(); if download.ready { _ = load() }; if voice.mouth.ready { voice.own.warm() }; Local.shared.wake(store); store.ring(); Task { await link.sync(); if let c = store.chats.first(where: { $0.id == chat.id }), !busy { chat = c } }; if Me.talkSoon { Me.talkSoon = false; talk() } }
   /// Sagi keeps its AI ready while the phone has room for it, so coming back is quick. The memory warning above frees it.
   func rest() { deaf(); endTalk(); agent.brain.paused = true }
   @discardableResult func load() -> Task<Void, Error> { if let l = loading { return l }; let b = agent.brain; let s = agent.system(); let t = Task { try await b.load(Download.file.path); await b.warm(s) }; loading = t; return t }
@@ -42,11 +52,13 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
     var whole = chat; whole.m.removeLast()
     do {
       if spoken, old.count > 30, Tongue.again(t) { out = (old, "") } else if t.range(of: #"^what did i (?:just )?(?:ask|say)(?: you)?(?: just now)?[?. ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil, let q = whole.m.dropLast().last(where: { $0.r == "user" })?.c { out = ("You said: \"" + q + "\"", "") }
+      else if let p = Local.shared.pair(t, String(store.settings.language.prefix(2))) { if p.0 == "ask" { out = ("Which languages? For example: \"Translate between English and Spanish.\"", "") } else { pair = p; out = ("Okay. I translate between " + Tongue.name(p.0) + " and " + Tongue.name(p.1) + ". Speak one after the other. Say \"Stop translating\" when you are done.", "") } }
       else if let l = agent.local(t) { out = l }
       else if link.paired, store.settings.usePc || download.ready && link.online && Tongue.indian(Tongue.asked(t) ?? Tongue.of(t)) { do { out = try await onPc(t, show); if !store.settings.usePc, out.0.isEmpty || out.0.hasPrefix("Sagi lost its connection") || out.0.hasPrefix("Something went wrong") || out.0.hasPrefix("Sagi did not") { throw Link.Trouble.away } } catch Link.Trouble.away where download.ready { link.online = false; if store.settings.usePc { note = "Your computer is not reachable, so your phone answers." }; out = try await onPhone(whole, spoken, show) } }
       else if download.ready { if Tongue.indian(Tongue.asked(t) ?? Tongue.of(t)) { note = "The small AI in the phone is weak in this language. With Sagi open on your computer it is much better." }; out = try await onPhone(whole, spoken, show) } else { out = ("Please download the AI first, in the settings.", "") }
     } catch is CancellationError { out = (chat.id == mine ? chat.m.last?.c ?? "" : "", "Stopped") } catch { out = (error.localizedDescription, "") }
     whole.m.append(Message(r: "assistant", c: out.0, did: out.1)); if store.settings.dropped?[mine] != nil { busy = false; return }; whole.t = Date().timeIntervalSince1970 * 1000; store.put(whole); if chat.id == mine { chat = whole }; busy = false
+    if pair != nil, !talking { talk(tell: out.0); return }
     if spoken || store.settings.speak, out.1 != "Stopped" { if spoken { voice.pace = store.settings.pace ?? 1; voice.say(out.0, store.settings.voice) } else { sayIt(out.0) } }; if link.paired { Task { await link.sync() } }
   }
   private func onPhone(_ c: Chat, _ spoken: Bool, _ show: @escaping (String, String) -> Void) async throws -> (String, String) { if !agent.brain.ready { show("", "Waking up...") }; do { try await load().value } catch { loading = nil; throw error }; try Task.checkCancellation(); 
@@ -55,13 +67,32 @@ extension Notification.Name { static let talk = Notification.Name("talk") }
   func start(_ t: String) { work = Task { await send(t) } }
 
   // ---- hands-free: listen, answer, listen again
-  func talk(first said: String = "") { if talking { return }; deaf(); stop(); talking = true; voice.calling = true; work = Task { var quiet = 0, first = said
-    while talking, !Task.isCancelled { talkState = "Listening"
+  func talk(first said: String = "", tell: String = "") { if talking { return }; deaf(); stop(); talking = true; voice.calling = true; work = Task { var quiet = 0, first = said
+    if !tell.isEmpty { talkState = "Speaking"; await speak(tell) }
+    while talking, !Task.isCancelled { talkState = pair == nil ? "Listening" : Tongue.name(pair!.0) + " or " + Tongue.name(pair!.1)
+      if let p = pair { if await !interpret(p, &quiet) { break }; continue }
       do { let s = first.count > 3 ? first : try await voice.listen(store.settings.language, also: store.settings.also); first = ""; if !talking { break }; if s.isEmpty { quiet += 1; if quiet > 1 { break }; continue }; quiet = 0
         if s.lowercased().range(of: #"^(ok(ay)?[, ]+|thank(s| you)[, ]+)*(good ?)?(bye|by|buy|stop|goodbye)( bye)?[, ]*(s[ao]\w{0,3}g\w{0,3})?[.! ]*$"#, options: .regularExpression) != nil { talkState = "Goodbye"; await speak("Bye" + (store.settings.name.isEmpty ? "" : " " + store.settings.name) + ". Talk to you soon."); break }
         talkState = "Thinking"; let asker = Task { await askAloud() }; await send(s, spoken: true); asker.cancel(); if !talking { break }; talkState = "Speaking"; while voice.speaking, talking { try await Task.sleep(for: .milliseconds(120)) }
       } catch is CancellationError { break } catch { note = error.localizedDescription; break } }
-    talking = false; voice.calling = false; voice.stop(); listenForName() } }
+    talking = false; pair = nil; voice.calling = false; voice.stop(); listenForName() } }
+  /// One turn of the translator: listen in both languages, translate, speak the other one. False ends the conversation.
+  private func interpret(_ p: (String, String), _ quiet: inout Int) async -> Bool {
+    let mine = [store.settings.language, store.settings.also ?? ""]
+    do {
+      let s = try await voice.listen(Tongue.code(p.0, mine), also: Tongue.code(p.1, mine), patience: 12, fair: true); if !talking { return false }; if s.isEmpty { quiet += 1; return quiet < 8 }; quiet = 0
+      if s.lowercased().range(of: #"^(?:ok(?:ay)?[, ]+)?(?:good ?)?bye(?:[ -]?bye)?[, ]*(?:s[ao]\w{0,3}g\w{0,3})?[.! ]*$"#, options: .regularExpression) != nil { talkState = "Goodbye"; await speak("Bye. Talk to you soon."); return false }
+      if Local.shared.stops(s) { pair = nil; await speak("Okay. I stopped translating."); return true }
+      let from = side(s, p, voice.inLanguage), to = from == p.0 ? p.1 : p.0; talkState = Tongue.name(from) + " to " + Tongue.name(to); if chat.title.isEmpty { chat.title = "Translator" }; chat.m.append(Message(r: "user", c: s)); busy = true; defer { busy = false }
+      var out = ""; if Tongue.indian(from) || Tongue.indian(to), link.paired, link.online, let a = try? await link.ask(["text": "Translate this from " + Tongue.name(from) + " to " + Tongue.name(to) + ". Write only the translation, nothing else: " + s, "chat": "translator" + chat.id, "make": true, "title": "Translator"], first: 60) { out = Agent.bare(a.text) }
+      if out.isEmpty { try await load().value; out = try await agent.translate(s, from, to) }; if !talking { return false }
+      chat.m.append(Message(r: "assistant", c: out)); chat.t = Date().timeIntervalSince1970 * 1000; store.put(chat); talkState = "Speaking"; voice.pace = store.settings.pace ?? 1; voice.say(out, to == "en" ? store.settings.voice : "", to: to); while voice.speaking, talking { try? await Task.sleep(for: .milliseconds(120)) }; return talking
+    } catch is CancellationError { return false } catch { note = error.localizedDescription; return false }
+  }
+  /// Which of the two was it? The letters say it, or the surer ear.
+  func side(_ s: String, _ p: (String, String), _ ear: String) -> String { if let l = Tongue.of(s) { if l == p.0 { return p.0 }; if l == p.1 { return p.1 } }; return ear == p.1 ? p.1 : p.0 }
+  /// The owner tapped the message of the morning call: weather, reminders and bills, spoken. No AI writes it.
+  func morning() { if talking || busy { return }; fresh(); Task { let w = store.settings.town.isEmpty ? "" : (try? await Web.weather(store.settings.town)) ?? "", t = Local.shared.day(store, w); chat.title = "Morning call"; chat.m = [Message(r: "user", c: "Good morning Sagi"), Message(r: "assistant", c: t)]; chat.t = Date().timeIntervalSince1970 * 1000; store.put(chat); talk(tell: t) } }
   /// The computer wants a Yes while the owner is talking: Sagi asks aloud and listens for the answer.
   private func askAloud() async {
     while !Task.isCancelled, talking {

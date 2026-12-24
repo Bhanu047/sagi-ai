@@ -3,7 +3,7 @@ import Speech
 
 /// Listening and speaking, with what iOS already has.
 @MainActor final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
-  @Published var words = ""; @Published var level: Float = 0; @Published var listening = false; @Published var waiting = false; private var turn = 0; @Published var speaking = false
+  @Published var words = ""; private(set) var inLanguage = ""; @Published var level: Float = 0; @Published var listening = false; @Published var waiting = false; private var turn = 0; @Published var speaking = false
   private let engine = AVAudioEngine(), apple = AVSpeechSynthesizer(); private var task: SFSpeechRecognitionTask?, request: SFSpeechAudioBufferRecognitionRequest?, after: (() -> Void)?, wait: Task<Void, Never>?
   override init() { super.init(); apple.delegate = self }
   enum Trouble: LocalizedError { case off, language; var errorDescription: String? { self == .off ? "Please allow the microphone and speech for Sagi in the iPhone settings." : "This language cannot be heard on this phone right now." } }
@@ -14,10 +14,10 @@ import Speech
   func waitForName(_ language: String) async -> String? { waiting = true; defer { waiting = false }
     while !Task.isCancelled { guard let s = try? await listen(language, quiet: 1.2, patience: 40) else { try? await Task.sleep(for: .seconds(3)); continue }; if Task.isCancelled { return nil }; if let r = Self.called(s) { return r } }; return nil }
   /// Listens until it is quiet for a moment, and gives back what was said.
-  func listen(_ language: String, also: String? = nil, quiet: Double = 1.4, patience: Double = 9) async throws -> String {
+  func listen(_ language: String, also: String? = nil, quiet: Double = 1.4, patience: Double = 9, fair: Bool = false) async throws -> String {
     guard await Self.allowed() else { throw Trouble.off }; stop(); guard let ear = SFSpeechRecognizer(locale: Locale(identifier: language)), ear.isAvailable else { throw Trouble.language }
     let a = AVAudioSession.sharedInstance(); try a.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .duckOthers]); try a.setActive(true, options: .notifyOthersOnDeactivation)
-    let r = SFSpeechAudioBufferRecognitionRequest(); r.shouldReportPartialResults = true; r.addsPunctuation = true; if ear.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }; r.contextualStrings = Self.names; let heard = Heard(); let two = also.map { !$0.isEmpty && $0.prefix(2) != language.prefix(2) } ?? false; request = r; words = ""
+    let r = SFSpeechAudioBufferRecognitionRequest(); r.shouldReportPartialResults = true; r.addsPunctuation = true; if ear.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }; r.contextualStrings = Self.names; let heard = Heard(); let two = also.map { !$0.isEmpty && $0.prefix(2) != language.prefix(2) } ?? false; request = r; words = ""; inLanguage = String(language.prefix(2))
     let n = engine.inputNode, f = n.outputFormat(forBus: 0); guard f.sampleRate > 0 else { throw Trouble.off }; n.removeTap(onBus: 0)
     n.installTap(onBus: 0, bufferSize: 2048, format: f) { [weak self] b, _ in r.append(b); if two { heard.keep(b) }; guard let d = b.floatChannelData?[0] else { return }; var e: Float = 0; for i in 0..<Int(b.frameLength) { e += d[i] * d[i] }; let v = min(1, sqrt(e / Float(max(1, b.frameLength))) * 9); Task { @MainActor in self?.level = v } }
     engine.prepare(); try engine.start(); listening = true; turn += 1; let mine = turn; defer { if turn == mine { stop() } }; var last = Date(), said = "", over = false, sure = 0.0; let begin = Date()
@@ -26,7 +26,7 @@ import Speech
     // Which language was it? The same sound is read again in the other language, and the surer one wins.
     if two, let also, !said.isEmpty, turn == mine {
       if engine.isRunning { engine.stop() }; n.removeTap(onBus: 0); level = 0; if !over { r.endAudio(); let t = Date(); while !over, Date().timeIntervalSince(t) < 1.5 { try await Task.sleep(for: .milliseconds(50)) } }
-      if sure < 0.85, let o = await Self.read(heard.all, also), turn == mine, o.1 > sure + (said.split(separator: " ").count < 3 ? 0.15 : 0), !o.0.isEmpty { said = o.0; words = said }
+      if fair || sure < 0.85, let o = await Self.read(heard.all, also), turn == mine, o.1 > sure + (said.split(separator: " ").count < 3 ? 0.15 : 0), !o.0.isEmpty { said = o.0; words = said; inLanguage = String(also.prefix(2)) }
     }
     return said.trimmingCharacters(in: .whitespacesAndNewlines)
   }
@@ -49,8 +49,8 @@ import Speech
   private static func score(_ v: AVSpeechSynthesisVoice, _ l: String) -> Int { v.quality.rawValue * 10 + (v.gender == .female ? 5 : 0) + (v.language == l ? 3 : 0) - (v.voiceTraits.contains(.isNoveltyVoice) ? 100 : 0) }
   /// Sagi's own voice, and whether this is a spoken conversation. Only then the microphone stays ready while she speaks.
   let mouth = MouthFiles(), own = Mouth(); var calling = false, pace = 1.0; private var said = 0
-  func say(_ s: String, _ id: String = "", _ done: (() -> Void)? = nil) {
-    hush(); let t = s.replacingOccurrences(of: #"https?://\S+|[*_#`>]"#, with: "", options: .regularExpression); let code = Tongue.of(t) ?? "en", l = code == "en" ? "en-US" : code
+  func say(_ s: String, _ id: String = "", to: String? = nil, _ done: (() -> Void)? = nil) {
+    hush(); let t = s.replacingOccurrences(of: #"https?://\S+|[*_#`>]"#, with: "", options: .regularExpression); let code = to ?? Tongue.of(t) ?? "en", l = code == "en" ? "en-US" : code
     let a = AVAudioSession.sharedInstance(); if calling { try? a.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .duckOthers]) } else { try? a.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers]) }; try? a.setActive(true)
     after = done; speaking = true; said += 1; let mine = said
     if l == "en-US", id.isEmpty, mouth.ready { own.pace = Float(0.9 * pace); own.say(t.replacingOccurrences(of: "Vejendla", with: "Vay-jundla")) { ok in Task { @MainActor in if self.said == mine, self.speaking { if ok { self.over() } else { self.byApple(t, l, id) } } } } } else { byApple(t, l, id) }

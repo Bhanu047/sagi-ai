@@ -6,7 +6,7 @@ struct Message: Codable, Identifiable, Equatable { var id = UUID(); var r: Strin
   init(r: String, c: String, did: String = "") { self.r = r; self.c = c; self.did = did }
   init(from d: Decoder) throws { let k = try d.container(keyedBy: CodingKeys.self); r = try k.decode(String.self, forKey: .r); c = try k.decodeIfPresent(String.self, forKey: .c) ?? ""; did = try k.decodeIfPresent(String.self, forKey: .did) ?? "" } }
 struct Chat: Codable, Identifiable, Equatable { var id: String; var title: String; var t: Double; var m: [Message] }
-struct Todo: Codable, Identifiable, Equatable { var id: String; var text: String; var due: Double = 0; var done = false; var date: Date? { due > 0 ? Date(timeIntervalSince1970: due / 1000) : nil } }
+struct Todo: Codable, Identifiable, Equatable { var id: String; var text: String; var due: Double = 0; var done = false; var rep: Rep? = nil; var bill: String? = nil; var fired: Bool? = nil; var date: Date? { due > 0 ? Date(timeIntervalSince1970: due / 1000) : nil } }
 struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-IN", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0, dropped: [String: Double]? = nil, hey: Bool? = nil, look: String? = nil, also: String? = nil, pace: Double? = nil }
 
 func newId() -> String { String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 1000...45000), radix: 36) }
@@ -14,12 +14,12 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
 
 /// Everything the owner has on this phone: chats, to-do list, notes and settings. Kept in one folder, only on the phone.
 @MainActor final class Store: ObservableObject {
-  @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings()
+  @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings(); @Published var extra = "{}"
   nonisolated static let folder: URL = { let f = URL.applicationSupportDirectory.appending(path: "Sagi"); try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }()
-  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; if let s: Settings = load("settings") { settings = s } else { let m = Tongue.mine(); settings.language = m.0; settings.also = m.1 }; settings.speak = false; if settings.also == nil { settings.also = "te-IN"; if settings.language == "en-US" || settings.language == "te-IN" { settings.language = "en-IN" } } }
+  init() { chats = load("chats") ?? []; if let e: [String] = load("extra") { extra = e.first ?? "{}" }; todos = load("todos") ?? []; if let s: Settings = load("settings") { settings = s } else { let m = Tongue.mine(); settings.language = m.0; settings.also = m.1 }; settings.speak = false; if settings.also == nil { settings.also = "te-IN"; if settings.language == "en-US" || settings.language == "te-IN" { settings.language = "en-IN" } } }
   private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }
   private func write<T: Encodable>(_ v: T, _ n: String) { if let d = try? JSONEncoder().encode(v) { try? d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
-  func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings") }
+  func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings"); write([extra], "extra") }
   func put(_ c: Chat) { if let d = settings.dropped?[c.id] { if c.t <= d { return }; settings.dropped?[c.id] = nil }; if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i] = c } else { chats.append(c) }; chats.sort { $0.t > $1.t }; write(chats, "chats") }
   /// A deleted chat is remembered by its number, so that the computer deletes it too and does not send it back.
   func remove(_ id: String) { chats.removeAll { $0.id == id }; var d = settings.dropped ?? [:]; d[id] = Date().timeIntervalSince1970 * 1000; if d.count > 300, let o = d.min(by: { $0.value < $1.value }) { d[o.key] = nil }; settings.dropped = d; save() }
@@ -28,13 +28,14 @@ func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date:
   @discardableResult func add(_ text: String, _ date: Date?) -> Todo { let t = Todo(id: "f" + newId(), text: String(text.prefix(200)), due: date.map { $0.timeIntervalSince1970 * 1000 } ?? 0); todos.append(t); save(); ring(); return t }
   func toggle(_ t: Todo) { if let i = todos.firstIndex(where: { $0.id == t.id }) { todos[i].done.toggle(); save(); ring() } }
   func delete(_ t: Todo) { todos.removeAll { $0.id == t.id }; save(); ring() }
-  var open: [Todo] { todos.filter { !$0.done }.sorted { ($0.due > 0 ? $0.due : 9e15) < ($1.due > 0 ? $1.due : 9e15) } }
+  var open: [Todo] { todos.filter { !$0.done && $0.bill == nil }.sorted { ($0.due > 0 ? $0.due : 9e15) < ($1.due > 0 ? $1.due : 9e15) } }
   func ring() {
-    let l = open.filter { ($0.date ?? .distantPast) > Date() }.prefix(60), n = UNUserNotificationCenter.current(); n.removeAllPendingNotificationRequests(); if l.isEmpty || ProcessInfo.processInfo.environment["SAGI_QUIET"] != nil { return }
+    let l = Local.shared.rings(self), n = UNUserNotificationCenter.current(); n.removeAllPendingNotificationRequests(); if l.isEmpty || ProcessInfo.processInfo.environment["SAGI_QUIET"] != nil { return }
     n.requestAuthorization(options: [.alert, .sound]) { ok, _ in guard ok else { return }
-      for t in l { let c = UNMutableNotificationContent(); c.title = "Reminder from Sagi"; c.body = t.text; c.sound = .default; let p = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: t.date!); n.add(UNNotificationRequest(identifier: t.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: p, repeats: false))) } }
+      for t in l { let c = UNMutableNotificationContent(); c.title = t.id.hasPrefix("morning") ? "Your morning call" : "Reminder from Sagi"; c.body = t.text; c.sound = .default; let p = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: t.due / 1000)); n.add(UNNotificationRequest(identifier: t.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: p, repeats: false))) } }
   }
-  var listText: String { let l = open; return l.isEmpty ? "Your list is empty." : l.map { "- " + $0.text + ($0.date.map { ", " + nice($0) } ?? "") }.joined(separator: "\n") }
+  func time(_ t: Todo) -> String { t.rep.map { Local.shared.often($0) } ?? t.date.map(nice) ?? "" }
+  var listText: String { let l = open; return l.isEmpty ? "Your list is empty." : l.map { "- " + $0.text + ($0.date == nil ? "" : ", " + time($0)) }.joined(separator: "\n") }
 }
 
 /// Finds a day and time in words like "tomorrow at 5 pm" or "in 20 minutes".
