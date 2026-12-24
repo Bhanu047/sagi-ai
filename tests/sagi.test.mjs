@@ -378,3 +378,11 @@ test('live translator orders', () => {
   const pair = t => { const p = box.I.pair(t); return Array.isArray(p) ? p.join() : p; }; for (const [t, w] of [['translate between English and Spanish', 'en,es'], ['Be my translator for Telugu', 'en,te'], ['translate for us from hindi to english', 'hi,en'], ['English Telugu translator', 'en,te'], ['start translator', 'ask'], ['translate this to Spanish', null], ['how do you say hello in French', null], ['open google translator', null]]) assert.equal(pair(t), w, t);
   assert.equal(box.I.heard('\u0C28\u0C3E\u0C15\u0C41', ['en', 'te']), 'te'); assert.equal(box.I.heard('where is the bank', ['es', 'en']), 'en'); box.spoke = 'es'; vm.runInContext('spoke="es"', box); assert.equal(box.I.heard('gracias', ['en', 'es']), 'es');
 });
+test('a bill or a date without a day asks for it, and the next words complete it', () => {
+  const b = load(); assert.match(b.More.local('my phone bill is 45 dollars'), /On which day/); assert.match(b.More.local('on the 12th'), /Saved: phone, \$45, every month on the 12th/); assert.match(b.More.local('my driving license expires next month'), /On which date/); assert.match(b.More.local('january 20'), /your driving license ends on January 20/);
+  assert.match(b.More.local('I spent 20 on lunch'), /\$20 for lunch/); assert.match(b.More.local('did I pay the phone bill'), /did not tell me/); assert.match(b.More.local('remove phone'), /removed phone/); assert.equal(load().More.local('remove phone'), null); assert.equal(load().More.local('on the 12th'), null);
+});
+test('the logic for the phone loads without a page', async () => {
+  const { execFileSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), box = {}; vm.createContext(box); vm.runInContext(execFileSync(process.execPath, [fileURLToPath(new URL('phone-logic.mjs', import.meta.url))], { encoding: 'utf8' }), box);
+  const say = t => JSON.parse(box.sagiLocal(t, '{}')).r; assert.match(say('remind me every day at 8 to take my vitamins'), /every day at 8 AM/); assert.match(say('call me every morning at 7'), /Tap it/); assert.equal(say('start meeting notes'), ''); assert.equal(box.sagiPair('translate between English and Spanish', 'en'), 'en,es');
+});
