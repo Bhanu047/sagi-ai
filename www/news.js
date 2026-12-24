@@ -1,0 +1,34 @@
+'use strict';
+// The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
+const News = (() => {
+  const LIST = [
+    [219, ['A welcome when you open Sagi for the first time, and this list after each update', 'Ask "What is new?" at any time']],
+    [218, ['Sagi waits when you stop in the middle of a sentence', 'Say "show it on the screen" to see the last answer']],
+    [217, ['The window beside the talk screen comes only for real tasks and needs no buttons', 'More natural Telugu, Hindi and Tamil with a second AI, in Memory and settings']],
+    [216, ['Say "Sagi" or "stop" to stop a long answer', 'Timers, also with seconds', 'Volume, lock and next song work at once']],
+    [215, ['Sagi hears Telugu much better']],
+    [214, ['Sagi keeps to the language you speak', 'Shorter settings']],
+    [212, ['Sagi reads websites by herself', 'Code with colors, Copy, Save and Run']],
+    [211, ['Speak any language, Sagi finds out which one it is', '"Set a reminder in one minute" makes a real reminder']]
+  ];
+  const upTo = () => +More.mine().replace('.', '') || LIST[0][0], since = v => LIST.filter(([n]) => n > v && n <= upTo());
+  const all = l => l.flatMap(([, t]) => t);
+  // The answer to "What is new?"
+  function words() { const l = LIST.filter(([n]) => n <= upTo()).slice(0, 3); return 'I am version ' + More.mine() + '. This is new:\n\n' + all(l).slice(0, 6).map(t => '- ' + t).join('\n'); }
+  function show(title, body, go, done) { const d = $('hi'); $('hiT').textContent = title; $('hiB').replaceChildren(...body); const b = $('hiGo'); b.textContent = go; b.onclick = () => { if (done() !== false) d.close(); }; d.showModal(); b.focus(); }
+  const rows = l => { const u = el('ul'); for (const t of l) { const i = el('li'); i.append(icon('tick'), el('span', '', t)); u.append(i); } return u; };
+  function first() {
+    const field = (label, ph, max) => { const l = el('label', 'f', label), i = el('input'); i.placeholder = ph; i.maxLength = max; i.autocomplete = 'off'; l.append(i); return [l, i]; }, [nl, n] = field('What should I call you?', 'Your name', 60), [tl, t] = field('Which town do you live in? For the weather', 'Like Dallas, Texas', 80), mic = el('label', 'sw'), c = el('input'); c.type = 'checkbox'; c.checked = true; mic.append(el('span', '', 'Better listening for every accent'), c); mic.firstChild.append(el('small', '', 'Downloads once, 670 MB. You can use Sagi meanwhile'));
+    const form = el('form'); form.onsubmit = e => { e.preventDefault(); $('hiGo').click(); }; form.append(nl, tl, ...(Extra.state('en') === 'missing' ? [mic] : []));
+    show('Hello, I am Sagi', [el('p', '', 'Your own assistant, on your own computer. What you say and write stays here.'), form, rows(['Press Talk and speak, in any language', 'Say "Remind me at 5 to call Mom" or "Write an email to Asha"', 'Before I send or delete something, I ask you. Just say yes'])], 'Start', () => {
+      if (n.value.trim()) set.name = n.value.trim(); if (t.value.trim()) set.town = t.value.trim(); set.hi = true; set.news = upTo(); saveSet(); $('town').value = set.town || ''; if (mic.isConnected && c.checked) Extra.get('en'); draw(); });
+    n.focus();
+  }
+  function begin() {
+    if (!More.mine()) return; const old = chats().length > 0 || !!set.name;
+    if (!set.hi && !old) return first(); if (!set.hi) { set.hi = true; set.news ??= upTo() - 4; saveSet(); }
+    const l = since(set.news || upTo()); if (!l.length || conv || document.querySelector('dialog[open]')) return; set.news = upTo(); saveSet();
+    show('New in Sagi ' + More.mine(), [rows(all(l).slice(0, 6))], 'Good', () => {});
+  }
+  return { begin, words, LIST };
+})();

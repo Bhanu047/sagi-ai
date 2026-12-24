@@ -49,5 +49,5 @@ const Extra = (() => {
   }
   // Someone speaks Telugu, Hindi or Tamil and the good listener is not here yet: say it once.
   let told = false; const need = l => { if (isIndian(l) && state.te === 'ready' && !set.toldGm && models.length && !models.includes(INDIAN)) { set.toldGm = true; saveSet(); natural(); toast('Sagi can answer in more natural ' + TNAME[l] + ' with a second AI, 6.6 GB. You find it in Memory and settings.'); } if (told || !/^(?:te|hi|ta)$/.test(l) || state.te !== 'missing') return; told = true; toast('Sagi understands ' + TNAME[l] + ' much better with one download: Memory and settings, "' + KIND.te.row + '".'); };
-  return { natural, begin, show, need, ready: k => state[k] === 'ready' };
+  return { get, state: k => state[k], natural, begin, show, need, ready: k => state[k] === 'ready' };
 })();
