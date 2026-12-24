@@ -27,7 +27,13 @@ const hugging = "https://huggingface.co/"
 const parakeet = hugging + "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/"
 const omni = hugging + "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/"
 
+const conformer = hugging + "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/"
+
 var extras = map[string][]part{
+	"tl": { // only for Telugu, and much better at it
+		{"voice", "tl-tokens.txt", conformer + "tokens.txt", 2963, "02488cdcc1e893b392b1ba24f47508e7b7c64b117be249a0d09c5d8b65ecdfcb"},
+		{"voice", "tl-model.int8.onnx", conformer + "model.int8.onnx", 137563720, "076cce7dfc7103d35776323c29cb13422be914d58018f625c08cbb0471683359"},
+	},
 	"en": {
 		{"voice", "en-tokens.txt", parakeet + "tokens.txt", 93939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"},
 		{"voice", "en-joiner.int8.onnx", parakeet + "joiner.int8.onnx", 6355277, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"},

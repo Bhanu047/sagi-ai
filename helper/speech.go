@@ -130,6 +130,11 @@ func startHearing(lang string) error {
 				return err
 			}
 		}
+		if have("tl") {
+			if err := hearing("tl"); err != nil {
+				return err
+			}
+		}
 		lang = "en"
 	}
 	return hearing(lang)
@@ -156,6 +161,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 	}
 	hearMu.Lock()
 	defer hearMu.Unlock()
+	if lang == "te" && have("tl") {
+		t, err := hear(quiet(wav), "tl")
+		return t, "", err
+	}
 	if lang != "" {
 		if listener(lang) == "omni" && len(wav) < 192044 {
 			wav = quiet(wav)
@@ -222,6 +231,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 				to = "te"
 			case top == "ta":
 				to = "ta"
+			}
+			if to == "te" && have("tl") {
+				t, err = hear(quiet(wav), "tl")
+				return t, to, err
 			}
 			return turn(t, to), to, nil
 		}
@@ -367,6 +380,9 @@ func listener(lang string) string {
 	if (lang == "en" || lang == "es") && have("en") {
 		return "parakeet"
 	}
+	if lang == "tl" {
+		return "telugu"
+	}
 	if (lang == "te" || lang == "hi" || lang == "ta") && have("te") {
 		return "omni"
 	}
@@ -398,6 +414,9 @@ func hearing(lang string) error {
 		c.text(24, sub("voice", "en-joiner.int8.onnx"))
 		c.text(104, sub("voice", "en-tokens.txt"))
 		c.text(128, "nemo_transducer")
+	case "telugu":
+		c.text(40, sub("voice", "tl-model.int8.onnx"))
+		c.text(104, sub("voice", "tl-tokens.txt"))
 	case "omni":
 		c.text(304, sub("voice", "te-model.int8.onnx"))
 		c.text(104, sub("voice", "te-tokens.txt"))
@@ -417,7 +436,7 @@ func hearing(lang string) error {
 	if made == 0 {
 		return errors.New("Listening could not start.")
 	}
-	if len(earsUsed) > 2 {
+	if len(earsUsed) > 3 {
 		freeEars(ears[earsUsed[0]])
 		delete(ears, earsUsed[0])
 		earsUsed = earsUsed[1:]

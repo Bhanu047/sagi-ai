@@ -25,7 +25,7 @@ async function talk(name, limit) {
   }
 }
 await talk('before', { en: .15, hi: .5 });
-for (const k of ['en', 'te']) {
+for (const k of ['en', 'te', 'tl']) {
   let s = await (await go('/extra?lang=' + k)).text(), seen = ''; const t = Date.now();
   while (/^\d+$/.test(s) && Date.now() - t < 9e5) { seen = s; await wait(1000); s = await (await fetch(B + '/extra?lang=' + k)).text(); assert.equal(await (await fetch(B + '/ping')).text(), 'sagi-ok'); }
   assert.equal(s, 'ready', k + ' stopped at ' + seen); console.log(`downloaded ${k} in ${Math.round((Date.now() - t) / 1000)} s`);

@@ -1,0 +1,3 @@
+Better Telugu listening (downloaded only after the owner chose Telugu)
+IndicConformer by AI4Bharat, MIT License. https://huggingface.co/ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large
+Converted for sherpa-onnx: https://huggingface.co/csndhanasekar/sherpa-onnx-indicconformer-te-int8

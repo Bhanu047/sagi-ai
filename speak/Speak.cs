@@ -61,13 +61,14 @@ public static class SagiSpeak {
   static string kind = "";
   static string Listener(string voice, string lang) {
     if ((lang == "en" || lang == "es") && Have("en")) return "parakeet";
+    if (lang == "tl") return "telugu";
     if ((lang == "te" || lang == "hi" || lang == "ta") && Have("te")) return "omni";
     return "whisper " + lang;
   }
   public static void StartListening(string dir, string voice, string lang, int threads) {
     Folder(dir, voice);
     any = lang == ""; asked = lang; home = dir; cores = threads;
-    if (any) { Guess(null); if (Have("te")) Start("te"); lang = "en"; }
+    if (any) { Guess(null); if (Have("te")) Start("te"); if (Have("tl")) Start("tl"); lang = "en"; }
     Start(lang);
   }
   static bool any; static string home = "", asked = ""; static int cores = 2;
@@ -91,6 +92,9 @@ public static class SagiSpeak {
       Marshal.WriteIntPtr(c, 24, Utf8(Path.Combine(voice, "en-joiner.int8.onnx")));
       Marshal.WriteIntPtr(c, 104, Utf8(Path.Combine(voice, "en-tokens.txt")));
       Marshal.WriteIntPtr(c, 128, Utf8("nemo_transducer"));
+    } else if (kind == "telugu") {
+      Marshal.WriteIntPtr(c, 40, Utf8(Path.Combine(voice, "tl-model.int8.onnx")));
+      Marshal.WriteIntPtr(c, 104, Utf8(Path.Combine(voice, "tl-tokens.txt")));
     } else if (kind == "omni") {
       Marshal.WriteIntPtr(c, 304, Utf8(Path.Combine(voice, "te-model.int8.onnx")));
       Marshal.WriteIntPtr(c, 104, Utf8(Path.Combine(voice, "te-tokens.txt")));
@@ -104,7 +108,7 @@ public static class SagiSpeak {
     }
     IntPtr made = Fn<CreateFn>(lib, "SherpaOnnxCreateOfflineRecognizer")(c);
     if (made == IntPtr.Zero) throw new Exception("Listening could not start.");
-    if (used.Count > 2) { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineRecognizer")(ears[used[0]]); ears.Remove(used[0]); used.RemoveAt(0); }
+    if (used.Count > 3) { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineRecognizer")(ears[used[0]]); ears.Remove(used[0]); used.RemoveAt(0); }
     ears[kind] = made; used.Add(kind);
   }
   // Whisper cuts letters of other languages into pieces, and the engine drops the pieces. In this copy of the list each
@@ -136,6 +140,7 @@ public static class SagiSpeak {
 
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
   public static string Hear(byte[] wav) {
+    if (!any && asked == "te" && Have("tl")) { Lang = ""; Start("tl"); return Words(Quiet(wav)); }
     if (!any) { Lang = ""; return kind == "omni" && asked != "ta" ? Turn(Words(wav.Length < 192044 ? Quiet(wav) : wav), asked) : Words(wav); }
     // Follow the speaker. A quick guess says which language it is. For short sentences that guess is often wrong, so there
     // the words themselves decide: real English words, or clean letters of an Indian language.
@@ -152,7 +157,8 @@ public static class SagiSpeak {
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {
         string to = few && Near != "" ? Near : !few || l == top ? top : top == "te" || top == "kn" || top == "ml" ? "te" : top == "ta" ? "ta" : "hi";
-        Lang = to; return Turn(t, to);
+        Lang = to; if (to == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); }
+        return Turn(t, to);
       }
       if (p != null && (real || !europe)) { Lang = "en"; return p; }
     }
@@ -299,7 +305,11 @@ public static class SagiSpeak {
   class Part { public string Dir, Name, Url, Sum; public long Size; public Part(string d, string n, string u, long s, string h) { Dir = d; Name = n; Url = "https://huggingface.co/" + u; Size = s; Sum = h; } }
   const string P = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/";
   const string O = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/";
+  const string C = "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/";
   static readonly Dictionary<string, Part[]> extras = new Dictionary<string, Part[]> {
+    { "tl", new[] {
+      new Part("voice", "tl-tokens.txt", C + "tokens.txt", 2963, "02488cdcc1e893b392b1ba24f47508e7b7c64b117be249a0d09c5d8b65ecdfcb"),
+      new Part("voice", "tl-model.int8.onnx", C + "model.int8.onnx", 137563720, "076cce7dfc7103d35776323c29cb13422be914d58018f625c08cbb0471683359") } },
     { "en", new[] {
       new Part("voice", "en-tokens.txt", P + "tokens.txt", 93939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
       new Part("voice", "en-joiner.int8.onnx", P + "joiner.int8.onnx", 6355277, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"),
