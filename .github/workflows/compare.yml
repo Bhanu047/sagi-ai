@@ -5,7 +5,7 @@ jobs:
   both:
     runs-on: windows-latest
     timeout-minutes: 110
-    env: { SAGI_NO_OPEN: "1", PYTHONUTF8: "1", M: "qwen3.5:4b" }
+    env: { SAGI_NO_OPEN: "1", PYTHONUTF8: "1", M: "llama3.1:8b" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
@@ -17,12 +17,7 @@ jobs:
           "C:\ollama" | Out-File -Append $env:GITHUB_PATH -Encoding utf8
       - shell: bash
         run: |
-          (ollama serve > ollama.log 2>&1 &) ; sleep 6; ollama pull $M > /dev/null 2>&1; sed "s/^FROM .*/FROM $M/" Sagi.modelfile > m; ollama create sagi -f m > /dev/null 2>&1; ollama list
+          (ollama serve > ollama.log 2>&1 &) ; sleep 6; ollama pull $M > /dev/null 2>&1; ollama list
           mkdir -p ~/Documents; printf 'Budget 2026\nRent: 1450 dollars a month\nFood: 600 dollars a month\n' > ~/Documents/budget-2026.txt
-          mkdir -p "$LOCALAPPDATA/Sagi"; cp -r act speak window www start.ps1 install.ps1 sagi.ico "$LOCALAPPDATA/Sagi/"
-          pip install -q playwright && python -m playwright install chromium > /dev/null
-          (powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper.log 2>&1 &)
-          python cmp/sagi.py || cat helper.log
-          taskkill //im notepad.exe //f || true; ollama stop sagi || true
           git clone -q --depth 1 https://github.com/yernenichandramouli/assistant "$RUNNER_TEMP/nx"; pip install -q requests SpeechRecognition edge-tts pygame numpy pyttsx3 python-docx PyPDF2 openpyxl python-dotenv keyboard pyautogui Pillow "youtube-transcript-api>=1.2,<2" tzdata sounddevice customtkinter
           python cmp/nexus.py "$RUNNER_TEMP/nx" $M || true; tail -30 nexus.err
