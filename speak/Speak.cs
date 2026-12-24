@@ -315,6 +315,27 @@ public static class SagiSpeak {
       return l;
     } finally { Fn<FreeFn>(lib, "SherpaOnnxDestroyOfflineStream")(s); }
   }
+  // The sound of a voice as a list of numbers. The same person gives nearly the same numbers with every sentence, so the page can
+  // tell whether the owner is speaking. Nothing is stored here, and nothing leaves the computer. helper/who.go does the same on Mac.
+  [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int SizeFn(IntPtr a);
+  [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int ReadyFn(IntPtr a, IntPtr b);
+  static IntPtr whoEar;
+  public static string Who(string dir, string voice, byte[] wav) {
+    string f = Path.Combine(voice, "me.onnx"); if (!File.Exists(f)) throw new Exception("missing"); IntPtr lib = Engine(dir);
+    if (whoEar == IntPtr.Zero) {
+      IntPtr c = Marshal.AllocHGlobal(24); Marshal.Copy(new byte[24], 0, c, 24); Marshal.WriteIntPtr(c, 0, Utf8(f)); Marshal.WriteInt32(c, 8, 2); Marshal.WriteIntPtr(c, 16, Utf8("cpu"));
+      whoEar = Fn<CreateFn>(lib, "SherpaOnnxCreateSpeakerEmbeddingExtractor")(c); if (whoEar == IntPtr.Zero) throw new Exception("The voice check could not start.");
+    }
+    float[] x = new float[(wav.Length - 44) / 2]; if (x.Length < 8000) throw new Exception("too short"); for (int i = 0; i < x.Length; i++) x[i] = BitConverter.ToInt16(wav, 44 + i * 2) / 32768f;
+    IntPtr s = Fn<PtrFn>(lib, "SherpaOnnxSpeakerEmbeddingExtractorCreateStream")(whoEar);
+    try {
+      Fn<AcceptFn>(lib, "SherpaOnnxOnlineStreamAcceptWaveform")(s, 16000, x, x.Length); Fn<FreeFn>(lib, "SherpaOnnxOnlineStreamInputFinished")(s);
+      if (Fn<ReadyFn>(lib, "SherpaOnnxSpeakerEmbeddingExtractorIsReady")(whoEar, s) == 0) throw new Exception("too short");
+      IntPtr p = Fn<PairPtr>(lib, "SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding")(whoEar, s); if (p == IntPtr.Zero) throw new Exception("No result.");
+      float[] v = new float[Fn<SizeFn>(lib, "SherpaOnnxSpeakerEmbeddingExtractorDim")(whoEar)]; Marshal.Copy(p, v, 0, v.Length); Fn<FreeFn>(lib, "SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding")(p);
+      return string.Join(",", Array.ConvertAll(v, delegate(float y) { return y.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture); }));
+    } finally { Fn<FreeFn>(lib, "SherpaOnnxDestroyOnlineStream")(s); }
+  }
   static string Words(byte[] wav) {
     int n = (wav.Length - 44) / 2, room = 29 * 16000 - n;
     bool whisper = kind.StartsWith("whisper");
@@ -404,6 +425,8 @@ public static class SagiSpeak {
   const string O = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/";
   const string C = "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/";
   static readonly Dictionary<string, Part[]> extras = new Dictionary<string, Part[]> {
+    // Tells voices apart (3D-Speaker CAM++, Apache 2.0).
+    { "me", new[] { new Part("voice", "me.onnx", "csukuangfj/speaker-embedding-models/resolve/3b5eb92b942ace929e479b6987108d291438547f/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx", 29596979, "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5") } },
     // Better listening for Indian languages (AI4Bharat IndicConformer).
     { "rq", new[] {
       new Part("voice", "rq-tokens.txt", "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),

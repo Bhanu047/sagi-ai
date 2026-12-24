@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -282,6 +283,18 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			}
 			w.Header().Set("X-Sagi-Lang", spoken)
 			plain(w, 200, text)
+		}
+	case path == "/who" && post:
+		if b, ok := body(w, r, 2<<20); ok {
+			t, err := "", errors.New("too short")
+			if len(b) > 44 {
+				t, err = who(b)
+			}
+			if err != nil {
+				plain(w, 500, err.Error())
+				return
+			}
+			plain(w, 200, t)
 		}
 	case path == "/act" && post:
 		serveAct(w, r)

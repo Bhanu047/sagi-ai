@@ -248,6 +248,14 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
         }
         catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes("$($_.Exception.Message)") }
       }
+    } elseif ($path -eq '/who' -and $c.Request.HttpMethod -eq 'POST') {
+      # Whose voice is this? The answer is a list of numbers that only the page compares.
+      $c.Response.ContentType = 'text/plain; charset=utf-8'
+      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -le 44 -or $c.Request.ContentLength64 -gt 2MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      else {
+        try { if (-not ('SagiSpeak' -as [type])) { Add-Type -Path (Join-Path $speak 'Speak.cs') }; $m = New-Object IO.MemoryStream; $c.Request.InputStream.CopyTo($m); $bytes = [Text.Encoding]::UTF8.GetBytes([SagiSpeak]::Who($speak, $voice, $m.ToArray())) }
+        catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
+      }
     } elseif ($path -match '^/[A-Za-z0-9_-]+\.[a-z0-9]+$' -and (Test-Path $file -PathType Leaf)) {
       $bytes = [IO.File]::ReadAllBytes($file)
       $t = $types[[IO.Path]::GetExtension($file)]; if (-not $t) { $t = 'text/plain' }

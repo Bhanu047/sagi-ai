@@ -30,6 +30,8 @@ const omni = hugging + "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-30
 const conformer = hugging + "csndhanasekar/sherpa-onnx-indicconformer-te-int8/resolve/638940e6fe0302e50042e865a26d5e45579ebce5/"
 
 var extras = map[string][]part{
+	// Tells voices apart (3D-Speaker CAM++, Apache 2.0).
+	"me": {{"voice", "me.onnx", hugging + "csukuangfj/speaker-embedding-models/resolve/3b5eb92b942ace929e479b6987108d291438547f/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx", 29596979, "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5"}},
 	// Better listening for Indian languages (AI4Bharat IndicConformer).
 	"rq": {
 		{"voice", "rq-tokens.txt", hugging + "parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/9721eb71eea141fae0982cfcdb9dd2e3d4953c4a/tokens.txt", 67605, "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"},
