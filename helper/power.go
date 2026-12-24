@@ -191,7 +191,7 @@ func typeText(text, name, key string) ([]byte, error) {
 		}
 		time.Sleep(200 * time.Millisecond)
 		_, err = script(`tell application "System Events" to keystroke "v" using command down`)
-		time.Sleep(600 * time.Millisecond)
+		time.Sleep(1200 * time.Millisecond) // a busy Mac needs a moment before the old clipboard may come back
 		_ = put(old)
 		if err != nil {
 			return nil, errors.New(askAccess)
