@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [233, ['"Open Notepad" and "Open YouTube" happen at once, without a question', 'Sagi writes your email for you, also when no email account is connected']],
     [232, ['Sagi answers sooner when you talk: she understands you while you pause', 'Say "Open the first picture" to see it big. Then "next", "save it" or "close it"', 'Ask "Why are you slow?" to see every step, from your words to my voice']],
     [231, ['Paste a YouTube link and ask "What is this video about?"', 'Say "Show me pictures of the Taj Mahal", and then "Save the second one"']],
     [230, ['The screen and the computer by voice: "Set brightness to 60", "Take a screenshot", "Shut down the computer"', 'Say "Movie mode", "Work mode" or "Study mode". Make your own: "When I say party mode, set the volume to 80 and play dance music"', 'Sagi types for you: "Type hello in Notepad", "Press Enter"', 'Opens pages of the settings, like "Open Bluetooth settings"']],

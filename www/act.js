@@ -74,6 +74,8 @@ const Act = (() => {
   const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const need = (v, what) => { v = String(v ?? '').trim(); if (!v) throw Error('Missing: ' + what + '.'); return v; };
   const yes = v => v === true || /^(true|yes|1)$/i.test(v);
+  // "Open YouTube": the owner named it and gave the order, so asking "Open it?" again only costs time.
+  const said = (x, name) => /\b(?:open|start|launch|go to|run)\b/i.test(x?.text || '') && name.length > 2 && x.text.toLowerCase().replace(/\s+/g, '').includes(name.toLowerCase().replace(/\s+/g, ''));
   const noMail = () => Object.assign(Error('No email is connected yet. Tell the owner to press "Add email" below, and stop there.'), { setup: true });
 
   // Each tool: what the AI reads about it, and plan(), which checks the request and says what the card shows.
@@ -130,7 +132,7 @@ const Act = (() => {
     open_app: {
       about: 'Start an app that is installed on this computer, by its name.',
       args: { name: str('For example Word, Chrome, Spotify or Calculator') }, must: ['name'],
-      async plan(a) { const n = need(a.name, 'name'); return { ask: 'Open this app?', rows: [['App', n]], yes: 'Yes, open it', safe: true, doing: 'Opening ' + n + '...', done: 'Opened ' + n, run: async () => 'Opened ' + (await json('app', { name: n })).name + '.' + (browser(n) ? ' If the owner also wants a website in it, call open_website now with browser ' + browser(n) + '.' : '') }; }
+      async plan(a, x) { const n = need(a.name, 'name'); return { quiet: said(x, n), ask: 'Open this app?', rows: [['App', n]], yes: 'Yes, open it', safe: true, doing: 'Opening ' + n + '...', done: 'Opened ' + n, run: async () => 'Opened ' + (await json('app', { name: n })).name + '.' + (browser(n) ? ' If the owner also wants a website in it, call open_website now with browser ' + browser(n) + '.' : '') }; }
     },
     read_website: {
       about: 'Read the text of a web page, to answer questions about it, sum it up or give feedback. Use this whenever the owner asks what is on a website.',
@@ -147,7 +149,7 @@ const Act = (() => {
       args: { url: str('The full address, starting with https://'), browser: str('Only if the owner named one: Brave, Chrome, Edge, Firefox, Opera, Vivaldi or Safari') }, must: ['url'],
       async plan(a, x) {
         const u = site(a.url), b = browser(x.text) || x.browser || browser(a.browser || ''), at = b ? ' in ' + b : '';
-        return { ask: 'Open this website?', rows: [['Address', u.href], b && ['Browser', b]], yes: 'Yes, open it', doing: 'Opening...', done: 'Opened ' + u.hostname + at, run: async () => { await call('web', { url: u.href, browser: b }); return 'Opened' + (at || ' in the browser') + '. Tell the owner in one short sentence. If they also want to know what the page says, call read_website now, before you answer.'; } };
+        return { quiet: u.pathname === '/' && !u.search && said(x, u.hostname === 'mail.google.com' ? 'gmail' : u.hostname.replace(/^www\./, '').split('.').slice(-2)[0]), ask: 'Open this website?', rows: [['Address', u.href], b && ['Browser', b]], yes: 'Yes, open it', doing: 'Opening...', done: 'Opened ' + u.hostname + at, run: async () => { await call('web', { url: u.href, browser: b }); return 'Opened' + (at || ' in the browser') + '. Tell the owner in one short sentence. If they also want to know what the page says, call read_website now, before you answer.'; } };
       }
     },
     create_file: {
@@ -211,7 +213,8 @@ const Act = (() => {
       about: 'Send an email, or answer one. The owner sees it and can change it before it goes. Write the complete email. Never guess an email address: ask for it.',
       args: { to: str('Email address. Leave empty when answering an email.'), subject: str('Subject'), body: str('The complete text, with greeting and sign-off'), answer_to: str('Only when answering: the id of that email'), account: str('Optional: which of the owner\'s email addresses to send from') }, must: ['body'],
       async plan(a) {
-        if (!accounts.length) throw noMail();
+        // Without an account the owner still gets the text, to copy it.
+        if (!accounts.length) throw Object.assign(Error('No email account is connected, so it was not sent. Now write the complete email in your answer, with a subject line, so that the owner can copy it. Then say in one short sentence that Sagi can send it after "Add email". Do not try this tool again.'), { setup: true });
         let to = people(a.to), subject = String(a.subject || '').trim(), reply = '', old = null, mine = named(accounts, a.account); const body = need(a.body, 'body');
         if (String(a.answer_to || '').trim()) {
           const m = mailId(a.answer_to); old = parse(latin(new Uint8Array(await (await call('mailhead', m)).arrayBuffer())));

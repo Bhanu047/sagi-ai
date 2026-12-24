@@ -16,11 +16,12 @@ const Routine = (() => {
   const split = s => s.split(new RegExp('\\s*[,;.]+\\s*(?:and then |then |and |also )*|\\s+(?:and then|then|and also)\\s+|\\s+and\\s+(?=' + VERB + '\\b)', 'i')).map(x => x.trim().replace(/^(?:please|also) /i, '')).filter(x => x.length > 2).slice(0, 10);
   const list = () => 'Your routines:\n\n' + names().map(k => '- **' + k + ' mode**: ' + all()[k].join(', ')).join('\n') + '\n\nMake a new one by saying: "When I say party mode, set the volume to 80 and play dance music."';
   const save = (n, steps) => { set.routines = { ...(set.routines || {}), [n]: steps }; saveSet(); };
+  const SITE = { youtube: 'https://www.youtube.com', netflix: 'https://www.netflix.com', gmail: 'https://mail.google.com', github: 'https://github.com', 'prime video': 'https://www.primevideo.com', hotstar: 'https://www.hotstar.com', linkedin: 'https://www.linkedin.com' };
   // One step: first what Sagi does by herself, then music, apps and websites.
   function step(s) {
     const d = Quick.direct(s); if (d && d.name !== 'run_routine') return { name: d.name || 'control_pc', args: d.args };
     let m = /^(?:play|put on) (.+)$/i.exec(s); if (m) return { name: 'control_pc', args: { action: 'play_music', music: m[1].replace(/^(?:some|the) /i, '') } };
-    if (m = /^(?:open|start|launch) (?:the |my )?(.+?)(?: app| website)?$/i.exec(s)) { const SITE = { youtube: 'https://www.youtube.com', netflix: 'https://www.netflix.com', gmail: 'https://mail.google.com', github: 'https://github.com', 'prime video': 'https://www.primevideo.com', hotstar: 'https://www.hotstar.com', linkedin: 'https://www.linkedin.com' }, u = SITE[m[1].toLowerCase()] || (/^[\w-]+(?:\.[\w-]+)+$/.test(m[1]) ? 'https://' + m[1] : ''); return u ? { name: 'open_website', args: { url: u } } : { name: 'open_app', args: { name: m[1] } }; }
+    if (m = /^(?:open|start|launch) (?:the |my )?(.+?)(?: app| website)?$/i.exec(s)) { const u = SITE[m[1].toLowerCase()] || (/^[\w-]+(?:\.[\w-]+)+$/.test(m[1]) ? 'https://' + m[1] : ''); return u ? { name: 'open_website', args: { url: u } } : { name: 'open_app', args: { name: m[1] } }; }
     return null;
   }
   Act.T.run_routine = {
@@ -53,5 +54,5 @@ const Routine = (() => {
     if ((set.routines || {})[key(t)]?.length && !READY[key(t)]) return go({ action: 'start', name: key(t) });
     return null;
   }
-  return { match, split, key, step, list };
+  return { match, split, key, step, list, SITE };
 })();
