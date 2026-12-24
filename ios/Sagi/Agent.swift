@@ -63,6 +63,7 @@ import Foundation
   static func follow(_ s: String, _ last: String) -> String {
     if let l = language(s) { return "\n\n(Write the whole answer in " + l + ".)" }
     if language(last) == nil || s.range(of: #"\b(translat\w*|telugu|hindi|tamil|english|spanish|kannada|malayalam|bengali|gujarati|punjabi|language)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return "" }
+    if s.matches(of: try! Regex(#"(?i)\b(?:the|is|are|was|you|your|what|how|why|when|where|who|can|could|will|to|a|in|my|me|do|does|of|and|for|it|this|that|not|have|with|if|so|write|give|show|tell|please|need|want)\b"#)).count > 1 { return "\n\n(Write your whole answer in English.)" }
     return "\n\n(This message is in a new language. Answer in the language of this message, not in the one from before.)" }
   /// Weather and news are looked up at once, before the AI thinks. That is quicker, and a small AI cannot choose wrong.
   func sure(_ text: String) -> Call? {
