@@ -15,7 +15,7 @@ function load() {
     $: () => element, el: () => element, saveSet: () => true, fetch: async () => ({}), matchMedia: () => ({}),
     fid: (n => () => 'f' + n++)(0),
   };
-  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('follow.js') + '\nglobalThis.Follow = Follow;\n' + read('handy.js') + '\nglobalThis.Handy = Handy;\n' + read('dates.js') + '\nglobalThis.Dates = Dates;\n' + read('home.js') + '\nglobalThis.Home = Home;\n' + read('people.js') + '\nglobalThis.People = People;\n' + read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
+  Object.assign(box, { Act: { T: {}, readable: () => [], kit: { str: x => x } }, Life: { tray() {} } }); vm.createContext(box); box.Interpret = { order: () => null }; vm.runInContext(read('typo.js') + '\nglobalThis.Typo = Typo;\n' + read('follow.js') + '\nglobalThis.Follow = Follow;\n' + read('handy.js') + '\nglobalThis.Handy = Handy;\n' + read('dates.js') + '\nglobalThis.Dates = Dates;\n' + read('home.js') + '\nglobalThis.Home = Home;\n' + read('people.js') + '\nglobalThis.People = People;\n' + read('me.js') + '\nglobalThis.Me = Me;\n' + read('alert.js') + '\nglobalThis.Alert = Alert;\n' + read('bills.js') + '\nglobalThis.Bills = Bills;\n' + read('morning.js') + '\nglobalThis.Morning = Morning;', box);
   const code = read('more.js').replace(/\nAct\.begin\(\)[\s\S]*$/, '\nglobalThis.More = More;');
   vm.runInContext(code, box);
   return box;

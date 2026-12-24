@@ -20,6 +20,7 @@ const Interpret = (() => {
   // The order in a chat or while talking. Gives back what Sagi answers.
   function order(text) {
     if (conv?.tr && STOP.test(text)) { conv.tr = null; return 'Okay. I stopped translating.'; }
+    if (!conv?.tr && /^\W*(?:please )?(?:stop|end|quit) (?:translating|the translator|the translation)\W*$/i.test(text)) return 'I am not translating now.';
     const p = pair(text); if (!p) return null; if (p === 'ask') return 'Which languages? For example: "Translate between English and Spanish."';
     for (const l of p) if (isIndian(l)) Extra.hear(l);
     if (conv) { conv.tr = p; return hint(p); } setTimeout(() => { if (conv || rec) return; converse(null, hint(p)); if (conv) { conv.tr = p; conv.label = 'Translator'; } }, 300); return hint(p);

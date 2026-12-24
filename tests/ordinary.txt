@@ -126,3 +126,159 @@ write a story about a man who reads news every morning
 tell me how stock prices change every day
 నిన్ను చూసింది ఎవరు
 ఈ బొమ్మ చేసింది ఎవరు
+whether it is good to learn python or java
+what is the remainder of 10 divided by 3
+explain time complexity
+what is the meaning of alarming
+how do translators work
+what is the difference between lighter and brighter
+tell me about the marches in history
+what does yt mean
+how do I translate a poem well
+who won the world cup in 2011
+how to close a deal with a client
+how to open a bank account in the us
+how do i play chess
+teach me how to play guitar songs
+play chess with me
+play a game with me
+what is a volume in math
+how is volume of a sphere calculated
+what is a good price for a used car
+how to stop a cough
+how to stop procrastinating
+why do people snooze
+what is the best time to exercise
+what is the time complexity of quicksort
+write a message to my boss that i am sick
+write an email to my landlord about the heating
+write a birthday wish for my mom
+write a poem about rain
+how do i prepare for an interview
+give me interview questions for data engineer
+what should i wear to an interview
+tell me about yourself in an interview
+what questions do they ask in a final interview
+how can i save money every month
+how much money do i need to retire
+what is a good rent in dallas
+is 1450 a good rent
+how do i pay less tax
+explain mortgage insurance
+what is netflix
+who owns netflix
+how much is a tesla
+how much is the moon away
+how many days does it take to go to the moon
+how long is the great wall
+how long does it take to learn german
+what is my best option here
+remove duplicates from a list in python
+delete a row in sql
+how do i delete a file in linux
+cancel culture explained
+what is an undo log
+undo a git commit
+how do i undo a commit in git
+stop words in nlp
+what is a daily standup
+everyday life in japan
+what are daily habits of successful people
+give me a daily routine
+make a study plan for every day
+what happens every day at the stock market
+explain daily active users
+is it healthy to drink coffee everyday
+how to call a function in javascript
+call by value vs call by reference
+text mining explained
+what is a text editor
+message queue vs event bus
+is whatsapp safe
+who made whatsapp
+who made the iphone
+who created python
+what can you tell me about tesla
+what is new in python 3.13
+whats new in ai
+what is the update of the ukraine war
+tell me the news about india
+what is the capital of australia
+is australia big
+what is canada known for
+how cold is it on mars
+how hot is the sun
+what is a brainstorm
+is lightning dangerous
+why is the sky blue
+what's up with the economy
+sum of two numbers in python
+what is 5 star hotel
+100 days challenge ideas
+10 lakh salary is good or not
+how many people live in india
+half life of carbon
+double entry bookkeeping
+square feet vs carpet area
+what is lock in java
+lock vs mutex
+restart a service in linux
+how to shutdown a server safely
+sleep apnea symptoms
+i can't sleep what should i do
+my head hurts
+i am sad today
+i have a cold
+i have an interview tomorrow and i am nervous
+i got the job
+i lost my wallet
+my mom is sick
+my rent is too high what can i do
+i spent my childhood in india
+i paid attention in class
+i bought a car last year is it a good idea to sell
+bought vs brought
+make it shorter
+make it more formal
+translate this to spanish: good morning
+how do you say thank you in japanese
+what does namaste mean
+explain it in simple words
+summarize this
+give me 5 ideas for dinner
+recipe for chicken biryani
+how to make tea
+how many calories in an egg
+what is a timer interrupt
+alarm systems for home which is best
+best reminder apps
+which calendar app is best
+is google calendar free
+compare chrome and firefox
+is chrome better than brave
+why is chrome slow
+how to clear the cache in chrome
+screen time is bad for kids or not
+how to increase battery life
+why is my battery draining
+what is dark mode
+light vs heavy
+add two numbers
+add a function that sorts a list
+show me an example
+show me how to tie a tie
+open source licenses explained
+open or closed question
+next js vs react
+next year plans
+previous presidents of the us
+mute swan facts
+pause and resume a thread in java
+what is a volume in docker
+volume vs bind mount
+minimize a function in calculus
+hide a div in css
+type of clouds
+type theory explained
+press release example
+enter key in javascript

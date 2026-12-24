@@ -7,7 +7,7 @@ const Quick = (() => {
   const PAGES = { wifi: 'wi-?fi|internet|network', bluetooth: 'bluetooth', display: 'display|screen|monitor', sound: 'sound|audio|speakers?', focus: 'focus|do not disturb|dnd|quiet hours', battery: 'battery|power', 'night-light': 'night light|blue light', update: 'windows update|mac update|software update|system update', apps: 'apps?|programs?', printers: 'printers?', microphone: 'microphone|mic', camera: 'camera|webcam', mouse: 'mouse|touch ?pad|track ?pad', keyboard: 'keyboard|typing', language: 'language|region', date: 'date|time|clock', background: 'background|wallpaper', colors: 'colou?rs?|theme', storage: 'storage|disk', notifications: 'notifications?', vpn: 'vpn', windows: 'windows|mac|pc|computer|system' };
   // Simple orders that need no AI: quick, and never wrong. Gives back what to do and what to say.
   function typed(text) {
-    let m; if (m = /^type (?!of\b|in\b|here\b)([\s\S]+?)(?: (?:in|into|on) (?:the |my )?(notepad|word|excel|powerpoint|outlook|chrome|brave|edge|firefox|slack|teams|whatsapp|discord|notes|textedit|pages))?$/i.exec(text.replace(/^\W*(?:(?:hey|ok|okay|now|please|and|sagi)[ ,.!]+)*/i, '').replace(/^(?:can|could) you (?:please )?/i, '').trim())) return { name: 'type_text', args: { text: m[1], app: m[2] || '' }, reply: 'Typed.' };
+    let m; if (m = /^type (?!of\b|in\b|here\b|(?:theory|systems?|inference|checking|conversion|casting|safety|errors?|hints?|\d) ?|[\s\S]*\b(?:explained|meaning)$)([\s\S]+?)(?: (?:in|into|on) (?:the |my )?(notepad|word|excel|powerpoint|outlook|chrome|brave|edge|firefox|slack|teams|whatsapp|discord|notes|textedit|pages))?$/i.exec(text.replace(/^\W*(?:(?:hey|ok|okay|now|please|and|sagi)[ ,.!]+)*/i, '').replace(/^(?:can|could) you (?:please )?/i, '').trim())) return { name: 'type_text', args: { text: m[1], app: m[2] || '' }, reply: 'Typed.' };
     return null;
   }
   function direct(text) {
@@ -48,7 +48,8 @@ const Quick = (() => {
     if (/^pause$|^(?:pause|stop) it$/.test(t) && text.length < 24 && /^pause/.test(t)) return go('play_pause', 'Paused.');
     if (/^lock (?:the |my |this )?(?:screen|computer|pc|laptop|windows|system)$/.test(t)) return go('lock', 'Your screen is locked.');
     if (/^(?:play |go to )?(?:the )?next (?:song|video|track|music)$|^(?:skip|change) (?:this |the )?(?:song|video|track|music)$/.test(t)) return go('next_song', 'Next one.'); if (/^(?:play |go to )?(?:the )?previous (?:song|video|track|one)$/.test(t)) return go('previous_song', 'The one before.');
-    if (/^(?:pause|stop|resume|continue)(?: playing)?(?: (?:the |this )?(?:music|song|video))$/.test(t)) return go('play_pause', /^(?:pause|stop)/.test(t) ? 'Paused.' : 'Playing again.');
+    if ((m = /^(?:play|put on)(?: me)? (?:some |a |the |any )?(.{2,60}?) (songs?|music|playlist)$/.exec(t)) && !/^(?:next|previous|last|first|second|third|another|same|this|that|my|your|it)\b|\bgame/.test(m[1])) return { args: { action: 'play_music', music: m[1] + ' ' + m[2] }, reply: 'Here are ' + m[1].replace(/(^| )\p{L}/gu, c => c.toUpperCase()) + ' songs.' };
+    if (/^(?:pause|stop|resume|continue)(?: playing)?(?: (?:the |this )?(?:music|songs?|video))$/.test(t)) return go('play_pause', /^(?:pause|stop)/.test(t) ? 'Paused.' : 'Playing again.');
     return null;
   }
   // ---- typing into another program
