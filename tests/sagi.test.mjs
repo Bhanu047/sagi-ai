@@ -236,3 +236,21 @@ test('code blocks are found, also while Sagi still writes', () => {
   const b = C.blocks('Hi\n```python\nprint(1)\n```\nand\n```html\n<p>x'); assert.equal(b.length, 2); assert.equal(b[0].code, 'print(1)'); assert.equal(b[0].open, false); assert.equal(b[1].open, true); assert.equal(C.title(b[0]), 'Python');
   for (const [t, l] of [['<script>alert(1)</script>', 'html'], ['a = "<b>" # <i>', 'python'], ['-- <x>\nselect 1', 'sql'], ['x-- > 0', 'js'], ['#a{color:red}', 'css']]) assert.equal(C.paint(t, l).replace(/<\/?[bi](?: class="c[scn]")?>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)), t);
 });
+test('timers and seconds', () => {
+  for (const [t, s] of [['Set the timer for fifty seconds.', 50], ["It's in fifteen seconds, set timer for fifteen seconds.", 15], ['set a timer for 5 minutes', 300], ['timer 30 seconds', 30], ['start a twenty five minute timer', 1500], ['Set a timer for one and a half minutes', 90], ['set a timer for half a minute', 30], ['set a 10 minute timer', 600]]) { const box = load(); assert.match(box.More.local(t) || '', /^Timer set for/, t); assert.ok(Math.abs(box.set.tasks[0].due - Date.now() - s * 1e3) < 3000, t + ' ' + (box.set.tasks[0].due - Date.now())); }
+  const box = load(); assert.match(box.More.local('Do one thing. Set a reminder for after one minute for drink some water.') || box.More.local('Set a reminder for after one minute for drink some water.'), /Drink some water/);
+  assert.match(load().More.local('remind me in 50 seconds to check the rice'), /in (?:50|49) seconds: Check the rice/);
+  for (const t of ['what is a timer', 'stop the timer', 'buy a kitchen timer for mom']) assert.equal(load().More.local(t), null, t);
+  assert.match(More.local('Yes, Sagi, can you unlock, please?') || More.local('can you unlock the screen please'), /cannot unlock/);
+});
+test('simple orders need no AI', () => {
+  const Q = vm.runInNewContext(read('quick.js') + ';Quick', { Act: { T: {}, kit: { str: x => x } }, More, window: {}, $: () => ({}) });
+  for (const [t, a, p] of [['How can you set the volume for hundred percent?', 'set_volume', 100], ['Sagi set the volume for a hundred percent.', 'set_volume', 100], ['set volume to 30', 'set_volume', 30], ['turn the volume down please', 'volume_down'], ['Uh Sagi, can you lock the screen, please?', 'lock'], ['volume up', 'volume_up'], ['next song', 'next_song'], ['pause the music', 'play_pause'], ['make the sound twenty five percent', 'set_volume', 25]]) { const d = Q.direct(t); assert.equal(d?.args.action, a, t); if (p != null) assert.equal(d.args.percent, p, t); }
+  for (const t of ['what is the volume of a sphere', 'unlock the screen', 'lock the door reminder', 'play Krishna Maya', 'how are you']) assert.equal(Q.direct(t), null, t);
+  assert.equal(Act.claimed('Done! Your screen is now locked. Would you like me to do anything else?'), true); assert.equal(Act.claimed('Tokyo is the capital of Japan.'), false);
+});
+test('the owner can stop Sagi by voice while she speaks', () => {
+  for (const t of ['Sagi', 'Hey Sagi', 'Hey, soggy.', 'stop', 'Okay, stop.', 'Sagi stop', 'wait wait', 'Saggy, please stop']) assert.equal(Wake.halts(t, 'The weather in Dallas is nice today.'), true, t);
+  for (const t of ['', 'song', 'the weather in Dallas is', 'I would like you to never stop telling me stories']) assert.equal(Wake.halts(t, 'The weather in Dallas is nice'), false, t);
+  assert.equal(Wake.halts('the bus stop', 'Go to the bus stop on Main Street'), false); assert.equal(Wake.halts('I am Sagi', 'I am Sah-ghee, your helper'), false);
+});

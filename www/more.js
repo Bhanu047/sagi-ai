@@ -6,12 +6,13 @@ const More=(()=>{
  async function ask(base,prompt,schema,signal){const r=await fetch(API+'/api/chat',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:set.model,stream:false,think:false,format:schema,tools:Act.tools({}),keep_alive:KEEP,options:{num_ctx:16384,temperature:0},messages:[...base,{role:'user',content:prompt}]})});if(!r.ok)throw Error('no answer');return JSON.parse((await r.json()).message.content)}
 
  // ---- understanding times like "tomorrow at 5" or "in 20 minutes"
- const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,forty:40,'forty-five':45};
+ const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,'one hundred':100,'a hundred':100};
+ for(const[t,v]of['twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'].map(t=>[t,NUM[t]]))for(const u of['one','two','three','four','five','six','seven','eight','nine'])NUM[t+' '+u]=NUM[t+'-'+u]=v+NUM[u];
  const N='(\\d+|'+Object.keys(NUM).sort((a,b)=>b.length-a.length).join('|')+')',n=s=>/^\d/.test(s)?+s:NUM[s.toLowerCase()];
  function when(text,now=new Date()){let t=' '+text+' ',m,day=null,h=null,min=0,mer='',part='',rel=null;
   const eat=re=>{m=t.match(re);if(m)t=t.replace(m[0],' ');return m};
-  if(eat(/\b(?:in|after) half an hour\b/i))rel=30;else if(eat(/\b(?:in|after) an hour and a half\b/i))rel=90;
-  else if(eat(new RegExp('\\b(?:in|after|within) (?:about |the next )?'+N+' ?(minute|min|hour|hr|day|week)s?\\b(?: from now| later)?','i')))rel=n(m[1])*({m:1,h:60,d:1440,w:10080})[m[2][0].toLowerCase()];else if(eat(new RegExp('\\b'+N+' ?(minute|min|hour|hr)s? (?:from now|later)\\b','i')))rel=n(m[1])*({m:1,h:60})[m[2][0].toLowerCase()];
+  if(eat(/\b(?:in|after) half an hour\b/i))rel=30;else if(eat(/\b(?:in|after) an hour and a half\b/i))rel=90;else if(eat(/\b(?:in|after) (?:a )?half (?:a )?minute\b/i))rel=.5;else if(eat(new RegExp('\\b(?:in|after) '+N+' and a half (minute|hour)s?\\b','i')))rel=(n(m[1])+.5)*(m[2][0].toLowerCase()==='h'?60:1);
+  else if(eat(new RegExp('\\b(?:in|after|within) (?:about |the next )?'+N+' ?(second|sec|minute|min|hour|hr|day|week)s?\\b(?: from now| later)?( and a half)?','i')))rel=(n(m[1])+(m[3]?.5:0))*({s:1/60,m:1,h:60,d:1440,w:10080})[m[2][0].toLowerCase()];else if(eat(new RegExp('\\b'+N+' ?(second|sec|minute|min|hour|hr)s? (?:from now|later)\\b','i')))rel=n(m[1])*({s:1/60,m:1,h:60})[m[2][0].toLowerCase()];
   if(rel!=null)return{at:new Date(now.getTime()+rel*6e4),rest:t};
   const plus=d=>{const x=new Date(now);x.setHours(0,0,0,0);x.setDate(x.getDate()+d);return x};
   if(eat(/\b(?:the )?day after tomorrow\b/i))day=plus(2);else if(eat(/\btomorrow\b/i))day=plus(1);else if(eat(/\btoday\b/i))day=plus(0);else if(eat(/\btonight\b/i)){day=plus(0);part='night'}
@@ -31,8 +32,11 @@ const More=(()=>{
   else{const c=[mk(h%12),mk(h%12+12)].filter(x=>x>now);at=c.find(x=>x.getHours()>=7&&x.getHours()<23)||(day?c[0]:null)||(()=>{const x=mk(h<7?h+12:h);if(x<=now)x.setDate(x.getDate()+1);return x})()}
   if(at<=now){if(day?.week)at.setDate(at.getDate()+7);else if(!day)at.setDate(at.getDate()+1)}
   return{at,rest:t}}
- const tidy=s=>{s=s.replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').replace(/^[\s,.]*(?:(?:to|that|about|for|of)\s+)?/i,'').replace(/[\s,.!]+(?:at|by|please)?[\s,.!]*$/i,'').trim();return s.replace(/^./,c=>c.toUpperCase())};
+ const tidy=s=>{s=s.replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').replace(/^[\s,.]*(?:(?:to|that|about|for|of)\s+){0,2}/i,'').replace(/[\s,.!]+(?:at|by|please)?[\s,.!]*$/i,'').trim();return s.replace(/^./,c=>c.toUpperCase())};
  const nice=d=>{d=new Date(d);const a=new Date;a.setHours(0,0,0,0);const k=Math.round((new Date(d).setHours(0,0,0,0)-a)/864e5),t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(':00','');return(k===0?'today':k===1?'tomorrow':k===-1?'yesterday':d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}))+' at '+t};
+
+ // For an answer right now: "in 50 seconds" says more than a time without seconds.
+ const at=d=>{const s=Math.round((d-Date.now())/1000);return s<100&&s%60?'in '+s+' seconds':nice(d)};
 
  // ---- to-do list
  const openT=()=>set.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||9e15)-(b.due||9e15));
@@ -43,7 +47,7 @@ const More=(()=>{
  const tasks=l=>change(()=>{set.tasks=l});
  // A message on the desktop, right now.
  const notify=text=>post('/reminders',JSON.stringify([...set.tasks.filter(t=>!t.done&&!t.fired&&t.due>Date.now()).map(({id,text,due})=>({id,text:text.slice(0,200),due})),{id:'now',text:text.slice(0,200),due:Date.now()}])).catch(()=>{});
- const addT=(text,due)=>{const t={id:fid(),text,due:due||0,done:false};change(()=>set.tasks.push(t));return t};
+ const addT=(text,due)=>{const t={id:fid(),text,due:due||0,done:false};change(()=>set.tasks.push(t));if(due&&due-Date.now()<6e5){const h=setTimeout(tick,Math.max(0,due-Date.now())+30);h?.unref?.()}return t};
  function todo(){const u=$('tasks');u.textContent='';const row=t=>{const l=el('li'),c=el('input'),d=el('div'),x=el('button','lnk','Delete');c.type='checkbox';c.checked=t.done;c.setAttribute('aria-label','Done: '+t.text);c.onchange=()=>change(()=>{t.done=c.checked});d.append(el('span',t.done?'dn':'',t.text));if(t.due)d.append(el('small',!t.done&&t.due<Date.now()?'late':'',nice(t.due)));x.onclick=()=>change(()=>{set.tasks=set.tasks.filter(k=>k!==t)});l.append(c,d,x);u.append(l)};
   openT().forEach(row);const dn=set.tasks.filter(t=>t.done);dn.slice(-10).reverse().forEach(row);$('noTasks').hidden=set.tasks.length>0;$('clearDone').hidden=!dn.length}
  const dayList=()=>{const e=new Date;e.setHours(23,59,59,999);const l=openT(),d=l.filter(t=>t.due&&t.due<=e),o=l.filter(t=>!t.due);return(d.length?'For today:\n'+d.map(t=>'- '+t.text+', '+nice(t.due)).join('\n'):'Nothing has a time today.')+(o.length?'\nWithout a time:\n'+o.slice(0,8).map(t=>'- '+t.text).join('\n'):'')};
@@ -60,10 +64,12 @@ const More=(()=>{
   if(/^(?:(?:please )?(?:start|take|make|open) )?(?:taking )?(?:meeting notes|(?:notes|minutes) (?:of|for|in) (?:my|this|the|our) (?:meeting|call|class))$/i.test(t.replace(/[?.! ]+$/,''))){setTimeout(Meeting.openPanel,50);return'Press Start when the meeting begins.'}
   if(ABOUT.test(t.replace(/^(?:uh|um|and|so|ok|okay|sure|no|well)[ ,]+/i,'').replace(/[?.! ]+$/,''))){version();return mine?'I am Sagi version '+ver(mine)+'. '+(newest>mine?'Version '+ver(newest)+' is ready. Press Update at the bottom left to get it.':newest?'That is the newest one.':''):'I could not read my version number just now.'}
   if(/^(?:(?:yes|ok|okay|please|now|go ahead and|install|do|get)[ ,]+)*(?:the |a )?(?:update|upgrade)(?: (?:yourself|sagi|saghi|now|it|the app|please|to the (?:new|newest|latest) version|(?:the |a )?new version))*$|^install (?:the |a )?(?:new |newest |latest )?(?:update|version)(?: now)?$/i.test(t.replace(/[?.! ]+$/,''))){if(newest<=mine){version();return'You already have the newest version, '+ver(mine)+'.'}setTimeout(()=>{if(conv)cvEnd();setTimeout(()=>{ready();ready.go()},400)},4500);return'Updating to version '+ver(newest)+' now. I will close and come back in about a minute.'}
+  if(/^(?:(?:uh|um|so|yes|okay|ok|and|now|please)[ ,]+)*(?:can you |could you )?unlock (?:the |my |this |it)?(?:screen|computer|pc|laptop)?(?:[ ,]*please)?$/i.test(t.replace(/[?.! ]+$/,'')))return'I cannot unlock your screen. For your security, only you can do that, with your PIN or password.';
   if(MAKER.test(t.replace(/[?.! ]+$/,'')))return'Sagi AI was created by Bhanu Vejendla. You can see more of his work at [bhanuvejendla.com](https://bhanuvejendla.com).';
   if(m=t.match(REMIND)){const w=when(m[1].replace(/[?]+$/,'')),what=tidy(w.rest);if(!w.at&&(!/^\W*(?:\w+\W+){0,6}?(?:remind|set|create|add|make)\b/i.test(t)||/^(?:what|who|whom|how|why|when|where|which|if|of)\b/i.test(m[1].trim())))return null;if(!what)return'What should I remind you about? For example: "Remind me at 5 to call Mom."';
    if(!w.at){addT(what);return'I added "'+what+'" to your list. It has no time yet. To get a reminder, say the time too, like "Remind me at 5 to '+what[0].toLowerCase()+what.slice(1)+'."'}
-   if(w.at<=new Date)return'That time has already passed. Please give me a new time.';addT(what,w.at.getTime());return'Okay. I will remind you '+nice(w.at)+': '+what+'.'}
+   if(w.at<=new Date)return'That time has already passed. Please give me a new time.';addT(what,w.at.getTime());return'Okay. I will remind you '+at(w.at)+': '+what+'.'}
+  const long1=t.match(/^(?:(?:please|just|now|so|it's|for|in|start|set|put|make|create|give me|i (?:want|need))[ ,]+)*(?:a |an |the |one |my )?(?:.{0,24}? )?timer(?: (?:for|of|to|in|at|after|on))? ?(.*)$/i),long2=!long1?.[1]&&t.match(/^(?:(?:please|start|set|put|make|create|give me)[ ,]+)*(?:a |an |the )?(.+?)[ -]timer$/i);if((m=long2||long1)&&!/\b(?:what|how|why|stop|cancel|delete|remove|pause)\b/i.test(t)){const x=(m[1]||t).replace(/^(?:for|of|in) /i,'').replace(/[.!? ]+$/,''),w=when('in '+x);if(w.at&&w.at>new Date&&new RegExp('^'+N,'i').test(x)||/^half/i.test(x)&&w.at){const long=x.replace(/\b(?:to|for|about|and then)\b.*$/i,'').trim();addT('Your timer is done: '+long,w.at.getTime());return'Timer set for '+long+'.'}if(!m[1]&&!/\d/.test(t))return'For how long? For example: "Set a timer for 5 minutes."'}
   if((m=t.match(/^(?:add|put) (.+?) (?:to|on|in|into) (?:my |the )?(?:to[- ]?do(?:s| list)?|task list|tasks|list)[.!]*$/i))){const w=when(m[1]),what=tidy(w.at?w.rest:m[1]);if(!what)return null;addT(what,w.at>new Date?w.at.getTime():0);return'Added to your list: '+what+(w.at>new Date?', '+nice(w.at):'')+'.'}
   if(/^(?:what(?:'s| is| do i have)|show(?: me)?|read(?: me)?|tell me)(?: what'?s)? (?:is )?(?:on )?(?:my |the )?(?:to[- ]?do(?:s| list)?|task list|tasks|list|reminders)(?: today)?[?.! ]*$/i.test(t))return listText();
   if(m=t.match(/^(?:mark|check|tick|cross)(?: off)? (.+?)(?: as)?(?: done| complete[d]?| finished| off)?[.!]*$/i)){const w=m[1].toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[],f=openT().map(x=>[w.filter(k=>x.text.toLowerCase().includes(k)).length,x]).sort((a,b)=>b[0]-a[0])[0];if(f&&f[0]&&f[0]>=w.length/2){change(()=>{f[1].done=true});return'Done. I checked off "'+f[1].text+'".'}}
@@ -73,7 +79,7 @@ const More=(()=>{
  let ringing=[];
  function ring(){const b=$('ring');b.textContent='';b.hidden=!ringing.length;for(const t of ringing){const r=el('div'),d=el('button','','Done'),s=el('button','','In 10 minutes');d.onclick=()=>{ringing=ringing.filter(x=>x!==t);change(()=>{t.done=true});ring()};s.onclick=()=>{ringing=ringing.filter(x=>x!==t);change(()=>{t.due=Date.now()+6e5;t.fired=false});ring()};r.append(el('span','',(Date.now()-t.due>12e4?'You missed this ('+nice(t.due)+'): ':'Reminder: ')+t.text),d,s);b.append(r)}}
  function tick(){const due=set.tasks.filter(t=>!t.done&&!t.fired&&t.due&&t.due<=Date.now());if(!due.length)return;const fresh=due.filter(t=>Date.now()-t.due<12e4);due.forEach(t=>{t.fired=true});saveSet();ringing.push(...due);ring();if($('todo').open)todo();hello();
-  if(fresh.length&&!conv&&!rec&&!busy()&&!Meeting.on)say('Reminder. '+fresh.map(t=>t.text).join('. '))}
+  const words=fresh.map(t=>/^Your timer is done/.test(t.text)?t.text:'Reminder. '+t.text).join('. ');if(fresh.length&&conv){conv.tell=words;if(rec&&!rec.heard)rec.cancel?.()}else if(fresh.length&&!rec&&!busy()&&!Meeting.on)say(words)}
  function hello(){const e=new Date;e.setHours(23,59,59,999);const k=openT().filter(t=>t.due&&t.due<=e).length,all=openT().length;$('today').hidden=!all;$('today').textContent=k?'You have '+k+(k>1?' things':' thing')+' for today':'You have '+all+(all>1?' things':' thing')+' on your list'}
 
  // ---- job helper
@@ -184,6 +190,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();let seen=Date.now();const look=()=>{if(Date.now()-seen>3e5){seen=Date.now();version()}};setInterval(look,12e5);addEventListener('focus',look);
   tick();sync();setInterval(tick,3000);edge()}
- return{mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
+ return{num:s=>NUM[s],at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,after,stop,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
 Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

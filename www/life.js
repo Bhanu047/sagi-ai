@@ -31,11 +31,11 @@ const Life = (() => {
     },
     add_reminder: {
       about: 'Remind the owner of something at a time. Sagi shows a message and says it aloud, no calendar is needed. Use it for every "remind me", "set a reminder", "wake me", "tell me in 5 minutes to ...". It is saved right away.',
-      args: { text: str('What to do, for example "Drink some water"'), when: str('In the words of the owner: "in 1 minute", "tomorrow at 5 pm"') }, must: ['text', 'when'],
+      args: { text: str('What to do, for example "Drink some water"'), when: str('In English: "in 50 seconds", "in 1 minute", "tomorrow at 5 pm"') }, must: ['text', 'when'],
       async plan(a, x) {
-        const text = need(a.text, 'text').slice(0, 200), s = need(a.when, 'when'), m = s.match(/^(\d{4})-(\d\d?)-(\d\d?)[T ](\d\d?):(\d\d)/), soon = /\b(?:minute|min|hour|hr)s?\b/i.test(x.text) && More.when(x.text).at, d = soon || (m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : More.when(s).at);
+        const text = need(a.text, 'text').slice(0, 200), s = need(a.when, 'when'), m = s.match(/^(\d{4})-(\d\d?)-(\d\d?)[T ](\d\d?):(\d\d)/), soon = /\b(?:second|sec|minute|min|hour|hr)s?\b/i.test(x.text) && More.when(x.text).at, d = soon || (m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : More.when(s).at);
         if (!d || isNaN(d)) throw Error('The time is not clear. Ask the owner when.'); if (d <= new Date()) throw Error('That time has passed. Ask for a new time.');
-        const t = 'Reminder set for ' + More.nice(d) + ': ' + text; return { quiet: true, doing: 'Setting the reminder...', done: t, run: async () => { More.addT(text, +d); return t + '. It is saved, nothing else is needed. Say so in one short sentence with the time.'; } };
+        const t = 'Reminder set for ' + More.at(d) + ': ' + text; return { quiet: true, doing: 'Setting the reminder...', done: t, run: async () => { More.addT(text, +d); return t + '. It is saved, nothing else is needed. Say so in one short sentence with the time.'; } };
       }
     },
     add_event: {

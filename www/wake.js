@@ -74,9 +74,30 @@ const Wake = (() => {
     teach = text => { const w = norm(text); if (w.length < 3) return; words.push(w); if (words.length < 3) { t.textContent = 'Good. Say it again. ' + (words.length + 1) + ' of 3'; return; }
       const good = words.filter(x => x.split(' ').length <= 4 && !COMMON.test(x)); set.wakeWords = [...new Set([...good, ...(set.wakeWords || [])])].slice(0, 12); saveSet(); over(good.length > 1 ? 'Done. Sagi knows how you say it. Try it now.' : 'That was hard to hear. Try once more, a little slower.'); };
   }
+  // While Sagi speaks in a conversation, the owner can stop her by voice: "Sagi", "Hey Sagi", "stop", "wait".
+  const SAGI = /\b(?:s[ao]+g+h?(?:i|ie|ee|y|ey|e)|sahgi|sagee|saggi|sargi|saki)\b/i, HALT = /\b(?:stop|wait|enough|quiet|pause|hold on|shut up|cancel|aagu|aapu|aagandi|ruko|bas)\b/i;
+  function halts(text, saying, learned) {
+    const t = norm(text), n = t.split(' ').length; if (!t || n > 7) return false; const s = norm(saying || '');
+    if (called(text, learned) !== null || SAGI.test(t)) return !SAGI.test(s) && !/sagi|sah ghee/.test(s);
+    const m = HALT.exec(t); return !!m && n <= 5 && !s.includes(m[0].toLowerCase());
+  }
+  async function guard(me) {
+    let stream, ctx; const live = () => conv === me, speaking = () => live() && !rec && (snd || synth?.speaking || queue.length);
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } }); ctx = new AudioContext({ sampleRate: RATE }); await ctx.audioWorklet.addModule('/ear.js');
+      const node = new AudioWorkletNode(ctx, 'ear', { numberOfOutputs: 0 }); ctx.createMediaStreamSource(stream).connect(node); let last = [], loud = 0, since = 0, floor = .01, working = false;
+      node.port.onmessage = ({ data }) => { // a tenth of a second
+        if (!speaking()) { last = []; loud = 0; since = 0; return; }
+        let e = 0; for (const x of data) e += x * x; const v = Math.sqrt(e / data.length); floor = Math.min(floor * 1.02 + 1e-6, Math.max(v, .0005)); last.push(data); if (last.length > 20) last.shift(); since++; if (v > Math.max(.008, floor * 3)) loud++;
+        if (working || loud < 3 || since < 7) return; loud = 0; since = 0; working = true;
+        hear(join(last)).then(t => { if (speaking() && halts(t, $('cvSagi').textContent, set.wakeWords)) { hush(); if (!Act.asking) job?.ctl.abort(); chime(ctx); } }).catch(() => {}).finally(() => { working = false; });
+      };
+      while (live()) await wait(300);
+    } catch { } finally { stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}); }
+  }
   function begin() {
     $('wake').onchange = e => { set.wake = e.target.checked; saveSet(); state = ''; if (set.wake) { Life.tray(true); toast(set.tray ? 'Say "Hey Sagi" any time, also after you close the window' : 'Say "Hey Sagi" any time Sagi is open'); start(); } else stop(); show(); };
     $('teachB').onclick = lesson; show(); if (set.wake) start();
   }
-  return { called, bye, latin, begin, show, get on() { return !!on; } };
+  return { halts, guard, called, bye, latin, begin, show, get on() { return !!on; } };
 })();

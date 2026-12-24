@@ -28,10 +28,10 @@ const Code = (() => {
 
   // "Copy it", "run it", "save the code": these need no AI. They work on the newest text or code in the window. Gives back what to say, or null.
   function order(t) {
-    if (!conv) return null; t = t.toLowerCase().replace(/^\W*(?:(?:hey |ok |okay )?sagi\W+|please |can you |could you |now |and )+/, '').replace(/[?.! ]+$/, '').replace(/ (?:please|now|for me)$/, '');
+    if (!conv) return null; t = t.toLowerCase().replace(/^\W*(?:(?:hey |ok |okay )?sagi\W+|please |can you |could you |now |and |so |first |uh |um |then |well |ok |okay )+/, '').replace(/[?.! ]+$/, '').replace(/ (?:please|now|for me)$/, '');
     const it = '(?: (?:it|this|that|(?:the |this |that |my )?(?:code|page|website|web page|file|program|script|text)))?(?: (?:for me|on my (?:computer|pc)))?', is = v => new RegExp('^(?:' + v + ')' + it + '$').test(t), win = '(?: the)?(?: code| chat| small| side)? (?:window|chat)';
     let m = /^make (?:the )?(?:code |chat |small |side )?window (bigger|larger|smaller)$/.exec(t); if (m) { Win.size(m[1] !== 'smaller'); return 'Done.'; }
-    if (new RegExp('^(?:close|hide)' + win + '$').test(t)) { Win.hide(true); return 'Closed. Say "show the window" to bring it back.'; } if (new RegExp('^(?:show|open)(?: me)?' + win + '(?: again)?$').test(t)) { Win.hide(false); return 'Here it is.'; }
+    if (new RegExp('^(?:close|hide|remove)(?:' + win + '| this| that| it)$').test(t) && (Win.on || / window$/.test(t))) { if (!Win.on) return 'No window is open now.'; Win.hide(true); return 'Closed. Say "show the window" to bring it back.'; } if (new RegExp('^(?:show|open)(?: me)?' + win + '(?: again)?$').test(t)) { Win.hide(false); return 'Here it is.'; }
     const all = [...$('msgs').querySelectorAll('.cbox')], box = all.at(-1); if (!box) return null; const find = (x, k) => [...x.querySelectorAll('.tools button')].find(b => b.textContent === k), press = k => { if (!find(box, k)) return false; if (k !== 'Run') find(box, k).click(); else setTimeout(() => { const x = [...$('msgs').querySelectorAll('.cbox')].at(-1); if (x) { find(x, k)?.click(); setTimeout(() => x.scrollIntoView({ block: 'start' }), 60); } }, 250); return true; };
     if (is('copy')) return press('Copy') ? 'Copied.' : null; if (is('save|download')) return press('Save') ? 'Saved in your Downloads folder.' : null;
     if (is('run|start|show me|test|play')) { if (press('Run')) return 'Here it is.'; if (is('run')) return 'I can only run web pages here. Save the file, and open it with its own program.'; }

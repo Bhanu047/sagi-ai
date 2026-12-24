@@ -2,6 +2,21 @@
 // The quick key: press it in any program and Sagi opens with the text you selected. Also volume, music and locking the computer.
 const Quick = (() => {
   const { call, json, str, need } = Act.kit, DO = ['volume_up', 'volume_down', 'mute', 'set_volume', 'play_pause', 'next_song', 'previous_song', 'lock', 'play_music'];
+  // Simple orders that need no AI: quick, and never wrong. Gives back what to do and what to say.
+  function direct(text) {
+    const t = text.toLowerCase().replace(/[.!?]+$/, '').replace(/^\W*(?:(?:hey|ok|okay|uh|um|so|now|please|well|yes|just|and|sagi|saghi|sagy)[ ,.!]+)*/, '').replace(/^(?:how )?(?:can|could|will|would) you (?:please |now )?/, '').replace(/^(?:please|just|now) /, '').replace(/[ ,]+(?:please|for me|now|sagi|right now)$/g, '').trim(); if (t.length > 70) return null;
+    const go = (action, reply, percent) => ({ args: { action, ...percent == null ? {} : { percent } }, reply }), V = '(?:the |my |your )?(?:volume|sound)'; let m;
+    if (/\b(?:volume|sound)\b/.test(t) && /^(?:set|turn|put|make|change|raise|increase|lower|reduce|decrease|bring|keep|volume|sound|full|max|maximum)\b/.test(t)) {
+      m = /\b(\d{1,3})\b/.exec(t); const w = m ? +m[1] : /\b(?:full|max|maximum|hundred|highest)\b/.test(t) ? 100 : /\bhalf\b/.test(t) ? 50 : (() => { const x = /\b((?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|ten|fifteen|five|zero)\b/.exec(t); return x ? x[1] === 'zero' ? 0 : More.num(x[1]) : null; })();
+      if (w != null && w <= 100) return go('set_volume', 'The volume is at ' + w + ' percent.', w);
+      if (/\b(?:up|raise|increase|louder|higher|more)\b/.test(t)) return go('volume_up', 'Louder now.'); if (/\b(?:down|lower|reduce|decrease|softer|less|quieter)\b/.test(t)) return go('volume_down', 'Softer now.');
+    }
+    if (/^(?:turn it up|(?:make it )?louder|speak louder)$/.test(t)) return go('volume_up', 'Louder now.'); if (/^(?:turn it down|(?:make it )?(?:softer|quieter))$/.test(t)) return go('volume_down', 'Softer now.');
+    if (/^lock (?:the |my |this )?(?:screen|computer|pc|laptop|windows|system)$/.test(t)) return go('lock', 'Your screen is locked.');
+    if (/^(?:play |go to )?(?:the )?next (?:song|video|track|one)$/.test(t)) return go('next_song', 'Next one.'); if (/^(?:play |go to )?(?:the )?previous (?:song|video|track|one)$/.test(t)) return go('previous_song', 'The one before.');
+    if (/^(?:pause|stop|resume|continue)(?: playing)?(?: (?:the |this )?(?:music|song|video))$/.test(t)) return go('play_pause', /^(?:pause|stop)/.test(t) ? 'Paused.' : 'Playing again.');
+    return null;
+  }
   Act.T.control_pc = {
     about: 'Control the computer: sound louder, softer, mute or a set volume, play or pause what is playing, next or previous song, lock the screen, or find and play a song or video on YouTube (play_music finds the video, opens it and starts it by itself, so the owner never has to click).',
     args: { action: { type: 'string', enum: DO }, percent: { type: 'integer', description: 'For set_volume, 0 to 100' }, music: str('For play_music: the song, singer or kind of music. When none is named, use: top songs. For "play the first one", use the words from before'), pick: { type: 'integer', description: 'For play_music: which result to play. 1 is the first' }, browser: str('Only if the owner named one') }, must: ['action'],
@@ -54,5 +69,5 @@ const Quick = (() => {
     $('qCopy').onclick = () => navigator.clipboard.writeText(out).then(() => { toast('Copied'); $('pQuick').close(); }, () => toast('Could not copy'));
     $('qBack').onclick = () => { $('pQuick').close(); w?.postMessage('paste:' + out); }; $('qAsk').onclick = () => { const t = $('qIn').value.trim(); $('pQuick').close(); Act.start('\n\n' + t); $('box').setSelectionRange(0, 0); };
   }
-  return { begin, show, taken: () => { $('keyName').textContent += ' (another program uses this key, so it does not work now)'; } };
+  return { direct, begin, show, taken: () => { $('keyName').textContent += ' (another program uses this key, so it does not work now)'; } };
 })();
