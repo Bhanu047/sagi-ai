@@ -71,7 +71,7 @@ const Cal = (() => {
   // Everything between two moments, in order.
   function between(events, from, to) {
     const out = [], changed = new Set(events.filter(e => e.of).map(e => e.uid + ' ' + at(e.of)));
-    const add = (e, start) => { const len = e.len ?? (e.end ? (e.start.day ? e.end.wall - e.start.wall : at(e.end) - at(e.start)) : e.start.day ? DAY : 0), end = e.start.day ? real(e.wall + len, null) : start + len; if (start < to && (end > from || (start === end && start >= from))) out.push({ title: e.title, place: e.place, ...(e.note ? { note: e.note } : {}), start: new Date(start), end: new Date(end), day: e.start.day }); };
+    const add = (e, start) => { const len = e.len ?? (e.end ? (e.start.day ? e.end.wall - e.start.wall : at(e.end) - at(e.start)) : e.start.day ? DAY : 0), end = e.start.day ? real(e.wall + len, null) : start + len; if (start < to && (end > from || (start === end && start >= from))) out.push({ title: e.title, place: e.place, ...(e.note ? { note: e.note } : {}), ...(e.start.tz ? { tz: e.start.tz } : {}), start: new Date(start), end: new Date(end), day: e.start.day }); };
     for (const e of events) {
       if (e.off) continue;
       if (!e.rule || e.of) { e.wall = e.start.wall; add(e, at(e.start)); continue; }
