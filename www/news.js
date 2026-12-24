@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [236, ['Bills and important dates: "My rent is 1,450 dollars on the 1st", "My passport ends in March 2027". Sagi warns you in time', 'Spending: "I spent 40 dollars on food", "How much did I spend this month?"', 'Live translator for two people: "Translate between English and Spanish", then just talk']],
     [235, ['Morning call: say "Call me every morning at 8". Sagi speaks first, with the weather, your calendar, reminders and email']],
     [234, ['Pictures are really shown, also on the Talk screen, where they were hidden before', 'Sagi no longer says that something is done when it is not', 'One misheard word does not change the language', 'Shorter waits when you talk']],
     [233, ['"What is the weather?" is answered in about a second', '"Open Notepad" and "Open YouTube" happen at once, without a question', 'Sagi writes your email for you, also when no email account is connected']],

@@ -28,9 +28,9 @@ const Morning = (() => {
       set.town ? safe(async () => weather((await More.weather(set.town, stop)).text), 'I could not get the weather just now.') : 'Tell me your town, like "I live in Dallas, Texas", and tomorrow I add the weather.',
       safe(async () => { const l = await Life.today(stop); return !l ? '' : l.length ? 'You have ' + (l.length > 1 ? l.length + ' things' : 'one thing') + ' in your calendar: ' + list(l.slice(0, 5).map(e => e.title.slice(0, 80) + (e.day ? '' : ' at ' + clock(e.start.getHours(), e.start.getMinutes())))) + '.' : 'Your calendar is free today.'; }, 'I could not read your calendar just now.'),
       boxes.length ? safe(async () => mail(await Promise.all(boxes.map(b => Act.unread(b, stop)))), 'I could not read your email just now.') : '']);
-    const end = new Date(now); end.setHours(23, 59, 59, 999); const todo = (set.tasks || []).filter(t => !t.done && t.due && t.due <= end).sort((a, b) => a.due - b.due), late = todo.filter(t => t.due < now).length;
+    const end = new Date(now); end.setHours(23, 59, 59, 999); const todo = (set.tasks || []).filter(t => !t.done && !t.bill && t.due && t.due <= end).sort((a, b) => a.due - b.due), late = todo.filter(t => t.due < now).length;
     const rem = todo.length ? 'You have ' + (todo.length > 1 ? todo.length + ' reminders' : 'one reminder') + ' today: ' + list(todo.slice(0, 5).map(t => { const d = new Date(t.due); return t.text.slice(0, 80) + (t.due < now ? '' : ' at ' + clock(d.getHours(), d.getMinutes())); })) + '.' + (late ? ' ' + (late > 1 ? late + ' of them are' : 'One of them is') + ' already late.' : '') : 'No reminders for today.';
-    return [start, w, plan, rem, post].filter(Boolean).join(' ');
+    const money = Bills.soon().map(x => x + '.').join(' '); return [start, w, plan, rem, money, post].filter(Boolean).join(' ');
   }
   let running = false;
   async function ring() {

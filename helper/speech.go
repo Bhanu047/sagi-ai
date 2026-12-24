@@ -246,8 +246,9 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			}
 		}
 		// Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it:
-		// "kya" and "pesu" are never Telugu.
-		if other, clear := smallTalk(t, near); near != "" && !(other == "hi" && in(" pa gu bn or ", near)) && other != "" && (clear || k < 0.75 && other != near) {
+		// "kya" and "pesu" are never Telugu. "I do walleya cinema" is not English either: an unknown word, hardly an
+		// everyday one, and a small word of the owner's own language.
+		if other, clear := smallTalk(t, near); near != "" && !(other == "hi" && in(" pa gu bn or ", near)) && other != "" && (clear || k < 0.75 && other != near || other == near && k < 0.85 && n > 0 && all >= 0.9 && everydays(p) < 2) {
 			if e := ownEar[other]; e != "" && have(e) {
 				t, err = hear(quiet(wav), e)
 				return t, other, err

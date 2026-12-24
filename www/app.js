@@ -235,8 +235,8 @@ function near(t){const n=set.tongues={...set.tongues},l=letters(t),by=named1(t);
 function tongues0(){if(set.tongues)return;const n={};for(const c of chats())for(const m of c.m||[])if(m.r==='user'){const l=letters(m.c||'');if(isIndian(l)&&m.c.length>(l==='hi'?50:12))n[l]=(n[l]||0)+1}if(n.te)n.te+=2;set.tongues=n;set.near=Object.entries(n).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';saveSet()}
 const mine=()=>set.lang||spoke;
 // What the ears should expect: the language that was asked for, the owner's own one, and others that they really speak.
-const ears=()=>{const n=Object.entries(set.tongues||{}).filter(([l,c])=>c>=3&&isIndian(l)).map(([l])=>l),l=[isIndian(stick)?stick:'',set.near||'',...n].filter(Boolean);return isIndian(l[0])?[...new Set(l)].slice(0,4).join(','):l[0]||''};
-async function stt(body){const r=await fetch('/stt?lang='+set.lang+'&near='+ears(),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);const l=set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');if(brief(t,l))return Wake.latin(t).replace(/^\W*jah?\b/i,'Yeah');spoke=l;return spoke==='en'?Wake.latin(t):t}
+const ears=()=>{const tr=Interpret.near();if(tr)return tr.join(',');const n=Object.entries(set.tongues||{}).filter(([l,c])=>c>=3&&isIndian(l)).map(([l])=>l),l=[isIndian(stick)?stick:'',set.near||'',...n].filter(Boolean);return isIndian(l[0])?[...new Set(l)].slice(0,4).join(','):l[0]||''};
+async function stt(body){const r=await fetch('/stt?lang='+(conv?.tr?'':set.lang)+'&near='+ears(),{method:'POST',body}),t=await r.text();if(!r.ok)throw Error(t||'error '+r.status);const l=!conv?.tr&&set.lang||r.headers.get('X-Sagi-Lang')||(letters(t)||'en');if(!conv?.tr&&brief(t,l))return Wake.latin(t).replace(/^\W*jah?\b/i,'Yeah');spoke=l;return spoke==='en'?Wake.latin(t):t}
 // One to three words are too short to say "now they speak German": "yeah" sounds like "ja". The language stays as it was.
 const brief=(t,l)=>!set.lang&&l!=='en'&&l!==spoke&&!isIndian(l)&&!letters(t)&&t.trim().split(/\s+/).length<4;
 const letters=t=>{for(const[l,re]of[['te',/[\u0C00-\u0C7F]/g],['hi',/[\u0900-\u097F]/g],['ta',/[\u0B80-\u0BFF]/g],['kn',/[\u0C80-\u0CFF]/g],['ml',/[\u0D00-\u0D7F]/g],['bn',/[\u0980-\u09FF]/g],['gu',/[\u0A80-\u0AFF]/g],['pa',/[\u0A00-\u0A7F]/g],['or',/[\u0B00-\u0B7F]/g],['ar',/[\u0600-\u06FF]/g],['ru',/[\u0400-\u04FF]/g],['ja',/[\u3040-\u30FF]/g],['ko',/[\uAC00-\uD7AF]/g],['zh',/[\u4E00-\u9FFF]/g]])if((t.match(re)||[]).length>2)return l;return''};
@@ -292,6 +292,8 @@ const strays=(t,want)=>{t=t.replace(/```[\s\S]*?(```|$)/g,' ').replace(/`[^`]*`/
 // Which voice can say this text? 'x' when Sagi has none of her own; then the computer's voice tries.
 const latin=t=>{const m=stick||(spoke!=='en'&&!letters(t)?spoke:'');return m&&WORLD.includes(m)?m:'en'};
 const WORLD=['de','fr','es','pt','nl','pl','cs','sv','ro','vi'],INDIA=['te','ta','kn','ml','mr','bn','pa','ne'];
+// The voice for a language that is already known, like in the translator.
+const voiceOf=l=>{if(l==='en'||l==='hi')return l;if(l==='te'&&Extra.ready('te'))return l;const k=INDIA.includes(l)?'in':WORLD.includes(l)?l:'';if(k&&Extra.ready(k))return l;if(k)Extra.voice(k);return'x'};
 const byLetter=l=>INDIA.includes(l)&&Extra.ready('in')&&!(l==='te'&&Extra.ready('te'));
 const tongue=t=>{const l=letters(t);if(l==='hi'){if((stick||mine())!=='mr')return'hi';if(Extra.ready('in'))return'mr';Extra.voice('in');return'hi'}if(l==='te'&&Extra.ready('te'))return'te';if(INDIA.includes(l)){if(Extra.ready('in'))return l;Extra.voice('in');return'x'}if(l)return'x';const w=said1(t)||latin(t);if(w==='en')return'en';if(Extra.ready(w))return w;Extra.voice(w);return'x'};
 // Words that only one language of the world has, for a text without a known language.
@@ -307,10 +309,10 @@ function pick(t){const l=letters(t)||(/^(?:te|hi|ta)$/.test(mine())?'en':mine())
 // Join very short bits so the speech flows, and keep each piece short enough to start quickly.
 function chunks(t){const out=[];let c='';for(const p of t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?\n\u0964]+/g)||[t]){for(let w of p.match(/[\s\S]{1,300}(?:\s|$)|[\s\S]{1,300}/g)||[]){if(c&&(c.length>=30||c.length+w.length>300)){out.push(c);c=''}c+=w.replace(/\s+/g,' ')}}if(/[\p{L}\p{N}]/u.test(c))out.push(c);return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
 async function player(){if(player.on)return;player.on=true;let it;while(it=queue.shift()){try{const b=await it.p;if(it.id===talk&&b){const u=URL.createObjectURL(b);await new Promise((ok,no)=>{snd=new Audio(u);if(conv)$('cvSagi').textContent=it.t;snd.stopNow=ok;snd.onended=ok;snd.onplaying=()=>Lag.done();snd.onerror=()=>no(Error('sound'));snd.play().catch(no)}).finally(()=>{URL.revokeObjectURL(u);snd=null})}}catch(e){if(it.id===talk){toast('The natural voice did not work: '+e.message);natural=false;const rest=[it,...queue.filter(x=>x.id===talk)];queue=[];player.on=false;return windows(rest.map(x=>x.t).join(' '),rest.at(-1).fin)}}if(it.id===talk)it.fin?.()}player.on=false}
-function say(t,done){t=plain(t);if(done)after=done;const fin=()=>{if(after===done&&done){after=null;done()}};if(!t)return fin();
- const l=tongue(t);if(isK()&&l!=='x'){const id=talk,cs=chunks(t);if(!cs.length)return fin();cs.forEach((c,i)=>{const it={t:c,id,fin:i===cs.length-1?fin:null};it.p=chain=chain.catch(()=>{}).then(()=>id===talk?tts(c,l):null);it.p.catch(()=>{});queue.push(it)});return void player()}
- windows(t,fin)}
-function windows(t,fin){if(conv)$('cvSagi').textContent=t;const v=synth&&pick(t);if(!v){fin?.();return toast('There is no voice for this language on this computer. You can add one in '+OS.speech+'.')}
+function say(t,done,to){t=plain(t);if(done)after=done;const fin=()=>{if(after===done&&done){after=null;done()}};if(!t)return fin();
+ const l=to?voiceOf(to):tongue(t);if(isK()&&l!=='x'){const id=talk,cs=chunks(t);if(!cs.length)return fin();cs.forEach((c,i)=>{const it={t:c,id,fin:i===cs.length-1?fin:null};it.p=chain=chain.catch(()=>{}).then(()=>id===talk?tts(c,l):null);it.p.catch(()=>{});queue.push(it)});return void player()}
+ windows(t,fin,to)}
+function windows(t,fin,to){if(conv)$('cvSagi').textContent=t;const v=synth&&(to?local().find(x=>x.lang.startsWith(to)):pick(t));if(!v){fin?.();return toast('There is no voice for this language on this computer. You can add one in '+OS.speech+'.')}
  const id=talk,parts=t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?]+/g)||[t];let lastU=null;parts.forEach(p=>{if(!p.trim())return;const u=new SpeechSynthesisUtterance(named(p.trim()));u.voice=v;u.lang=v.lang;u.rate=set.speed/100;lastU=u;synth.speak(u)});if(lastU)lastU.onend=lastU.onerror=()=>{if(id===talk)fin?.()};else fin?.()}
 function voices(){const s=$('voice'),v=local();s.textContent='';const g=(l,o)=>{if(!o.length)return;const e=el('optgroup');e.label=l;e.append(...o);s.append(e)};
  if(natural)g('Natural voices',KOKORO.map(([i,n])=>new Option(n,'k:'+i)));g(OS.name+' voices',v.map(x=>new Option(x.name.replace(/^Microsoft /,'').replace(/ Desktop/,'')+(isF(x)?' (female)':''),x.voiceURI)));
@@ -358,11 +360,12 @@ async function listen(only){
   if(me.off)return'off';
   if(conv&&(!text||/^(?:en|um+|uh+|hm+|mm+|ah+|oh+|eh+)[.!? ]*$/i.test(text)||(loud<6&&/^(thank you|thanks|thanks for watching|you|bye)[.! ]*$/i.test(text))))return'quiet';
   // One short sound in a language that nobody was speaking is noise, or half an English word ("so"), not a question.
-  if(conv&&/^[\u0900-\u0D7F]{1,4}[.!?\u0964]?$/.test(text)&&letters(text)!==set.near){return'quiet'}
+  if(conv&&!conv.tr&&/^[\u0900-\u0D7F]{1,4}[.!?\u0964]?$/.test(text)&&letters(text)!==set.near){return'quiet'}
   // One or two words of another language in the middle of an English chat are a misheard "okay" or "yeah".
-  if(conv&&/^\s*[\u0900-\u0D7F]+(?:\s+[\u0900-\u0D7F]+)?\s*[.!?\u0964]?\s*$/.test(text)&&letters(text)!==set.near&&!/\u0928\u092e\u0938\u094d|\u0939\u093f\u0902\u0926|\u0939\u093f\u0928\u094d\u0926/.test(text)){const l=(cur?.m||[]).filter(m=>m.r==='user').slice(-3);if(l.length>1&&l.every(m=>!letters(m.c)||letters(m.c)==='en'))return'quiet'}
+  if(conv&&!conv.tr&&/^\s*[\u0900-\u0D7F]+(?:\s+[\u0900-\u0D7F]+)?\s*[.!?\u0964]?\s*$/.test(text)&&letters(text)!==set.near&&!/\u0928\u092e\u0938\u094d|\u0939\u093f\u0902\u0926|\u0939\u093f\u0928\u094d\u0926/.test(text)){const l=(cur?.m||[]).filter(m=>m.r==='user').slice(-3);if(l.length>1&&l.every(m=>!letters(m.c)||letters(m.c)==='en'))return'quiet'}
   Lag.mark('text');if(conv&&Wake.bye(text))text='Bye Sagi';
-  if(!text)throw Error('I could not understand that. Please try again.');
+  if(!text&&conv?.tr)return'quiet';if(!text)throw Error('I could not understand that. Please try again.');
+  if(conv?.tr&&!only&&text!=='Bye Sagi'&&!Interpret.STOP.test(text)){$('box').value='';await Interpret.turn(text);return'sent'}
   if(conv&&!only){if(conv.part){text=conv.part+' '+text.replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase());conv.part=''}if((conv.parts||0)<3&&HALF.test(text)){conv.part=text.replace(/[.,!?\s]+$/,'');conv.parts=(conv.parts||0)+1;$('cvYou').textContent=conv.part+' ...';return'more'}conv.parts=0}
   if(only){if(conv)$('cvYou').textContent=text;const bad=Act.asking?Act.answer(text):null;if(bad&&!conv)toast(bad);return bad?{bad}:'said'}
   const typed=$('box').value.trim();$('box').value='';grow();if(conv){$('cvYou').textContent=text;$('cvSagi').textContent='';if(BYE.test(text))return'bye'}send((typed?typed+' ':'')+text,true);return'sent';
@@ -380,11 +383,11 @@ async function converse(first,tell){
  if(conv||rec)return;if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job)return toast('Wait for Sagi to finish, or press Stop.');
  const me=conv={tell:tell||''},live=()=>conv===me;hush();$('cvYou').textContent=$('cvSagi').textContent='';$('cv').showModal();Win.open();Wake.guard(me);let quiet=0;
  while(live()){
-  if(me.tell){const t=me.tell;me.tell='';cvShow('speak',tell?'Good morning':'Reminder');tell='';$('cvYou').textContent='';$('cvSagi').textContent=t;say(t);await wait(200);while(live()&&busy())await wait(100);if(!live())break}
+  if(me.tell){const t=me.tell;me.tell='';cvShow('speak',me.label||(tell?'Good morning':'Reminder'));me.label='';tell='';$('cvYou').textContent='';$('cvSagi').textContent=t;say(t);await wait(200);while(live()&&busy())await wait(100);if(!live())break}
   cvShow('think','Starting...');let r;if(first){send(first,true);first=null;r='sent'}else r=await listen();if(!live())break;
   if(r==='error'||r===undefined)break;
   if(r==='bye'){cvShow('speak','Goodbye');const t='Bye'+(set.name?' '+set.name:'')+'. Talk to you soon.';$('cvSagi').textContent=t;say(t);await wait(300);while(live()&&busy())await wait(120);break}
-  if(r==='quiet'){if(++quiet>=2){toast('Conversation ended because it was quiet.');break}continue}
+  if(r==='quiet'){if(++quiet>=(me.tr?12:2)){toast('Conversation ended because it was quiet.');break}continue}
   if(r==='more'){quiet=0;continue}
   if(r!=='sent')continue;quiet=0;
   cvShow('think','Thinking...');while(live()&&busy()){if(snd||synth?.speaking)cvShow('speak','Speaking');else if(Act.asking){if(await cvYes(live)===false)return cvEnd()}else if(job&&!queue.length)cvShow('think','Thinking...');await wait(120)}

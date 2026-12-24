@@ -65,7 +65,7 @@ const Daily = (() => {
     $('openDaily').onclick = () => { document.body.classList.remove('nav'); openPanel(); }; $('closeDaily').onclick = () => $('pDaily').close();
     $('dailyForm').onsubmit = e => { e.preventDefault(); const t = $('dText').value.trim(), at = $('dAt').value; if (!t) return $('dText').focus(); if (!at) return toast('Choose a time.'); const j = add(t, at, $('dDays').value, $('dAloud').checked); $('dText').value = ''; draw1(); toast('Saved. The next one is ' + (j.last ? 'tomorrow or later' : 'at ' + nice(at))); };
     document.querySelectorAll('[data-daily]').forEach(b => { b.onclick = () => { $('dText').value = b.dataset.daily; $('dText').focus(); }; });
-    Morning.begin(); setInterval(tick, 15000); setTimeout(tick, 6000);
+    Bills.begin(); Morning.begin(); setInterval(tick, 15000); setTimeout(tick, 6000);
   }
   return { begin, due, parse, label, nice, key };
 })();

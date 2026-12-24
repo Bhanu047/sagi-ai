@@ -173,10 +173,11 @@ public static class SagiSpeak {
       // it hears, and that shows whether it was an Indian language.
       if (all < 0.3 && Near != "" && k <= 0.5 && w > 0 && Have("tl")) { Start("tl"); string u = Words(Quiet(wav)); if (SpokenWords(Text(u), Near) != "") { t = u; Letters(Text(t), out all, out top, out pure); } }
       // Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it: "kya" and
-      // "pesu" are never Telugu.
+      // "pesu" are never Telugu. "I do walleya cinema" is not English either: an unknown word, hardly an everyday one, and a
+      // small word of the owner's own language.
       string other = Near == "" ? "" : SpokenWords(Text(t), Near);
       if (other == "hi" && Array.IndexOf(new[] { "pa", "gu", "bn", "or" }, Near) >= 0) other = "";
-      if (other != "" && (Clear || k < 0.75 && other != Near)) { Lang = other; return Ear(other) != "" ? With(Ear(other), wav) : Turn(t, other); }
+      if (other != "" && (Clear || k < 0.75 && other != Near || other == Near && k < 0.85 && w > 0 && all >= 0.9 && Everydays(Text(p)) < 2)) { Lang = other; return Ear(other) != "" ? With(Ear(other), wav) : Turn(t, other); }
       if (pure >= 0.9 && top != Near && Array.IndexOf(also.Split(','), top) >= 0) { Lang = top; return Ear(top) != "" ? With(Ear(top), wav) : t; }
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {

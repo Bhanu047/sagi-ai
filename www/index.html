@@ -93,6 +93,9 @@
   <ul id="tasks"></ul>
   <p id="noTasks">Nothing here yet. Add your first task above.</p>
   <button id="clearDone" class="quiet" hidden>Clear finished</button>
+  <section style="margin-top:28px"><h3>Bills and important dates</h3>
+    <p class="hint">Say or type it: "My rent is 1,450 dollars on the 1st", "My passport ends in March 2027", "I paid the rent" or "I spent 40 dollars on food". Sagi warns you in time. She never pays anything.</p>
+    <ul id="billList" class="rows"></ul><p id="billSum" class="hint" hidden></p></section>
 </dialog>
 <dialog id="jobs" class="sheet" aria-labelledby="jobsT">
   <div class="dhead"><h2 id="jobsT">Job helper</h2><button id="closeJobs" class="ib" data-i="x" aria-label="Close"></button></div>
@@ -256,6 +259,8 @@
 <script src="/cal.js"></script>
 <script src="/act.js"></script>
 <script src="/life.js"></script>
+<script src="/interpret.js"></script>
+<script src="/bills.js"></script>
 <script src="/morning.js"></script>
 <script src="/daily.js"></script>
 <script src="/apply.js"></script>
