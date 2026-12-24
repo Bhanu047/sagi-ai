@@ -1,0 +1,18 @@
+name: Auto
+on: { push: { branches: [ear-test] } }
+permissions: { contents: read }
+jobs:
+  ai:
+    strategy: { fail-fast: false, matrix: { m: ["qwen3.5:9b", "gemma4:e4b"] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - run: |
+          for i in 1 2 3 4 5; do timeout 300 sh -c 'curl -fsSL https://ollama.com/install.sh | sh' > /tmp/o.log 2>&1 && break; tail -c 200 /tmp/o.log; done; which ollama
+          curl -s --retry 20 --retry-connrefused http://127.0.0.1:11434/api/version; echo
+          (while sleep 60; do du -sh /usr/share/ollama/.ollama/models 2>/dev/null; done) & W=$!
+          for i in 1 2 3 4; do timeout 2400 ollama pull "${{ matrix.m }}" > /tmp/p.log 2>&1 && break; tail -c 300 /tmp/p.log; done; kill $W; ollama list
+          node t/ctx.mjs "${{ matrix.m }}"
+          sed "s/^FROM .*/FROM ${{ matrix.m }}/" Sagi.modelfile > /tmp/m; ollama create sagi -f /tmp/m > /dev/null 2>&1; node tests/ai-tools.mjs sagi
