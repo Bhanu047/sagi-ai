@@ -293,7 +293,7 @@ test('alarms and cancelling need no AI', () => {
   const b = load(), say = t => b.More.local(t);
   assert.match(say('wake me up at 6 tomorrow'), /tomorrow at 6 AM/); assert.match(say('set alarm for tomorrow 5 30 am'), /tomorrow at 5:30 AM/); say('remind me tomorrow at 10 to call the dentist'); say('remind me tomorrow at 11 to pay rent'); say('set a timer for 10 minutes');
   assert.match(say('how much time is left on the timer'), /left\.$/); assert.match(say('cancel the timer'), /timer for 10 minutes/); assert.match(say('cancel the reminder'), /Which one/); assert.match(say('the dentist one'), /cancelled "Call the dentist"/i);
-  assert.match(say('delete the 5:30 alarm'), /5:30/); assert.match(say('cancel the rent reminder'), /Pay rent/); assert.match(say('cancel all alarms'), /Wake up/); assert.equal(say('what are my reminders'), 'Your list is empty.');
+  assert.match(say('delete the 5:30 alarm'), /5:30/); assert.match(say('cancel the rent reminder'), /Pay rent/); assert.match(say('cancel all alarms'), /Wake up/); assert.equal(say('what are my reminders'), 'You have no reminders now.');
   for (const t of ['stop', 'cancel', 'cancel that', 'delete the file report.pdf', 'cancel my meeting tomorrow', 'clear the chat', 'why did my alarm not ring', 'delete my last email', 'what is an alarm']) assert.equal(say(t), null, t);
 });
 test('the clock, the date and sums are exact', () => {
@@ -460,4 +460,11 @@ test('what is new, in the words that people really use', () => {
   for (const t of ["What's the new update?", 'What is the current update? Why is it one point one zero What will be updated?', 'I am asking you what is the current update, what did they update you?', 'what is new', 'what did they change in you', 'tell me the latest update', 'what was fixed']) assert.match(b.More.local(t) || '', /NEWS/, t);
   for (const t of ['Yeah, what are the features?', 'what can you do', 'What can you do for me?', 'how can you help me', 'list your features']) assert.equal(b.More.local(t), 'CAN', t); assert.match(b.More.local('why is your version 1.10?'), /started fresh/);
   for (const t of ['what are the features of the new iPhone', 'what is the latest update on the war', 'what can you do with flour and eggs', 'what are the features of Python', 'why is one plus one two', 'what is the update on my project']) assert.equal(b.More.local(t), null, t);
+});
+
+test('an AI that asks back what it can find out itself is noticed',()=>{
+  for(const t of ['I can check that for you. What is the date of "yesterday"?','I can check your documents for that. What words should I look for to find your car insurance policy number?'])assert.ok(Act.stalled(t),t);
+  for(const t of ['What is your mom\'s email address?','Which one should I delete?','I can make a cake recipe. How many people will eat?','The date of the meeting is January 5. Should I add it?','The capital of France is Paris.'])assert.ok(!Act.stalled(t),t);
+  const ask='I can create a Word document for you. To do that, I need to know what you would like the packing list to include.';
+  assert.ok(Act.stalled(ask,'make a word document with a short packing list for Goa'));assert.ok(!Act.stalled(ask,'make a word document'));
 });

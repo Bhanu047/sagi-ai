@@ -39,8 +39,9 @@ const Dates = (() => {
   const refs = e => ((e.title + ' ' + (e.note || '')).match(/\b(?:ref(?:erence)?|job|id|req)\b[ .:#]*(?:no\.?|number)?[ .:#]*([A-Z]{0,4}-?\d{3,10})\b/gi) || []).map(x => x.match(/[A-Z]{0,4}-?\d+$/i)[0]);
   // Two entries at the same moment are often one meeting that was saved twice.
   function group(l) { const o = []; for (const e of l) { const t = o.find(g => !e.day && +g[0].start === +e.start && +g[0].end === +e.end); t ? t.push(e) : o.push([e]); } return o; }
-  function answer(l, z, what, when) {
+  function answer(l, z, what, when, one1) {
     const here = mine(), g = group(l), one = { interview: 'interview or call', call: 'call', meeting: 'meeting', appointment: 'appointment' }[what] || 'thing in your calendar', many = what === 'interview' ? 'interviews and calls' : what === 'all' ? 'things in your calendar' : one + 's'; z ||= here;
+    if (one1 && g.length) { const w = { interview: 'interview or call' }[what] || one; return 'Your next ' + w + ':\n\n**' + g[0][0].title + '**\n' + both(g[0][0], z, here) + (g.length > 1 ? '\n\nThere ' + (g.length === 2 ? 'is one more' : 'are ' + (g.length - 1) + ' more') + ' after it.' : ''); }
     if (what === 'all' && !g.length) return 'Your calendar is free ' + when + '.'; if (!g.length) return 'I found no ' + many + ' in your calendar ' + when + '. I looked at the names of the entries, so say another word if it has a different name.';
     return 'You have ' + (g.length === 1 ? 'one ' + one : g.length + ' ' + many) + ' ' + when + ':\n\n' + g.slice(0, 15).map((k, i) => { const [e, ...more] = k, r = refs(e), r2 = more.flatMap(refs).find(x => r.includes(x)); return (i + 1) + '. **' + e.title + '**\n   ' + both(e, z, here) + more.map(x => '\n   Also at this same time: ' + x.title + '.' + (r2 ? ' It has the same number, ' + r2 + ', so it is probably the same one, saved twice.' : ' Is it the same one, saved twice?')).join(''); }).join('\n\n');
   }
@@ -65,7 +66,7 @@ const Dates = (() => {
     const fresh = last && Date.now() - last.t < 9e5;
     if (fresh && (z && t.split(' ').length < 14 || /\b(?:their|there|them|both|each|these|those|it)\b/.test(t) && /\b(?:time|date|when)\b/.test(t) && t.split(' ').length < 16) && (!about || last.what === about)) return { again: true, zone: z || last.zone };
     if (!about || !(/\bcalendar\b/.test(t) || /\bmy\b|\bi (?:have|got)\b|\bdo i\b|\bhave i\b/.test(t)) || !/\b(?:when|what|which|how many|check|show|list|tell|give|read|find|do i|have i|any|date|time|is there|are there|look)\b/.test(t) && !/\bcalendar\b/.test(t)) return null;
-    if (about === 'call' && !/\bcalendar\b|\bi have\b|\bnext\b|\bupcoming\b|\bschedul/.test(t)) return null; return { what: about, text: t, zone: z || (fresh ? last.zone : '') };
+    if (about === 'call' && !/\bcalendar\b|\bi have\b|\bnext\b|\bupcoming\b|\bschedul/.test(t)) return null; return { what: about, text: t, zone: z || (fresh ? last.zone : ''), ...(/\b(?:my|the) next (?:interview|meeting|call|appointment)\b(?!s)/.test(t) && !/\bhow many\b/.test(t) ? { first: true } : {}) };
   }
   // "What is 8 AM EST in IST?", "Convert 3:30 pm to India time": sums that an AI often gets wrong.
   function convert(text, now = new Date()) {

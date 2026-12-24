@@ -98,7 +98,7 @@ const Act = (() => {
     },
     get_weather: {
       about: 'Get the weather now and for the next 7 days.', args: { place: str('Town or city. If it is not known, ask the owner.') }, must: ['place'],
-      async plan(a, x) { const p = need(a.place, 'place'); return { ask: 'Check the weather online?', rows: [['Place', p]], yes: 'Yes, check', web: true, doing: 'Checking the weather for ' + p + '...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : Error('The weather for "' + p + '" was not found.'); }); x.m.src = r.src; x.m.q = 'weather in ' + p; return r.text; } }; }
+      async plan(a, x) { const p = need(a.place, 'place'); return { ask: 'Check the weather online?', rows: [['Place', p]], yes: 'Yes, check', web: true, doing: 'Checking the weather for ' + p + '...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : e instanceof TypeError ? e : Error('The weather for "' + p + '" was not found.'); }); x.m.src = r.src; x.m.q = 'weather in ' + p; return r.text; } }; }
     },
     find_files: {
       about: 'Find files and folders on this computer by words in their name, newest first. Leave words empty and give a folder to see what is in that folder.',
@@ -266,6 +266,8 @@ const Act = (() => {
   const promised = t => t.length < 900 && /\b(?:let me|i(?:'|\u2019)?ll|i will|i(?:'|\u2019)?m going to|i am going to)\s+(?:now\s+)?(?:try|open|start|launch|search|look|check|find|read)\b|\bi(?:'|\u2019)?(?:m| am) (?:now )?(?:finding|searching|looking (?!forward)|opening|showing|getting|pulling|playing|sending|setting|starting)\b|\bplease wait\b|\b(?:just )?(?:a|one) moment (?:while|please)\b/i.test(t) && !/\?\s*$/.test(t) || t.length < 900 && /\bi can (?:open|start|launch)\b[^.!?]*\bbut\b[^.!?]*\bconfirm\b/i.test(t) || t.length < 300 && /(?:\u0c1a\u0c47\u0c38\u0c4d\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e|\u0c1a\u0c47\u0c38\u0c4d\u0c24\u0c3e\u0c28\u0c41|\u0c1a\u0c42\u0c38\u0c4d\u0c24\u0c3e\u0c28\u0c41|\u0c2a\u0c02\u0c2a\u0c3f\u0c38\u0c4d\u0c24\u0c3e\u0c28\u0c41|\u0c2a\u0c46\u0c21\u0c41\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e|\u0c1a\u0c47\u0c2f\u0c28\u0c3e|\u0c1a\u0c46\u0c2f\u0c4d\u0c2f\u0c28\u0c3e|\u0c1a\u0c42\u0c21\u0c28\u0c3e|\u0c1a\u0c42\u0c38\u0c4d\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e)/.test(t);
 
   // "Done! Your screen is locked" without any tool: that did not happen.
+  // "I can check that for you. What is the date of yesterday?": the AI asks for something that it can find out itself.
+  const stalled = (t, q = '') => t.length < 500 && (/\b(?:document|docx?|file|pdf|excel|sheet|list)\b[^\n]{0,40}\b(?:with|about|of|for)\b.{4,}/i.test(q) && /^\W*(?:sure[,.!]? )?i can (?:create|make|write)\b/i.test(t) && /\b(?:need to know|tell me|what (?:would|should|do) )/i.test(t) || /\b(?:what is|what's|tell me|give me|need|know)\b[^.!?\n]{0,40}\b(?:the date|today'?s date|which day|date of)\b[^.!?\n]{0,40}["\u201c]?(?:yesterday|today|tomorrow)/i.test(t) || /\b(?:what|which) (?:words?|keywords?|search terms?) (?:should|do you want me to|would you like me to|can) /i.test(t) || /^\W*(?:sure[,.!]? |yes[,.!]? )?i can (?:check|search|look|find|read|see)\b[^.!?\n]{0,80}\bfor (?:you|that|it|this)\b[^\n]*\?\s*$/i.test(t));
   const claimed = t => t.length < 700 && /\b(?:done|all set)\b[!.]|\bi(?:'|\u2019)?(?:ve| have) (?:now |just |already |successfully )?(?:set|locked|unlocked|sent|opened|closed|deleted|added|saved|created|turned|changed|started|stopped|played|scheduled|booked|moved|removed|cancell?ed|learned your voice)\b|\band (?:have )?(?:removed|deleted|cancell?ed|sent|saved|added|moved|closed) (?:it|them|that)\b|\b(?:is|are) now (?:set|locked|unlocked|open|closed|sent|saved|playing|muted|on|off)\b/i.test(t);
   const readable = () => accounts.filter(a => a.kind !== 'outlook');
   // The newest unread emails of one account, for the morning summary.
@@ -341,6 +343,7 @@ const Act = (() => {
       if (e.name === 'Said') { entry.no = true; entry.line = 'You said: ' + e.message; return entry.r = 'NOT done. Instead of yes or no, the owner said: "' + e.message.slice(0, 600) + '". That is their newest wish. Follow it now: correct it and call the tool again, or answer them.'; }
       if (e.name === 'AbortError') { entry.r = 'Stopped by the owner before it finished.'; entry.no = true; entry.line = 'Stopped'; throw e; }
       entry.no = true; entry.setup = e.setup === true ? 'mail' : e.setup; if (e.signin) m.note = 'signin'; entry.line = !e.show ? '' : e.message.length > 160 ? e.message.slice(0, 158) + '...' : e.message; // other errors are hints for the AI
+      if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) e = Error('I cannot reach the internet. Check your internet connection.');
       entry.r = 'It did not work: ' + e.message + (e.signin ? ' Tell the owner to press "Set up web search" below. Do not guess the answer.' : ' If another tool or another try can still get what the owner wants, do that now, without asking them.');
     } finally { delete m.wait; }
     return entry.r;
@@ -393,5 +396,5 @@ const Act = (() => {
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => start(b.dataset.go, true); }); document.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => start(b.dataset.put); });
     document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const t = $('wText').value.trim(); if (!t) { toast('Paste or type your text first.'); return $('wText').focus(); } const k = b.dataset.w; $('wText').value = ''; start((k === 'to' ? 'Translate this text to ' + $('wLang').value + '. Give only the translation' : WRITE[k]) + ':\n\n' + t, true); }; });
   }
-  return { claimed, card, answer, reply, decide, kit: { call, json, str, need, press, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, wants, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
+  return { claimed, card, answer, reply, decide, kit: { call, json, str, need, press, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, stalled, wants, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
 })();

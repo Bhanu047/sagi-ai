@@ -149,3 +149,11 @@ remind me tomorrow at 9 to call the dentist => tomorrow at 9
 remind me tomorrow at 10 to pay rent => tomorrow at 10
 cancel the reminder => Which one should I cancel
 the first one => I cancelled "Call the dentist"
+# lists are not mixed
+remind me tomorrow at 9 to call the bank => tomorrow at 9
+wake me up at 6 tomorrow => 6 AM
+add eggs to the shopping list => Eggs
+what do i need to buy => Eggs
+how many reminders do i have => You have 2 reminders
+what alarms do i have => You have one alarm
+do i have any timers => You have no timers now

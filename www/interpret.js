@@ -13,8 +13,10 @@ const Interpret = (() => {
     const one = new RegExp('\\b' + L + '\\b').exec(t); if (!one) return /^(?:(?:please|can you|could you|start|turn on|be|open|act as|become|i need|we need|use)\b.*)?\b(?:translator|interpreter|live translation|translation mode)$/.test(t) ? 'ask' : null;
     const b = code(one[1]), own = mine() || 'en'; return b === 'en' ? (own === 'en' ? 'ask' : ['en', own]) : ['en', b];
   }
+  // The 4B AI, for computers with 8 GB, made real mistakes in tests. The owner must know that before trusting it.
+  let small = false; const size = async () => { try { const d = (await (await fetch(API + '/api/show', { method: 'POST', body: JSON.stringify({ model: set.model }) })).json()).details; small = parseFloat(d?.parameter_size) < 6; } catch {} };
   const STOP = /\b(?:stop|end|finish|quit|turn off|exit|no more)\b.{0,20}\b(?:translat\w*|interpret\w*)\b|\btranslat\w* (?:off|is over)\b/i;
-  const hint = p => 'Okay. I translate between ' + TNAME[p[0]] + ' and ' + TNAME[p[1]] + '. Speak one after the other. Say "Stop translating" when you are done.';
+  const hint = p => 'Okay. I translate between ' + TNAME[p[0]] + ' and ' + TNAME[p[1]] + '. Speak one after the other. Say "Stop translating" when you are done.' + (small ? ' This computer has the smaller AI, and it can translate wrongly. For a doctor or a contract, ask a person.' : '');
   // The order in a chat or while talking. Gives back what Sagi answers.
   function order(text) {
     if (conv?.tr && STOP.test(text)) { conv.tr = null; return 'Okay. I stopped translating.'; }
@@ -44,5 +46,5 @@ const Interpret = (() => {
   function keep(a, b, title) { if (!cur || cur.title !== 'Translator') { cur = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: 'Translator', m: [], t: Date.now() }; } cur.m.push({ r: 'user', c: a }, { r: 'assistant', c: b }); cur.t = Date.now(); saveChat(cur); draw(); }
   // The languages that Sagi's ears should expect now.
   const near = () => conv?.tr ? conv.tr.filter(isIndian) : null;
-  return { order, pair, heard, turn, near, STOP };
+  return { order, pair, heard, turn, near, STOP, size };
 })();

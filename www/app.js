@@ -87,7 +87,7 @@ function button(){const b=$('send'),t=job?'Stop':'Send';b.textContent='';b.appen
 function grow(){const b=$('box');b.style.height='auto';b.style.height=Math.min(b.scrollHeight,200)+'px';b.style.overflowY=b.scrollHeight>200?'auto':'hidden'}
 
 // Orders that need no AI to be understood. What they were about is kept for the next, shorter sentence.
-const direct1=t=>{const m=Dates.parse(t),d=m?{name:'my_dates',args:m,reply:''}:Handy.direct(t)||People.direct(t)||Home.direct(t)||Quick.direct(t);Follow.did(d);return d};
+const direct1=t=>{const m=Dates.parse(t),d=m?{name:'my_dates',args:m,reply:''}:Handy.direct(t)||People.direct(t)||Home.direct(t)||Daily.direct(t)||Quick.direct(t);Follow.did(d);return d};
 let sys={};const FAST='qwen3.5:4b',KEEP='6h';
 // Load the AI and let it read the fixed instructions before the first message, so answers start sooner.
 async function prime(){const m=set.lastAI===INDIAN&&models.includes(INDIAN)?INDIAN:set.model;if(prime.m===m||job)return;prime.m=m;try{await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,keep_alive:KEEP,think:false,stream:false,tools:Act.tools({}),options:{num_ctx:16384,num_predict:1},messages:[{role:'system',content:await system()+More.context({})},{role:'user',content:'Hi'}]})})}catch{prime.m=''}}
@@ -158,6 +158,8 @@ async function send(text,spoken,bg){
   // Small AIs sometimes say they cannot go online, although they can. Then search anyway.
   if(!calls.length&&tools&&!a.acts&&Act.gaveUp(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
   // Or they promise to do something and then do nothing. Then ask once more, so that it really happens.
+  // Or they ask back for something that they can find out themselves, like the date of yesterday.
+  if(!calls.length&&tools&&!a.acts&&!round&&Act.stalled(a.c,text)){messages.push({role:'assistant',content:part},{role:'user',content:'(From the Sagi app, not typed by the owner) Do not ask that. Today is '+new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'. Choose the words or the content yourself from what the owner said, and call the tool now.'});a.c='';said=0;hush();continue}
   if(!calls.length&&tools&&!a.acts&&!round&&(Act.wants(text)||Act.promised(a.c)||Act.claimed(a.c)&&!/```/.test(a.c))){messages.push({role:'assistant',content:part},{role:'user',content:'(From the Sagi app, not typed by the owner) You did not call a tool, so nothing happened. If the owner asked you to do something and a tool can do it, call it now. If no tool can do it, say honestly in one short sentence that you cannot. If they asked for nothing like that, answer them again.'});a.c='';said=0;hush();continue}
   // Asked twice, and still only words. Then the owner must know that nothing happened.
   if(!calls.length&&round&&tools&&!a.acts&&(Act.wants(text)||/^\W*(?:(?:uh|um|ok|okay|please|can you|could you|hey|sagi)\W+)*(?:open|play|set|show|find|send|delete|move|copy|turn|start|stop|close|save|add|create|pull)\b/i.test(text))&&(Act.promised(a.c)||Act.claimed(a.c))){hush();said=0;a.c='Sorry, I could not do that. Please say it again in a short sentence.'}

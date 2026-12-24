@@ -18,6 +18,12 @@ const Daily = (() => {
     at ||= { morning: '08:00', afternoon: '14:00', evening: '18:00', night: '21:00' }[w] || null;
     rest = rest.replace(/\s+/g, ' ').replace(/^[\s,.:]+|[\s,.]+$/g, '').replace(/^(?:please|can you|could you|i want you to)\s+/i, ''); return { days, at, rest };
   }
+  // "Check my email every weekday at 6 pm" is clear enough: no AI has to guess the days and the time. The owner still says Yes first.
+  function direct(text) {
+    const t = String(text).trim().replace(/^(?:(?:hey|hi|ok|okay|please|sagi|can you|could you|i want you to)[ ,.!]+)+/i, ''); if (t.length > 200 || /\?\s*$/.test(t) && !/^(?:can|could|will) you/i.test(text)) return null;
+    const p = parse(t); if (!p?.at || !/^(?:and |then )?(?:read|tell|give|show|check|look|summari[sz]e|search|find)\b/i.test(p.rest) || !/\b(?:news|headlines?|e-?mails?|mails?|inbox|weather|forecast|calendar|meetings?|prices?|scores?|stocks?|exchange rate|gold|bitcoin|reminders|to-?do)\b/i.test(p.rest) || /\b(?:poem|story|essay|plan|recipe|remind|why|how to|template|script|code)\b/i.test(p.rest)) return null;
+    const what = p.rest.replace(/^./, c => c.toUpperCase()); return { name: 'add_daily_job', args: { what, time: p.at, days: p.days === 'all' ? 'day' : p.days === 'work' ? 'weekday' : DAY[+p.days].toLowerCase(), read_aloud: /^(?:read|tell)\b|\b(?:aloud|out loud|read|tell me)\b/i.test(p.rest) }, reply: '' };
+  }
   let running = false;
   async function tick() {
     if (running || job || conv || rec || pend.length || Meeting.on) return; const j = (set.daily || []).find(j => due(j)); if (!j) return;
@@ -55,7 +61,7 @@ const Daily = (() => {
       if (/^\W*(?:(?:give|do|start|make|say|tell)\b.{0,20})?(?:good morning|morning (?:call|briefing|summary)|call the owner|call me)\b/i.test(what)) { const q = parse('every ' + String(a.days || 'day').replace(/^every\s+/i, '').replace(/s$/i, '').replace(/^daily$/i, 'day') + ' at ' + String(a.time).replace(/^at\s+/i, '')); if (q?.at) { const [h, mi] = q.at.split(':').map(Number); return { quiet: true, doing: 'Saving...', done: 'Morning call at ' + nice(q.at), run: async () => { Morning.set(h, mi, q.days === 'all' ? [0, 1, 2, 3, 4, 5, 6] : q.days === 'work' ? [1, 2, 3, 4, 5] : [+q.days]); return 'Saved: the morning call, ' + label(q.days).toLowerCase() + ' at ' + nice(q.at) + '. Say so in one short sentence.'; } }; } }
       const p = parse('every ' + String(a.days || 'day').replace(/^every\s+/i, '').replace(/s$/i, '').replace(/^daily$/i, 'day') + ' at ' + String(a.time).replace(/^at\s+/i, '')) || {}; if (!p.at) throw Error('The time is not clear. Ask the owner.');
       return { ask: 'Do this by yourself?', rows: [['When', label(p.days) + ' at ' + nice(p.at)], ['Aloud', a.read_aloud ? 'Yes' : 'No']], fields: [['what', 'What Sagi does', what, true]], yes: 'Yes, every time', doing: 'Saving...', done: 'Saved a daily job, ' + label(p.days).toLowerCase() + ' at ' + nice(p.at),
-        run: async v => { add(v.what || what, p.at, p.days, a.read_aloud); return 'Saved. Tell the owner in one sentence. It works while Sagi is open or waiting near the clock. They can change it under Daily jobs in the sidebar.'; } };
+        run: async v => { add(v.what || what, p.at, p.days, a.read_aloud); return 'Saved: ' + (v.what || what).replace(/[.!? ]+$/, '') + ', ' + label(p.days).replace(/^Every/, 'every') + ' at ' + nice(p.at) + '. It works while Sagi is open or waiting near the clock. You can change it under Daily jobs in the sidebar.'; } };
     }
   };
   function begin() {
@@ -65,7 +71,7 @@ const Daily = (() => {
     $('openDaily').onclick = () => { document.body.classList.remove('nav'); openPanel(); }; $('closeDaily').onclick = () => $('pDaily').close();
     $('dailyForm').onsubmit = e => { e.preventDefault(); const t = $('dText').value.trim(), at = $('dAt').value; if (!t) return $('dText').focus(); if (!at) return toast('Choose a time.'); const j = add(t, at, $('dDays').value, $('dAloud').checked); $('dText').value = ''; draw1(); toast('Saved. The next one is ' + (j.last ? 'tomorrow or later' : 'at ' + nice(at))); };
     document.querySelectorAll('[data-daily]').forEach(b => { b.onclick = () => { $('dText').value = b.dataset.daily; $('dText').focus(); }; });
-    Bills.begin(); Alert.begin(); Home.begin(); Morning.begin(); setInterval(tick, 15000); setTimeout(tick, 6000);
+    Bills.begin(); Alert.begin(); Home.begin(); Morning.begin(); setTimeout(Interpret.size, 9000); setInterval(tick, 15000); setTimeout(tick, 6000);
   }
-  return { begin, due, parse, label, nice, key };
+  return { begin, due, parse, direct, label, nice, key };
 })();
