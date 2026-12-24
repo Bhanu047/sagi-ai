@@ -87,7 +87,7 @@ function button(){const b=$('send'),t=job?'Stop':'Send';b.textContent='';b.appen
 function grow(){const b=$('box');b.style.height='auto';b.style.height=Math.min(b.scrollHeight,200)+'px';b.style.overflowY=b.scrollHeight>200?'auto':'hidden'}
 
 // Orders that need no AI to be understood. What they were about is kept for the next, shorter sentence.
-const direct1=t=>{const m=Dates.parse(t),d=m?{name:'my_dates',args:m,reply:''}:Handy.direct(t)||People.direct(t)||Home.direct(t)||Daily.direct(t)||Quick.direct(t);Follow.did(d);return d};
+const direct0=t=>{const m=Dates.parse(t);return m?{name:'my_dates',args:m,reply:''}:Handy.direct(t)||People.direct(t)||Home.direct(t)||Daily.direct(t)||Quick.direct(t)},direct1=raw=>{const t=Follow.expand(Typo.fix(raw)),g=Typo.guess(t),d=direct0(t)||(g!==t?direct0(g):null);Follow.did(d);return d};
 let sys={};const FAST='qwen3.5:4b',KEEP='6h';
 // Load the AI and let it read the fixed instructions before the first message, so answers start sooner.
 async function prime(){const m=set.lastAI===INDIAN&&models.includes(INDIAN)?INDIAN:set.model;if(prime.m===m||job)return;prime.m=m;try{await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,keep_alive:KEEP,think:false,stream:false,tools:Act.tools({}),options:{num_ctx:16384,num_predict:1},messages:[{role:'system',content:await system()+More.context({})},{role:'user',content:'Hi'}]})})}catch{prime.m=''}}
@@ -145,7 +145,7 @@ async function send(text,spoken,bg){
   if(pics&&!(await sees()))throw Error('this AI model cannot look at pictures. Turn off "Faster answers" in settings.');
   let tail=doc.cut?doc.s:'';if(tail)messages.at(-1).content+='\n\n--- From the Sagi app, not typed by the owner ---'+tail;
   const call=o=>fetch(API+'/api/chat',{method:'POST',signal:j.ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:mind,messages,stream:true,keep_alive:KEEP,options:{num_ctx:16384},tools,...o})});
-  want=way.want;const mind=brain(want,chat);chat.ai=mind;if(!bg&&set.lastAI!==mind){set.lastAI=mind;saveSet()}let tools=Act.tools(chat),read=0;const direct=chat.mode||add.length||bg&&!bg.local?null:direct1(Follow.expand(text)),start=chat.mode||add.length?null:direct?{function:{name:direct.name||'control_pc',arguments:direct.args}}:Life.first(text)||See.first(text);
+  want=way.want;const mind=brain(want,chat);chat.ai=mind;if(!bg&&set.lastAI!==mind){set.lastAI=mind;saveSet()}let tools=Act.tools(chat),read=0;const direct=chat.mode||add.length||bg&&!bg.local?null:direct1(text),start=chat.mode||add.length?null:direct?{function:{name:direct.name||'control_pc',arguments:direct.args}}:Life.first(Typo.fix(text))||See.first(text);
   for(let round=0;;round++){const calls=[];let part='',raw='';if(!round&&start)calls.push(start);else{let r=await call({think:set.think&&!conv});
   if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think|support tools/i.test(e)){if(/tools/i.test(e))tools=undefined;r=await call(/think/i.test(e)?{}:{think:set.think&&!conv});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';

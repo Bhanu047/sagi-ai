@@ -16,6 +16,7 @@ ${read('bills.js')}
 ${read('morning.js')}
 ${read('dates.js')}
 ${read('handy.js')}
+${read('typo.js')}
 ${read('follow.js')}
 ${more}
 // What the app calls. Everything goes in and out as text.

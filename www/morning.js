@@ -47,6 +47,7 @@ const Morning = (() => {
   async function tick() { const c = set.call; if (!due(c) || running || conv || job || rec || Meeting.on) return; if (await ring()) { c.last = key(new Date()); saveSet(); } }
   // "Morning call at 7:30", "call me every weekday morning at 8", "turn off the morning call", "morning call now"
   function order(text) {
+    if (/^\W*(?:(?:please|sagi|ok|okay)[ ,]+)*(?:stop|don'?t|do not|no more) call(?:ing|s)?(?: me)?(?: (?:every|each|in the) (?:morning|day))[.! ]*$/i.test(text)) text = 'stop the morning call';
     const t = text.toLowerCase().replace(/[?.! ]+$/, '').replace(/^(?:(?:hey|hi|ok|okay|please|can you|could you|will you|i want you to|i want|sagi|and|so|uh|um)[ ,]+)+/, '').replace(/[ ,]+please$/, ''), C = '(?:morning|wake[- ]?up|daily) (?:phone )?(?:call|calls|briefing|brief|summary|report)', me = '(?:call|speak to|talk to|brief) me (?:every|each) (?:single )?(?:week ?day |day in the )?(?:morning|day|week ?day)s?';
     if (t.length > 110 || /^what(?:'s| is| are)\b/.test(t) || !new RegExp('\\b(?:' + C + '|' + me + ')\\b').test(t) || /\b(?:remind|mom|dad|about|why|how (?:do|does|can))\b/.test(t)) return null; const c = get();
     if (/^(?:stop|cancel|turn off|switch off|disable|delete|remove|no more|end)\b|\boff$/.test(t)) { if (c.off) return 'The morning call is already off.'; save({ ...c, off: true }); return 'Okay. No more morning calls.'; }
