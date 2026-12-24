@@ -230,7 +230,7 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 		}
 		// Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it:
 		// "kya" and "pesu" are never Telugu.
-		if other := spokenWords(t, near); near != "" && k < 0.75 && other != "" && other != near {
+		if other, clear := smallTalk(t, near); near != "" && other != "" && (clear || k < 0.75 && other != near) {
 			if other == "te" && have("tl") {
 				t, err = hear(quiet(wav), "tl")
 				return t, other, err
@@ -511,8 +511,8 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 	}
 	sayMu.Lock()
 	defer sayMu.Unlock()
-	file := "" // a voice of its own, not one of Kokoro's
-	if sid, ok := indianVoice[lang]; ok && have("in") {
+	file := ""                                                                           // a voice of its own, not one of Kokoro's
+	if sid, ok := indianVoice[lang]; ok && have("in") && (lang != "te" || !have("te")) { // Telugu has a better voice of its own
 		lang, file, voice = "in", "in", sid
 	} else if lang == "te" && have("te") || lang != "en" && lang != "te" && lang != "in" && lang != "tl" && have(lang) {
 		file, voice = lang, 0
@@ -649,7 +649,10 @@ var (
 
 // spokenWords says which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own
 // language wins when it has as many of them.
-func spokenWords(t, near string) string {
+func spokenWords(t, near string) string { l, _ := smallTalk(t, near); return l }
+
+// The same, and whether it is beyond doubt: two or more such words, and nearly half of the sentence.
+func smallTalk(t, near string) (string, bool) {
 	if smallWords == nil {
 		smallWords = map[string]map[string]bool{}
 		b, _ := os.ReadFile(sub("speak", "small-words.txt"))
@@ -696,9 +699,9 @@ func spokenWords(t, near string) string {
 	}
 	n := hits[best]
 	if n == 0 || best != near && (hits[near] >= n || n*5 < len(words) || n < 2 && len(words) > 2 && !named[best]) {
-		return ""
+		return "", false
 	}
-	return best
+	return best, n > 1 && n*5 >= len(words)*2
 }
 
 // Tamil has fewer letters than its neighbours, so several of theirs become one.

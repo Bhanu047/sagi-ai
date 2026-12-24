@@ -159,8 +159,8 @@ public static class SagiSpeak {
       if (all < 0.3 && Near != "" && k <= 0.5 && w > 0 && Have("tl")) { Start("tl"); string u = Words(Quiet(wav)); if (SpokenWords(Text(u), Near) != "") { t = u; Letters(Text(t), out all, out top, out pure); } }
       // Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it: "kya" and
       // "pesu" are never Telugu.
-      string other = Near == "" || k >= 0.75 ? "" : SpokenWords(Text(t), Near);
-      if (other != "" && other != Near) { Lang = other; if (other == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); } return Turn(t, other); }
+      string other = Near == "" ? "" : SpokenWords(Text(t), Near);
+      if (other != "" && (Clear || k < 0.75 && other != Near)) { Lang = other; if (other == "te" && Have("tl")) { Start("tl"); return Words(Quiet(wav)); } return Turn(t, other); }
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
       if (yes) {
         // Long old Telugu words look like Malayalam. The owner's own language wins, unless the sound and the letters both say another one.
@@ -227,6 +227,7 @@ public static class SagiSpeak {
   static Dictionary<string, HashSet<string>> small; // for each language; a word that ends with * may go on
   // Which Indian language the small everyday words belong to, or "" when they do not tell. The owner's own language wins when
   // it has as many of them.
+  static bool Clear; // beyond doubt: two or more such words, and nearly half of the sentence
   static string SpokenWords(string t, string near) {
     if (small == null) {
       small = new Dictionary<string, HashSet<string>>(); foreach (string l in Tongues) small[l] = new HashSet<string>();
@@ -248,6 +249,7 @@ public static class SagiSpeak {
     string best = ""; int n = 0;
     foreach (string l in Tongues) if (hits[l] > n || hits[l] == n && l == near) { best = l; n = hits[l]; }
     int own = near != "" && hits.ContainsKey(near) ? hits[near] : 0;
+    Clear = n > 1 && n * 5 >= words.Count * 2;
     return n == 0 || best != near && (own >= n || n * 5 < words.Count || n < 2 && words.Count > 2 && !named[best]) ? "" : best;
   }
   // Tamil has fewer letters than its neighbours, so several of theirs become one.
@@ -349,7 +351,8 @@ public static class SagiSpeak {
   public static byte[] Say(string dir, string voice, string text, int sid, float speed, string lang, int threads) {
     Folder(dir, voice);
     int own = Array.IndexOf(IndianVoice, lang);
-    if (own >= 0 && Have("in")) { lang = "in"; sid = int.Parse(IndianVoice[own + 1]); }
+    if (own >= 0 && Have("in") && (lang != "te" || !Have("te"))) { // Telugu has a better voice of its own
+      lang = "in"; sid = int.Parse(IndianVoice[own + 1]); }
     else if (lang != "en" && lang != "tl" && lang != "in" && Have(lang)) sid = 0;
     else if (lang != "hi") lang = "en";
     IntPtr tts = Mouth(dir, lang, threads);
