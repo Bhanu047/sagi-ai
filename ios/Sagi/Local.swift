@@ -38,5 +38,6 @@ struct Bill: Decodable, Identifiable { var id: String, name: String, bill: Bool,
   func often(_ r: Rep) -> String { (try? JSONEncoder().encode(r)).flatMap { String(data: $0, encoding: .utf8) }.map { call("sagiOften", [$0]) } ?? "" }
   /// "Translate between English and Spanish": ("en", "es"). ("ask", "") when the languages are missing.
   func pair(_ t: String, _ own: String) -> (String, String)? { let p = call("sagiPair", [t, own]).split(separator: ",").map(String.init); return p.count == 2 ? (p[0], p[1]) : p.count == 1 ? ("ask", "") : nil }
+  func asksPc(_ t: String) -> Bool { js?.objectForKeyedSubscript("sagiAsksPc")?.call(withArguments: [t])?.toBool() ?? false }
   func stops(_ t: String) -> Bool { js?.objectForKeyedSubscript("sagiStop")?.call(withArguments: [t])?.toBool() ?? false }
 }
