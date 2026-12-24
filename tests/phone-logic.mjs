@@ -10,12 +10,13 @@ const $ = () => element, el = () => element, saveSet = () => true, toast = () =>
 let conv = null, rec = null, cur = null, job = null, count = 0; const fid = () => 'b' + Date.now().toString(36) + (count++).toString(36) + 'phone';
 const TNAME = Object.assign(${names}, { kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', mr: 'Marathi' }), isIndian = () => false, mine = () => set.own || 'en';
 const crypto = { getRandomValues: a => { a[0] = Math.random() * 4294967296; return a; } }, navigator = { language: 'en-US' };
-const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} }, Alert = { order: () => null }, Me = { order: () => null, blocks: () => false }, People = { order: () => null }, Home = { order: () => null };
+const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '', can: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} }, Alert = { order: () => null }, Me = { learning: false, order: () => null, blocks: () => false }, People = { order: () => null }, Home = { order: () => null };
 ${read('interpret.js')}
 ${read('bills.js')}
 ${read('morning.js')}
 ${read('dates.js')}
 ${read('handy.js')}
+${read('follow.js')}
 ${more}
 // What the app calls. Everything goes in and out as text.
 const keep = ['tasks', 'notes', 'bills', 'spent', 'call', 'theme'], start = s => { Object.assign(set, { tasks: [], notes: [], bills: [], spent: [], call: undefined, theme: '' }, JSON.parse(s)); }, end = r => JSON.stringify({ r: r || '', set: Object.fromEntries(keep.map(k => [k, set[k] ?? null])) });

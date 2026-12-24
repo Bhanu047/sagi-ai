@@ -89,7 +89,7 @@ final class Brain: @unchecked Sendable {
       llama_sampler_chain_add(chain, llama_sampler_init_top_k(20)); llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.8, 1)); llama_sampler_chain_add(chain, llama_sampler_init_temp(0.5)); llama_sampler_chain_add(chain, llama_sampler_init_dist(UInt32.random(in: 1...UInt32.max)))
       var out = "", bytes: [UInt8] = [], buf = [CChar](repeating: 0, count: 256)
       for step in 0..<min(most, Int(Self.window) - all.count - 8) {
-        if step % 32 == 31, out.count > 240, out.dropLast(90).range(of: out.suffix(90)) != nil { break } // it says the same again and again
+        if step % 32 == 31, out.count > 240, out.dropLast(90).range(of: out.suffix(90)) != nil || Tongue.stuck(out) != nil { break } // it says the same again and again
         self.hold(); if self.stopNow { break }
         let t = llama_sampler_sample(chain, ctx, -1); if llama_vocab_is_eog(vocab, t) { break }
         if spoke == nil { spoke = Date() }; made += 1

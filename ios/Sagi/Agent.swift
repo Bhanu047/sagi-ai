@@ -165,7 +165,7 @@ import Foundation
       rest += "<|im_start|>assistant\n<think>\n\n</think>\n\n"; var part = "", before = did, last = Date.distantPast
       let out = try await brain.answer(system: head, rest: rest) { p in Task { @MainActor in part += p; if Date().timeIntervalSince(last) < 0.08 { return }; last = Date(); let v = part.components(separatedBy: "<tool_call>")[0]; show(Tongue.neat(v, want), before.joined(separator: "\n")) } }
       guard round < 3, let c = Self.call(out) else {
-        text = Tongue.ending(Tongue.neat(out.components(separatedBy: "<tool_call>")[0], want).trimmingCharacters(in: .whitespacesAndNewlines))
+        let whole = Tongue.stuck(out) ?? out; text = Tongue.ending(Tongue.neat(whole.components(separatedBy: "<tool_call>")[0], want).trimmingCharacters(in: .whitespacesAndNewlines))
         // Qwen sometimes says that it saved something without doing it. Ask once more; if it still did nothing, tell the truth.
         if !acted, Self.claims(text), !store.todos.contains(where: { text.localizedCaseInsensitiveContains($0.text) }) { if !warned, round < 3 { warned = true; show("", (did + ["One moment..."]).joined(separator: "\n")); rest += out + "<|im_end|>\n<|im_start|>user\n(From the Sagi app, not from the owner) Nothing was saved, because you did not call a tool. If the owner asked for that, call the tool now. If not, answer again without saying that you saved something.<|im_end|>\n"; continue }
           text = "I did not save that. Please say it like this: \"Remind me tomorrow at 9 to call the bank.\"" }

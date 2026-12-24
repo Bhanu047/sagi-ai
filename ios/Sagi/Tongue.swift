@@ -16,6 +16,20 @@ enum Tongue {
   /// The full code that the iPhone uses for listening: the owner's own kind of English or Spanish first.
   static func code(_ l: String, _ mine: [String]) -> String { mine.first { $0.hasPrefix(l + "-") } ?? ["en": "en-US", "es": "es-MX", "pt": "pt-BR", "zh": "zh-CN", "fr": "fr-FR", "ar": "ar-SA"][l] ?? all.first { $0.0.hasPrefix(l + "-") }?.0 ?? l }
   static func name(_ l: String) -> String { Locale(identifier: "en_US").localizedString(forLanguageCode: l) ?? l }
+  /// The small AI in the phone writes nonsense in these languages. Then Sagi says so, instead of answering. Hindi is good enough.
+  static func cannot(_ l: String?) -> String? {
+    guard let l, l != "hi", indian(l) else { return nil }
+    return (l == "te" ? "నా ఫోన్‌లో ఉన్న చిన్న AI కి తెలుగు సరిగ్గా రాదు. మీ కంప్యూటర్‌లో Sagi ఆన్ చేయండి, అప్పుడు నేను తెలుగులో బాగా మాట్లాడతాను.\n\n" : "") + "For " + name(l) + " I need Sagi on your computer. The small AI in the phone makes too many mistakes in it. Turn the computer on, and ask again."
+  }
+  /// The same sentence three times: the AI is stuck. Everything from the second one on goes away.
+  static func stuck(_ t: String) -> String? {
+    var n: [String: Int] = [:], end: [String: String.Index] = [:], cut: String.Index? = nil
+    t.enumerateSubstrings(in: t.startIndex..., options: .bySentences) { s, r, _, stop in
+      let k = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines); guard k.count > 14 else { return }
+      n[k, default: 0] += 1; if n[k] == 1 { end[k] = r.upperBound }; if n[k] == 3 { cut = end[k]; stop = true }
+    }
+    return cut.map { String(t[..<$0]).trimmingCharacters(in: .whitespacesAndNewlines) }
+  }
   static func indian(_ l: String?) -> Bool { ["te", "hi", "ta", "kn", "ml", "bn", "gu", "pa", "mr"].contains(l ?? "") }
 
   /// The language that the owner asks for by name: "speak in Kannada", "Tamil lo cheppu". Nil when they ask for none.

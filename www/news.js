@@ -2,7 +2,8 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
-    [242, ['"Close Chrome", "Minimize Word" and "How much space is left?"', 'When Sagi cannot do something, she says so at once and shows you where to do it']],
+    [243, ['"Check my email every weekday at 6 pm" and other daily jobs are saved exactly, and you only say Yes', 'Sagi asks back less: she looks up by herself what she can find out', 'A typed "yes" is never lost any more because a window opened late', '"What do I need to buy?", "What alarms do I have?" and "When is my next meeting?" show only that']],
+    [242, ['Follow-up sentences: "Make it 10", "Cancel it", "and eggs too", "and in London?", "plus 10". Sagi knows what you mean', '"In their time" and "in Australia and UK": every meeting in the clock of the other side', '"What is new?" and "What can you do?" are answered properly again', '172 everyday sentences are now tested before every version', 'More exact answers: "half of 90", "20 percent off 80", "how many days since July 4", "what week is it"', '"Close Chrome", "Minimize Word" and "How much space is left?"', 'When Sagi cannot do something, she says so at once and shows you where to do it']],
     [241, ['The version numbers start fresh: this one is 1.10']],
     [240, ['Interview and meeting times are exact in every time zone: "When are my interviews, in IST?" The AI no longer works out times', 'Interviews that are called "Initial Call" or "Screening" are found too, and one that is saved twice counts once', '"What is 8 AM EST in IST?" is answered at once', 'Birthdays: "Mom\'s birthday is on March 5". Sagi reminds you every year', 'Exact answers at once: "5 miles in km", "100 dollars in rupees", "time difference between India and New York", "flip a coin", "battery level"', '"What do I have tomorrow?" and "Am I free on Friday?" come straight from your calendar', 'The translator is more careful, and shows what the other person heard', '"Remove milk from my list" takes out only the milk']],
     [239, ['Remove spending: "Remove the 40 dollars for food", "Clear my spending", or press Remove. "Undo" brings it back', 'When something failed, Sagi says so']],
@@ -34,10 +35,12 @@ const News = (() => {
     [212, ['Sagi reads websites by herself', 'Code with colors, Copy, Save and Run']],
     [211, ['Speak any language, Sagi finds out which one it is', '"Set a reminder in one minute" makes a real reminder']]
   ];
-  const upTo = () => +More.mine().replace('.', '') || LIST[0][0], since = v => LIST.filter(([n]) => n > v && n <= upTo());
+  const upTo = () => More.release() || LIST[0][0], since = v => LIST.filter(([n]) => n > v && n <= upTo());
   const all = l => l.flatMap(([, t]) => t);
   // The answer to "What is new?"
   function words() { const l = LIST.filter(([n]) => n <= upTo()).slice(0, 3); return 'I am version ' + More.mine() + '. This is new:\n\n' + all(l).slice(0, 6).map(t => '- ' + t).join('\n'); }
+  // The answer to "What can you do?"
+  const can = () => 'This is what I can do. Just say it, in any language:\n\n' + ['**Your day:** "Good morning Sagi", "When are my interviews, in IST?", "Call me every morning at 8"', '**Reminders:** "Remind me every day at 8 to take my vitamins", alarms, timers, shopping list, birthdays', '**Money:** "My rent is 1,450 dollars on the 1st", "I spent 40 dollars on food", "100 dollars in rupees"', '**Email and messages:** read, write and send with your Yes, "Text Mom that I am late"', '**Computer:** open and close programs, volume, brightness, screenshots, find and read files', '**Languages:** "Translate between English and Telugu" for two people', '**Music and pictures:** "Play Telugu songs", "Show me pictures of tigers"', '**Questions:** weather, news, sums, time zones, writing help, job search and practice interviews', '**Private:** "Learn my voice", so that only you open email and files by voice'].map(x => '- ' + x).join('\n') + '\n\nI ask you before I send or delete anything.';
   function show(title, body, go, done) { const d = $('hi'); $('hiT').textContent = title; $('hiB').replaceChildren(...body); const b = $('hiGo'); b.textContent = go; b.onclick = () => { if (done() !== false) d.close(); }; d.showModal(); b.focus(); }
   const rows = l => { const u = el('ul'); for (const t of l) { const i = el('li'); i.append(icon('tick'), el('span', '', t)); u.append(i); } return u; };
   function first() {
@@ -47,11 +50,14 @@ const News = (() => {
       if (n.value.trim()) set.name = n.value.trim(); if (t.value.trim()) set.town = t.value.trim(); set.hi = true; set.news = upTo(); saveSet(); $('town').value = set.town || ''; draw(); });
     n.focus();
   }
+  // A window that opens while the owner already types would take the keyboard away: a typed "yes" went nowhere.
+  const busy = () => !!(job || Act.asking || $('box').value.trim() || cur?.m?.length && Date.now() - cur.t < 9e4);
   function begin() {
     if (!More.mine()) return; const old = chats().length > 0 || !!set.name;
-    if (!set.hi && !old) return first(); if (!set.hi) { set.hi = true; set.news ??= upTo() - 4; saveSet(); }
+    if (!set.hi && !old) return busy() ? void setTimeout(begin, 8000) : first(); if (!set.hi) { set.hi = true; set.news ??= upTo() - 4; saveSet(); }
     const l = since(set.news || upTo()); if (!l.length || conv || document.querySelector('dialog[open]')) return; set.news = upTo(); saveSet();
+    if (busy()) return toast('Sagi is now version ' + More.mine() + '. Ask "What is new?" to see it.');
     show('New in Sagi ' + More.mine(), [rows(all(l).slice(0, 6))], 'Good', () => {});
   }
-  return { begin, words, LIST };
+  return { begin, words, can, LIST };
 })();

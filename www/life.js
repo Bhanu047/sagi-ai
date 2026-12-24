@@ -36,14 +36,14 @@ const Life = (() => {
         if (a.again && Dates.last) { const k = Dates.last; return { quiet: true, doing: 'One moment...', done: '', run: async () => { k.zone = a.zone || k.zone; k.t = Date.now(); return Dates.answer(k.l, k.zone, k.what, k.when); } }; }
         if (!hasCal) throw Object.assign(Error('No calendar is connected yet. Press Calendar on the left and connect it.'), { setup: 'cal' }); const [from, to, when] = Dates.span1(a.text);
         // The owner asked for exactly this, in their own words, so it needs no extra Yes.
-        return { quiet: true, doing: 'Looking in your calendar...', done: 'Looked in your calendar', run: async (_, sig) => { const l = Cal.between(await events(sig), Math.max(+from, Date.now() - 36e5), +to).filter(e => a.what === 'meeting' ? !e.day : Dates.match(e, a.what)); Dates.keep({ l, zone: a.zone, what: a.what, when, t: Date.now() }); return Dates.answer(l, a.zone, a.what, when); } };
+        return { quiet: true, doing: 'Looking in your calendar...', done: 'Looked in your calendar', run: async (_, sig) => { const l = Cal.between(await events(sig), Math.max(+from, Date.now() - 36e5), +to).filter(e => a.what === 'meeting' ? !e.day : Dates.match(e, a.what)); Dates.keep({ l, zone: a.zone, what: a.what, when, t: Date.now() }); return Dates.answer(l, a.zone, a.what, when, a.first); } };
       }
     },
     weather_now: {
       hidden: true, about: '', args: {},
       async plan(a) {
         const p = String(a.place || set.town || '').trim(); if (!p) throw Error('I do not know your town yet. Say "I live in Dallas, Texas", or ask "What is the weather in Dallas?"');
-        return { quiet: true, doing: 'Checking the weather...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : Error('I could not find the weather for "' + p + '".'); }), l = r.text.split('\n'), k = a.day === 'tomorrow' ? 3 : 2, place = l[0].replace(/^Weather for /, '').split(', ').slice(0, 2).join(', '), day = (l[k] || '').replace(/^[^:]*: ?/, ''); return a.day === 'tomorrow' ? place + ' tomorrow: ' + day + '.' : place + ' now: ' + l[1].replace(/^Now: /, '') + '. Today: ' + day + '.'; } };
+        return { quiet: true, doing: 'Checking the weather...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : e instanceof TypeError ? Error('I cannot reach the internet for the weather. Check your internet connection.') : Error('I could not find the weather for "' + p + '".'); }), l = r.text.split('\n'), k = a.day === 'tomorrow' ? 3 : 2, place = l[0].replace(/^Weather for /, '').split(', ').slice(0, 2).join(', '), day = (l[k] || '').replace(/^[^:]*: ?/, ''); return a.day === 'tomorrow' ? place + ' tomorrow: ' + day + '.' : place + ' now: ' + l[1].replace(/^Now: /, '') + '. Today: ' + day + '.'; } };
       }
     },
     add_reminder: {

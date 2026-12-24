@@ -1,0 +1,167 @@
+# Whole conversations, the way people really talk. "sentence => what the answer must contain". AI = goes to the AI. A # line starts a new one.
+# reminder
+remind me to call the bank => no time yet
+tomorrow at 10 => tomorrow at 10 AM
+change it to 11 => tomorrow at 11 AM
+actually make it 5 pm => tomorrow at 5 PM
+cancel it => I cancelled "Call the bank"
+undo => It is back
+what reminders do i have => Call the bank
+# reminder by name
+remind me tomorrow at 9 to call mom => tomorrow at 9 AM
+move the mom reminder to 5 pm => tomorrow at 5 PM
+no => What should I change
+delete that => I cancelled "Call mom"
+# alarm
+wake me up at 7 => at 7 AM
+make it 7:30 => at 7:30 AM
+cancel that alarm => cancelled
+# timer
+set a timer for 20 minutes => Timer set
+add 5 more minutes => 25 minutes
+cancel it => cancelled the timer
+# list
+add milk to my list => Milk
+and eggs => Eggs
+also bread => Bread
+remove the last one => removed bread
+i bought milk => took off
+read my list => Eggs
+# bills
+my rent is 1450 => On which day
+on the 1st => $1,450, every month on the 1st
+change my rent to 1500 => $1,500
+i paid it => Rent is paid
+when is it due next => $1,500, is due
+delete it => removed rent
+# spending
+i spent 40 on groceries => $40 for groceries
+no it was 45 => Today you spent $45.
+how much this month => $45 this month
+and last month => last month
+rmove the You spent $45 this month. => removed $45
+undo => $45 is back
+# birthday
+my wife's birthday is june 12 => June 12
+how many days until then => days, on June 12
+# weather
+whats the weather => DO weather_now
+and tomorrow => tomorrow
+what about in hyderabad => hyderabad
+# clock
+what time is it in india => In India it is
+and in london => In London it is
+# sums
+what is 25 times 4 => 100.
+plus 10 => 110.
+divided by 2 => 55.
+5 miles in km => 8.047
+and 10 miles => 16.09
+# people
+raj's number is +91 98480 22338 => +919848022338
+text him i am late => I am late
+call him => DO call_person
+# a new subject ends the old one
+remind me tomorrow at 9 to call mom => tomorrow at 9 AM
+tell me a joke => AI
+who wrote hamlet => AI
+cancel it => AI
+# nothing before it
+no => AI
+cancel it => AI
+make it 5 => AI
+and eggs => AI
+# Ordinary sentences right after an order: they belong to the AI.
+# x
+remind me tomorrow at 9 to call mom => 
+make it shorter => AI
+# x
+remind me tomorrow at 9 to call mom => 
+remove the last sentence => AI
+# x
+remind me tomorrow at 9 to call mom => 
+make it sound better => AI
+# x
+remind me tomorrow at 9 to call mom => 
+at what age can i drive => AI
+# x
+remind me tomorrow at 9 to call mom => 
+on what date did ww2 end => AI
+# x
+remind me tomorrow at 9 to call mom => 
+10 tips for sleep => AI
+# x
+remind me tomorrow at 9 to call mom => 
+to be honest i am tired => AI
+# x
+remind me tomorrow at 9 to call mom => 
+delete my last email => AI
+# x
+add milk to my list => 
+and what about you => AI
+# x
+add milk to my list => 
+also tell me a joke => AI
+# x
+add milk to my list => 
+and then we went home => AI
+# x
+add milk to my list => 
+thanks => AI
+# x
+add milk to my list => 
+and that is it => AI
+# x
+my rent is 1450 dollars on the 1st => 
+make it rhyme => AI
+# x
+my rent is 1450 dollars on the 1st => 
+delete my chat => AI
+# x
+my rent is 1450 dollars on the 1st => 
+it is a nice house => AI
+# x
+i spent 40 dollars on food => 
+it was delicious => AI
+# x
+i spent 40 dollars on food => 
+it was 5 stars => AI
+# x
+what time is it in india => 
+what about you => AI
+# x
+what time is it in india => 
+what about the weather => AI
+# x
+weather in dallas => 
+what about you => AI
+# x
+25 times 4 => 
+plus size clothes => AI
+# x
+5 miles in km => 
+what about 2 of them => AI
+# x
+raj's number is +91 98480 22338 => 
+call him an ambulance => AI
+# two of them: ask, do not guess
+remind me tomorrow at 9 to call the dentist => tomorrow at 9
+remind me tomorrow at 10 to pay rent => tomorrow at 10
+cancel the reminder => Which one should I cancel
+the first one => I cancelled "Call the dentist"
+# lists are not mixed
+remind me tomorrow at 9 to call the bank => tomorrow at 9
+wake me up at 6 tomorrow => 6 AM
+add eggs to the shopping list => Eggs
+what do i need to buy => Eggs
+how many reminders do i have => You have 2 reminders
+what alarms do i have => You have one alarm
+do i have any timers => You have no timers now
+# who made you, in Indian languages
+నిన్ను చేసింది ఎవరు? => భాను వేజండ్ల
+నిన్ను ఎవరు చేశారు? => భాను వేజండ్ల
+నిన్ను ఎవరు తయారు చేశారు => భాను వేజండ్ల
+तुम्हें किसने बनाया? => Bhanu Vejendla
+आपको किसने बनाया है => Bhanu Vejendla
+உன்னை யார் உருவாக்கினார்கள்? => Bhanu Vejendla
+ನಿನ್ನನ್ನು ಯಾರು ಮಾಡಿದರು? => Bhanu Vejendla

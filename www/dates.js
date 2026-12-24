@@ -11,20 +11,37 @@ const Dates = (() => {
     if (m = new RegExp('\\b(?:in|to|as|of|the|by|for|with|at) (' + Object.keys(ABBR).join('|') + ')\\b(?! (?:first|last|next))').exec(t) || new RegExp('\\b(ist|est|edt|cst|cdt|mst|pst|pdt|gmt|utc|cet|aest|aedt|jst|sgt)\\b').exec(t) || new RegExp('\\b(eastern|central|mountain|pacific) (?:standard )?time\\b').exec(t)) return ABBR[m[1]];
     if (m = /\b(?:in|to|for) (?:the )?([\p{L} ]{2,20}?) time\b/u.exec(t)) return More.zone(m[1]) || ''; if (/\b(?:my|local|our) time\b/.test(t)) return mine(); return '';
   }
+  // Countries, for "in Australia and UK". A country with many clocks gets the one of its biggest city, and the answer names it.
+  const LAND = { australia: 'Australia/Sydney', aus: 'Australia/Sydney', sydney: 'Australia/Sydney', uk: 'Europe/London', england: 'Europe/London', britain: 'Europe/London', london: 'Europe/London', india: 'Asia/Kolkata', usa: 'America/New_York', us: 'America/New_York', america: 'America/New_York', canada: 'America/Toronto', germany: 'Europe/Berlin', france: 'Europe/Paris', ireland: 'Europe/Dublin', netherlands: 'Europe/Amsterdam', singapore: 'Asia/Singapore', dubai: 'Asia/Dubai', uae: 'Asia/Dubai', japan: 'Asia/Tokyo', china: 'Asia/Shanghai', 'new zealand': 'Pacific/Auckland', brazil: 'America/Sao_Paulo', poland: 'Europe/Warsaw', spain: 'Europe/Madrid', italy: 'Europe/Rome', sweden: 'Europe/Stockholm', switzerland: 'Europe/Zurich' };
+  // All zones in the words, in their order. "their" means: the zone of each meeting itself.
+  function zones(text) {
+    const t = ' ' + text.toLowerCase().replace(/[?.!,&\/]/g, ' ').replace(/\s+/g, ' ') + ' ', o = [], add = (at, z) => { if (z && !o.some(x => same(x[1], z))) o.push([at, z]); };
+    if (/\bin (?:the )?(?:there|their|theirs|his|her|company'?s?|local)\b(?: own| local)? ?(?:times?|timings?|time ?zones?|country|countries|side|place)\b|\b(?:their|there|his|her|company'?s?) (?:own |local )?(?:timings?|time ?zones?|local times?|country time)\b/.test(t)) return ['their'];
+    for (const [k, z] of Object.entries(LAND)) { const m = new RegExp('(?:\\b(?:in|to|for|and|dn|nd|adn|or|also|as|of) (?:the )?)' + k + '\\b|\\b' + k + '(?:n|ian)? (?:standard )?(?:times?|timings?)\\b').exec(t); if (m && !(k === 'us' && !/\bin (?:the )?us\b|\bus time/.test(t))) add(m.index, z); }
+    for (const k in ABBR) { const m = new RegExp('\\b(?:in|to|and|dn|or|as|of|the|for|with) ' + k + '\\b|\\b' + k + ' (?:standard )?(?:times?|timings?)\\b').exec(t); if (m && !/^(?:et|pt)$/.test(k)) add(m.index, ABBR[k]); }
+    const one = zoneOf(text); if (!o.length && one) return [one]; return o.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }
+  // The zone that a meeting was made in. Many systems save UTC, and then its words tell: "UK", "13:00 GMT", "AU".
+  function home(e) { if (e.tz && e.tz !== 'UTC') return e.tz; const s = ' ' + e.title + ' ' + e.place + ' ' + (e.note || '') + ' '; return /\bGMT\b|\bBST\b|\bUK\b|\bLondon\b/.test(s) ? 'Europe/London' : /\bAE[SD]T\b|\bAU\b|\bSydney\b|\bAustralia\b/.test(s) ? 'Australia/Sydney' : /\bIST\b|\bIndia\b/.test(s) ? 'Asia/Kolkata' : /\bCES?T\b/.test(s) ? 'Europe/Berlin' : /\bC[SD]T\b/.test(s) ? 'America/Chicago' : /\bP[SD]T\b/.test(s) ? 'America/Los_Angeles' : /\bE[SD]T\b/.test(s) ? 'America/New_York' : ''; }
   const f = (d, z, o) => new Date(d).toLocaleString('en-US', { timeZone: z, ...o }), day = (d, z) => f(d, z, { weekday: 'long', month: 'long', day: 'numeric', ...(f(d, z, { year: 'numeric' }) !== f(Date.now(), z, { year: 'numeric' }) ? { year: 'numeric' } : {}) }), clock = (d, z) => f(d, z, { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
   const span = (e, z) => day(e.start, z) + (e.day ? ', all day' : ', ' + clock(e.start, z) + (e.end > e.start ? ' to ' + clock(e.end, z) : ''));
   // One entry in the zone that was asked for, and in the time of this computer.
-  const both = (e, z, here = mine()) => e.day ? span(e, here) : same(z, here) ? span(e, here) + ', ' + label(here) : span(e, z) + ', ' + label(z) + '\n   That is ' + span(e, here) + ', ' + label(here);
+  const both = (e, z, here = mine()) => {
+    if (e.day) return span(e, here); let l = (Array.isArray(z) ? z : [z]).flatMap(x => x === 'their' ? home(e) || [] : x || []); l = l.filter((x, i) => l.findIndex(y => same(x, y)) === i); const own = z?.[0] === 'their' && !l.length;
+    const rest = l.filter(x => !same(x, here)); return rest.map((x, i) => (i ? '   ' : '') + span(e, x) + ', ' + label(x)).join('\n') + (rest.length ? '\n   That is ' : '') + span(e, here) + ', ' + label(here) + (own ? '\n   Your calendar does not say which time zone they use.' : '');
+  };
+  const both1 = (e, z, here = mine()) => e.day ? span(e, here) : same(z, here) ? span(e, here) + ', ' + label(here) : span(e, z) + ', ' + label(z) + '\n   That is ' + span(e, here) + ', ' + label(here);
   // For the AI: every line already has its time zone, and the other zone when one was asked for.
-  function lines(list, z = '') { const here = mine(); z ||= here; return 'All times below are finished. Do not convert them and do not change the name of the time zone. Say the zone with every time.\n' + list.map(e => '- ' + e.title + (e.place ? ' (' + e.place.slice(0, 80) + ')' : '') + ': ' + both(e, z, here).replace('\n   That is ', ' = ')).join('\n'); }
+  function lines(list, z = '') { const here = mine(); z ||= here; return 'All times below are finished. Do not convert them and do not change the name of the time zone. Say the zone with every time.\n' + list.map(e => '- ' + e.title + (e.place ? ' (' + e.place.slice(0, 80) + ')' : '') + ': ' + both1(e, z, here).replace('\n   That is ', ' = ')).join('\n'); }
   const TALK = /\binterv\w*|\b(?:initial|intro\w*|first|final|recruiter|screening|phone|video|hr|hiring|discovery|technical) (?:call|round|screen\w*|chat|discussion)\b|\bscreening\b|\brecruit\w*|\bassessment\b/i, CALL = /\bcalls?\b/i;
   // The words a person uses find entries with other words: an interview can be called "Initial Call".
   function match(e, words) { if (words === 'all') return true; const s = e.title + ' ' + e.place; if (!words) return true; const w = words.toLowerCase(); if (/interv/.test(w)) return TALK.test(s) || CALL.test(e.title); if (/\bcalls?\b/.test(w)) return CALL.test(s) || TALK.test(s) || /zoom|teams|meet|webex/i.test(s); return w.split(/\s+/).filter(x => x.length > 1).some(x => s.toLowerCase().includes(x.replace(/s$/, ''))); }
   const refs = e => ((e.title + ' ' + (e.note || '')).match(/\b(?:ref(?:erence)?|job|id|req)\b[ .:#]*(?:no\.?|number)?[ .:#]*([A-Z]{0,4}-?\d{3,10})\b/gi) || []).map(x => x.match(/[A-Z]{0,4}-?\d+$/i)[0]);
   // Two entries at the same moment are often one meeting that was saved twice.
   function group(l) { const o = []; for (const e of l) { const t = o.find(g => !e.day && +g[0].start === +e.start && +g[0].end === +e.end); t ? t.push(e) : o.push([e]); } return o; }
-  function answer(l, z, what, when) {
+  function answer(l, z, what, when, one1) {
     const here = mine(), g = group(l), one = { interview: 'interview or call', call: 'call', meeting: 'meeting', appointment: 'appointment' }[what] || 'thing in your calendar', many = what === 'interview' ? 'interviews and calls' : what === 'all' ? 'things in your calendar' : one + 's'; z ||= here;
+    if (one1 && g.length) { const w = { interview: 'interview or call' }[what] || one; return 'Your next ' + w + ':\n\n**' + g[0][0].title + '**\n' + both(g[0][0], z, here) + (g.length > 1 ? '\n\nThere ' + (g.length === 2 ? 'is one more' : 'are ' + (g.length - 1) + ' more') + ' after it.' : ''); }
     if (what === 'all' && !g.length) return 'Your calendar is free ' + when + '.'; if (!g.length) return 'I found no ' + many + ' in your calendar ' + when + '. I looked at the names of the entries, so say another word if it has a different name.';
     return 'You have ' + (g.length === 1 ? 'one ' + one : g.length + ' ' + many) + ' ' + when + ':\n\n' + g.slice(0, 15).map((k, i) => { const [e, ...more] = k, r = refs(e), r2 = more.flatMap(refs).find(x => r.includes(x)); return (i + 1) + '. **' + e.title + '**\n   ' + both(e, z, here) + more.map(x => '\n   Also at this same time: ' + x.title + '.' + (r2 ? ' It has the same number, ' + r2 + ', so it is probably the same one, saved twice.' : ' Is it the same one, saved twice?')).join(''); }).join('\n\n');
   }
@@ -42,14 +59,14 @@ const Dates = (() => {
   }
   let last = null; // the entries of the last answer, for "tell me in IST"
   function parse(text) {
-    const t = text.toLowerCase().replace(/\bcal[ae]n[dt][ae]rs?\b/g, 'calendar').replace(/\binterv\w*/g, x => /(?:er|ed|ing)$/.test(x) && !/ie?s$/.test(x) ? x : 'interview').replace(/\btiu?em?s?\b|\btmie\b/g, 'time').replace(/\s+/g, ' ').trim(); if (t.length > 220) return null; const z = zoneOf(text);
+    const t = text.toLowerCase().replace(/\bcal[ae]n[dt][ae]rs?\b/g, 'calendar').replace(/\binterv\w*/g, x => /(?:er|ed|ing)$/.test(x) && !/ie?s$/.test(x) ? x : 'interview').replace(/\btiu?em?s?\b|\btmie\b/g, 'time').replace(/\s+/g, ' ').trim(); if (t.length > 220) return null; const zs = zones(text), z = zs.length > 1 || zs[0] === 'their' ? zs : zs[0] || '';
     if (!/\b(?:add|put|create|cancel|delete|move|remind|interview|meetings?|calls?|appointments?)\b/.test(t) && /^(?:(?:hey|ok|please|sagi|so|and) )*(?:what(?:'s| is| do i have| have i got| else is)?|show(?: me)?|check|read|tell me|do i have|am i|is my)\b/.test(t) && (/\b(?:my|the) (?:calendar|schedule|agenda)\b/.test(t) || /^(?:what do i have|do i have (?:anything|something|plans)|am i (?:free|busy))(?: planned)? (?:on |for |this |next )?(?:the )?(?:today|tomorrow|weekend|week|month|\w+day)$/.test(t.replace(/\?+$/, '')))) return { what: 'all', text: t.replace(/\?+$/, ''), zone: z };
     const about = /\binterview\b/.test(t) ? 'interview' : /\bmeetings?\b/.test(t) ? 'meeting' : /\bappointments?\b/.test(t) ? 'appointment' : /\bcalls?\b/.test(t) ? 'call' : '';
     if (/\b(?:add|create|schedule|book|set up|make|cancel|delete|move|remind|prepare|practice|questions?|tips?|email|mail|write|draft|wear|answer|notes?|pass|crack|ace|tell me about|went|was|were|did)\b|^how (?!many)|\bwhy\b|\bwhat (?:is|are) (?:an? )?(?:interview|meeting|appointment|call)s?$/.test(t)) return null;
     const fresh = last && Date.now() - last.t < 9e5;
     if (fresh && (z && t.split(' ').length < 14 || /\b(?:their|there|them|both|each|these|those|it)\b/.test(t) && /\b(?:time|date|when)\b/.test(t) && t.split(' ').length < 16) && (!about || last.what === about)) return { again: true, zone: z || last.zone };
     if (!about || !(/\bcalendar\b/.test(t) || /\bmy\b|\bi (?:have|got)\b|\bdo i\b|\bhave i\b/.test(t)) || !/\b(?:when|what|which|how many|check|show|list|tell|give|read|find|do i|have i|any|date|time|is there|are there|look)\b/.test(t) && !/\bcalendar\b/.test(t)) return null;
-    if (about === 'call' && !/\bcalendar\b|\bi have\b|\bnext\b|\bupcoming\b|\bschedul/.test(t)) return null; return { what: about, text: t, zone: z || (fresh ? last.zone : '') };
+    if (about === 'call' && !/\bcalendar\b|\bi have\b|\bnext\b|\bupcoming\b|\bschedul/.test(t)) return null; return { what: about, text: t, zone: z || (fresh ? last.zone : ''), ...(/\b(?:my|the) next (?:interview|meeting|call|appointment)\b(?!s)/.test(t) && !/\bhow many\b/.test(t) ? { first: true } : {}) };
   }
   // "What is 8 AM EST in IST?", "Convert 3:30 pm to India time": sums that an AI often gets wrong.
   function convert(text, now = new Date()) {
