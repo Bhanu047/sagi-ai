@@ -20,6 +20,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -455,6 +456,14 @@ func act(op string, body []byte) ([]byte, error) {
 		return tree(p)
 	case "control":
 		return power(a.Kind, a.Count)
+	case "window":
+		return window(a.Name, a.Kind)
+	case "space":
+		var s syscall.Statfs_t
+		if err := syscall.Statfs(sub(""), &s); err != nil {
+			return nil, errors.New("The free space could not be read.")
+		}
+		return json.Marshal(map[string]any{"free": s.Bavail * uint64(s.Bsize), "all": s.Blocks * uint64(s.Bsize)})
 	case "type":
 		return typeText(a.Words, a.Name, a.Kind)
 	case "target":
