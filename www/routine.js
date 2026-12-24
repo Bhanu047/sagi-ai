@@ -4,11 +4,11 @@
 const Routine = (() => {
   const { str, need } = Act.kit;
   const READY = {
-    movie: ['set brightness to 40', 'set volume to 60', 'dark mode'],
-    work: ['set brightness to 80', 'set volume to 30', 'light mode'],
+    movie: ['set brightness to 40', 'set volume to 60'],
+    work: ['set brightness to 80', 'set volume to 30'],
     study: ['set volume to 20', 'set a timer for 25 minutes'],
     gaming: ['set brightness to 100', 'set volume to 70'],
-    sleep: ['set brightness to 10', 'set volume to 10', 'dark mode']
+    sleep: ['set brightness to 10', 'set volume to 10']
   };
   const all = () => ({ ...READY, ...(set.routines || {}) }), names = () => Object.keys(all()).filter(k => all()[k]?.length);
   const key = s => String(s || '').toLowerCase().replace(/^(?:the|my|a|an) /, '').replace(/ (?:mode|routine|time)$/, '').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').trim().slice(0, 40);
@@ -27,7 +27,7 @@ const Routine = (() => {
     about: 'Start, make, change or delete a routine ("movie mode", "work mode"): several small things at once. Ready ones: movie, work, study, gaming, sleep.',
     args: { action: { type: 'string', enum: ['start', 'save', 'delete', 'list'] }, name: str('For example movie'), steps: { type: 'array', items: { type: 'string' }, description: 'For save: short English orders, like "set volume to 60" or "open Spotify"' } }, must: ['action'],
     async plan(a, x) {
-      if (a.action === 'list') return { quiet: true, doing: 'One moment...', done: 'Your routines', run: async () => list() };
+      if (a.action === 'list') return { quiet: true, doing: 'One moment...', done: '', run: async () => list() };
       const n = key(need(a.name, 'name')), l = all()[n];
       if (a.action === 'delete') { if (!l) throw Error('There is no routine called ' + n + '.'); return { quiet: true, doing: 'One moment...', done: 'Removed ' + n + ' mode', run: async () => { save(n, []); return 'Okay. ' + n.replace(/^./u, c => c.toUpperCase()) + ' mode is gone.'; } }; }
       if (a.action === 'save') { const s = (Array.isArray(a.steps) ? a.steps : split(String(a.steps || ''))).map(String).filter(Boolean).slice(0, 10); if (!s.length) throw Error('What should happen? Ask the owner.'); return { quiet: true, doing: 'Saving...', done: 'Saved ' + n + ' mode', run: async () => { save(n, s); return 'Saved. Say "' + n + ' mode" and I do this: ' + s.join(', ') + '.'; } }; }

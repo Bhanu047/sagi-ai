@@ -114,19 +114,21 @@ function notesFor(chat,text,way,bg){const k=chat.sent||={},l=[],lst=More.listNot
 const weigh=t=>{t=t||'';const o=(t.match(/[^\x00-\x7f]/g)||[]).length;return(t.length-o)/3.8+o/1.6};
 function room(chat,a){const w=m=>weigh(m.c)+weigh(m.x)+(m.acts||[]).reduce((n,e)=>n+weigh(e.r),0),l=chat.m;let n=0;for(let i=chat.from||0;i<l.length;i++)n+=w(l[i]);if(n<8500)return;let k=l.length-1,s=0;while(k>0&&(s+=w(l[k]))<4000)k--;while(k<l.length-2&&l[k].r!=='user')k++;while(k>0&&l[k].r!=='user')k--;chat.from=k;chat.sent={...chat.sent,talk:undefined,list:undefined,ind:undefined};}
 // How long each step took, for "Why are you slow?"
+const Lag=(()=>{let c=null,last=null;return{start(t){c={end:t,rec:performance.now()}},mark(k){if(c&&!c[k])c[k]=performance.now()},done(){if(!c)return;c.sound=performance.now();if(c.text)last=c;c=null},
+ words(){const x=last;if(!x)return'';const s=(a,b)=>Math.max(0,(b-a)/1000).toFixed(1),mid=x.first&&x.first>x.text?x.first:x.text;return'From the end of your words to my voice: **'+s(x.end,x.sound)+' seconds**.\n\n- Waiting to be sure you finished: '+s(x.end,x.rec)+' s\n- Understanding your words: '+s(x.rec,x.text)+' s\n- Thinking: '+s(x.text,mid)+' s\n- Making the first sentence and its voice: '+s(mid,x.sound)+' s\n\n'}}})();
 const Speed=(()=>{let l=[],gpu=null;
  async function look(m){try{const p=(await(await fetch(API+'/api/ps')).json()).models||[],me=p.find(x=>x.name.replace(/:latest$/,'')===m);if(me?.size)gpu=Math.round((me.size_vram||0)/me.size*100);if(m===INDIAN||l.at(-2)?.m===INDIAN){const both=p.some(x=>x.name.startsWith(INDIAN))&&p.some(x=>x.name.replace(/:latest$/,'')===set.model);if(l.length>1&&l.at(-2).m!==m&&!!set.one===both){set.one=!both;saveSet()}}}catch{}}
  function note(o,m){const s=n=>(n||0)/1e9;l.push({m,load:s(o.load_duration),read:s(o.prompt_eval_duration),n:o.prompt_eval_count||0,write:s(o.eval_duration),w:o.eval_count||0});l=l.slice(-20);look(m)}
  function words(){if(!l.length)return'Ask me something first, then ask again. I measure each answer.';const x=l.at(-1),f=n=>n<10?n.toFixed(1):Math.round(n),w=x.write?x.w/x.write:0;
   const why=x.load>2?'Most of the wait was loading the AI into memory. This happens at the first question, and when the language changes and the memory holds only one AI.':gpu!=null&&gpu<60?'The AI runs mostly on the processor, not on the graphics card. That is the main reason. "Faster answers" in Settings uses a smaller, quicker AI.':x.read>3?'Most of the wait was reading the chat. A new chat is quicker.':w<12?'Writing is slow on this computer. "Faster answers" in Settings uses a smaller, quicker AI.':'The AI itself was quick.';
-  return'My last answer: loading '+f(x.load)+' s, reading '+f(x.read)+' s ('+x.n+' tokens), writing '+f(x.write)+' s ('+f(w)+' tokens each second). '+(gpu==null?'':gpu+'% of the AI is on the graphics card. ')+'AI: '+x.m+'.\n\n'+why}
+  return Lag.words()+'The AI alone: loading '+f(x.load)+' s, reading '+f(x.read)+' s ('+x.n+' tokens), writing '+f(x.write)+' s ('+f(w)+' tokens each second). '+(gpu==null?'':gpu+'% of the AI is on the graphics card. ')+'AI: '+x.m+'.\n\n'+why}
  return{note,words,get list(){return l}}})();
 async function send(text,spoken,bg){
  if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();const aloud=bg?bg.aloud:spoken;let said=0;
  const speakNew=end=>{if(!aloud||j.gone||want&&!again&&!end&&a.c.length<30)return;
   // A long answer is not read to the end in a conversation. The rest is in the window.
   if(conv&&!bg&&said>380&&!/\b(?:everything|full|whole|complete)\b/i.test(text)&&!VERSE.test(text)){if(!short&&a.c.length>said+40){short=true;say({te:'\u0c2e\u0c3f\u0c17\u0c24\u0c3e\u0c26\u0c3f \u0c38\u0c4d\u0c15\u0c4d\u0c30\u0c40\u0c28\u0c4d \u0c2e\u0c40\u0c26 \u0c09\u0c02\u0c26\u0c3f.',hi:'\u092c\u093e\u0915\u0940 \u0938\u094d\u0915\u094d\u0930\u0940\u0928 \u092a\u0930 \u0939\u0948\u0964'}[want]||'The rest is on the screen.')}if(short)said=a.c.length;return}
- const t=a.c.slice(said),k=end?t.length:Math.max(t.lastIndexOf('\n'),...['. ','! ','? ','\u0964 '].map(p=>t.lastIndexOf(p)+1));if(k>0&&(end||k>(said?40:12))&&(a.c.slice(0,said+k).match(/```/g)||[]).length%2===0){say(t.slice(0,k));said+=k}};
+ const t=a.c.slice(said);let k=end?t.length:Math.max(t.lastIndexOf('\n'),...['. ','! ','? ','\u0964 '].map(p=>t.lastIndexOf(p)+1));if(k<=0&&!said&&t.length>70){const q=t.lastIndexOf(', ');if(q>28)k=q+1}if(k>0&&(end||k>(said?40:12))&&(a.c.slice(0,said+k).match(/```/g)||[]).length%2===0){say(t.slice(0,k));said+=k}};
  if(!bg&&!cur)cur={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:text.replace(/\s+/g,' ').slice(0,60),m:[]};
  const chat=bg?bg.chat:cur,a={r:'assistant',c:'',th:'',live:true};
  const order=bg||pend.length||chat.mode?null:Code.order(text),quick=order||(bg&&!bg.local||pend.length&&!bg||chat.mode?null:More.local(text));if(quick){chat.t=Date.now();chat.m.push({r:'user',c:text},{r:'assistant',c:quick,...order?{order:true}:{}});saveChat(chat);if(cur===chat)draw();else list();if(aloud)say(quick);return chat.m.at(-1)}
@@ -145,7 +147,7 @@ async function send(text,spoken,bg){
   for(let round=0;;round++){const calls=[];let part='',raw='';if(!round&&start)calls.push(start);else{let r=await call({think:set.think&&!conv});
   if(!r.ok){let e=(await r.json().catch(()=>({}))).error||'Error '+r.status;if(/think|support tools/i.test(e)){if(/tools/i.test(e))tools=undefined;r=await call(/think/i.test(e)?{}:{think:set.think&&!conv});if(!r.ok)e=(await r.json().catch(()=>({}))).error||'Error '+r.status}if(!r.ok)throw Error(e)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
-  const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);const t=o.message?.content||'';if(t){if(!part&&a.c&&!/\n$/.test(a.c))a.c+='\n\n';const base=a.c.slice(0,a.c.length-part.length);raw+=t;part=clean(raw);if(aloud&&VERSE.test(text))part=unbox(part);if(isIndian(want))part=ownName(oneLetters(oneTongue(part),want),want);if(isIndian(want)&&!strays(part,want))part=onlyOne(part,want);a.c=base+part}calls.push(...(o.message?.tool_calls||[]));a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);if(o.done)Speed.note(o,mind);paint();speakNew();bg?.on?.(a)};
+  const eat=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.error)throw Error(o.error);const t=o.message?.content||'';if(t){Lag.mark('first');if(!part&&a.c&&!/\n$/.test(a.c))a.c+='\n\n';const base=a.c.slice(0,a.c.length-part.length);raw+=t;part=clean(raw);if(aloud&&VERSE.test(text))part=unbox(part);if(isIndian(want))part=ownName(oneLetters(oneTongue(part),want),want);if(isIndian(want)&&!strays(part,want))part=onlyOne(part,want);a.c=base+part}calls.push(...(o.message?.tool_calls||[]));a.th+=o.message?.thinking||'';if(o.eval_count>20)More.pace(o);if(o.done)Speed.note(o,mind);paint();speakNew();bg?.on?.(a)};
   let stray=false;for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array,{stream:!done});const p=buf.split('\n');buf=p.pop();p.forEach(eat);if(want&&!again&&!calls.length&&(part.length>=30||done)&&strays(part,want)){stray=true;rd.cancel().catch(()=>{});break}if(done){eat(buf);break}}
   // The wrong language: once more, without the old answers that pulled the AI into it.
   if(stray){again=1;a.c=a.c.slice(0,a.c.length-part.length);said=0;hush();paint();for(const m of messages)if(m.role==='assistant'&&!m.tool_calls&&strays(m.content||'',want))m.content='(You answered this in another language.)';const q=messages.findLast(m=>m.role==='user');q.content+='\n\nIMPORTANT: The owner uses '+TNAME[want]+' now. Write only '+TNAME[want]+'.';continue}}
@@ -239,7 +241,9 @@ Object.assign(TNAME,{kn:'Kannada',ml:'Malayalam',bn:'Bengali',gu:'Gujarati',pa:'
 const LANGS='telugu|hindi|tamil|english|spanish|french|german|italian|portuguese|kannada|malayalam|bengali|marathi|gujarati|punjabi|urdu|arabic|chinese|japanese|korean|russian';
 const plainEnglish=t=>{const w=t.toLowerCase().match(/[a-z']+/g)||[],n=w.filter(x=>/^(?:the|is|are|was|i|i'm|you|your|what|how|why|when|where|who|which|can|could|will|would|to|a|an|in|my|me|do|does|did|of|and|for|it|this|that|not|have|has|be|with|on|if|so|write|give|show|tell|please|need|want)$/.test(x)).length;return w.length>1&&n>=2&&n/w.length>=.25};
 // Qwen speaks Telugu like a book. Gemma speaks it like a friend, so it answers in Indian languages when the owner has it.
-const INDIAN='gemma4:e4b',isIndian=l=>/^(?:te|hi|ta|kn|ml|bn|gu|pa|mr|or)$/.test(l||''),brain=(l,chat)=>{if(!models.includes(INDIAN))return set.model;if(isIndian(l))return INDIAN;
+// One or two misheard Indian words are no reason to change the AI, when that takes many seconds.
+const weak=chat=>{const t=chat.m.filter(m=>m.r==='user').at(-1)?.c||'';return !asked(t)&&(t.match(/[\u0900-\u0D7F]+/g)||[]).length<3};
+const INDIAN='gemma4:e4b',isIndian=l=>/^(?:te|hi|ta|kn|ml|bn|gu|pa|mr|or)$/.test(l||''),brain=(l,chat)=>{if(!models.includes(INDIAN))return set.model;if(isIndian(l)&&!(set.one&&chat&&chat.ai===set.model&&weak(chat)))return INDIAN;
  // When the memory holds only one AI, changing it takes many seconds. Then a chat in two languages stays with the one that knows both.
  return set.one&&chat?.ai===INDIAN&&chat.m.filter(m=>m.r==='user').slice(-5,-1).some(m=>isIndian(letters(m.c)))?INDIAN:set.model};
 // Some languages share their letters: Urdu and Arabic, Ukrainian and Russian, Marathi and Hindi, Japanese and Chinese.
@@ -298,7 +302,7 @@ function pick(t){const l=letters(t)||(/^(?:te|hi|ta)$/.test(mine())?'en':mine())
  return c&&c.lang.startsWith(l)?c:v.find(x=>x.lang.startsWith(l))}
 // Join very short bits so the speech flows, and keep each piece short enough to start quickly.
 function chunks(t){const out=[];let c='';for(const p of t.match(/[^.!?\n\u0964]+[.!?\n\u0964]*|[.!?\n\u0964]+/g)||[t]){for(let w of p.match(/[\s\S]{1,300}(?:\s|$)|[\s\S]{1,300}/g)||[]){if(c&&(c.length>=30||c.length+w.length>300)){out.push(c);c=''}c+=w.replace(/\s+/g,' ')}}if(/[\p{L}\p{N}]/u.test(c))out.push(c);return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
-async function player(){if(player.on)return;player.on=true;let it;while(it=queue.shift()){try{const b=await it.p;if(it.id===talk&&b){const u=URL.createObjectURL(b);await new Promise((ok,no)=>{snd=new Audio(u);if(conv)$('cvSagi').textContent=it.t;snd.stopNow=ok;snd.onended=ok;snd.onerror=()=>no(Error('sound'));snd.play().catch(no)}).finally(()=>{URL.revokeObjectURL(u);snd=null})}}catch(e){if(it.id===talk){toast('The natural voice did not work: '+e.message);natural=false;const rest=[it,...queue.filter(x=>x.id===talk)];queue=[];player.on=false;return windows(rest.map(x=>x.t).join(' '),rest.at(-1).fin)}}if(it.id===talk)it.fin?.()}player.on=false}
+async function player(){if(player.on)return;player.on=true;let it;while(it=queue.shift()){try{const b=await it.p;if(it.id===talk&&b){const u=URL.createObjectURL(b);await new Promise((ok,no)=>{snd=new Audio(u);if(conv)$('cvSagi').textContent=it.t;snd.stopNow=ok;snd.onended=ok;snd.onplaying=()=>Lag.done();snd.onerror=()=>no(Error('sound'));snd.play().catch(no)}).finally(()=>{URL.revokeObjectURL(u);snd=null})}}catch(e){if(it.id===talk){toast('The natural voice did not work: '+e.message);natural=false;const rest=[it,...queue.filter(x=>x.id===talk)];queue=[];player.on=false;return windows(rest.map(x=>x.t).join(' '),rest.at(-1).fin)}}if(it.id===talk)it.fin?.()}player.on=false}
 function say(t,done){t=plain(t);if(done)after=done;const fin=()=>{if(after===done&&done){after=null;done()}};if(!t)return fin();
  const l=tongue(t);if(isK()&&l!=='x'){const id=talk,cs=chunks(t);if(!cs.length)return fin();cs.forEach((c,i)=>{const it={t:c,id,fin:i===cs.length-1?fin:null};it.p=chain=chain.catch(()=>{}).then(()=>id===talk?tts(c,l):null);it.p.catch(()=>{});queue.push(it)});return void player()}
  windows(t,fin)}
@@ -330,23 +334,28 @@ async function listen(only){
   ctx=new AudioContext();const an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(stream).connect(an);const buf=new Float32Array(2048);
   let floor=1,loud=0,last=0,forced=false;const t0=performance.now();
   me.stop=()=>{if(mr.state==='recording'){forced=true;mr.stop()}};me.cancel=()=>{me.off=true;if(mr.state==='recording')mr.stop()};mr.start();mic('Listening...',true);
+  // What was recorded so far, as text.
+  const understand=async()=>{const a=await ctx.decodeAudioData(await new Blob(bits,{type:mr.mimeType}).arrayBuffer()),oc=new OfflineAudioContext(1,Math.ceil(a.duration*RATE),RATE),src=oc.createBufferSource();src.buffer=a;src.connect(oc.destination);src.start();
+   const f=(await oc.startRendering()).getChannelData(0);let text='';for(const p of pieces(f)){if(p.length<RATE*.3)continue;text+=' '+(await stt(wav(p))).trim()}return text};
+  // Sagi starts to understand in the first short pause, not only when she is sure that the owner has finished. When they go on
+  // talking, that first try is thrown away. After a whole sentence, the wait is shorter.
+  let early=null,sure=0;const ahead=()=>{const me1=early={at:last,p:null};me1.p=new Promise((ok,no)=>{mr.addEventListener('dataavailable',()=>understand().then(ok,no),{once:true});mr.requestData()});me1.p.then(t=>{if(early===me1&&(only?Act.decide?.(t)!=null:t.trim().split(/\s+/).length>=3&&/[.?!\u0964][\s]*$/.test(t)&&!HALF.test(t.trim())))sure=last},()=>{if(early===me1)early=null})};
   tick=setInterval(()=>{an.getFloatTimeDomainData(buf);let e=0;for(const x of buf)e+=x*x;const v=Math.sqrt(e/2048),now=performance.now();floor=Math.min(floor*1.01,Math.max(v,.0005));
-   $('mic').style.setProperty('--lv',Math.min(1,v*9));$('cv').style.setProperty('--lv',Math.min(1,v*9));if(v>Math.max(.006,floor*3)){loud++;last=now;if(loud>2)me.heard=true}
-   if(mr.state==='recording'&&((loud>2&&now-last>(slow?3000:conv?1150:1500))||(loud<=2&&now-t0>(slow?25000:conv?.part?3000:9000))||now-t0>120000))mr.stop()},100);
-  await over;clearInterval(tick);stream.getTracks().forEach(t=>t.stop());
+   $('mic').style.setProperty('--lv',Math.min(1,v*9));$('cv').style.setProperty('--lv',Math.min(1,v*9));if(v>Math.max(.006,floor*3)){loud++;last=now;if(loud>2)me.heard=true}else if(conv&&loud>2&&now-last>400&&now-t0<27000&&early?.at!==last&&mr.state==='recording')ahead();
+   if(mr.state==='recording'&&((loud>2&&now-last>(slow?3000:conv?sure===last?750:1150:1500))||(loud<=2&&now-t0>(slow?25000:conv?.part?3000:9000))||now-t0>120000))mr.stop()},100);
+  await over;clearInterval(tick);Lag.start(last);stream.getTracks().forEach(t=>t.stop());
   if(me.off)return'off';
   if(loud<=2&&conv){if(conv.part&&!only){const t=conv.part;conv.part='';conv.parts=0;$('cvYou').textContent=t;$('cvSagi').textContent='';send(t,true);return'sent'}return'quiet'}
   if(loud<=2&&!forced)throw Error('I did not hear anything. Check your microphone and try again.');
   mic('Writing...');
-  const a=await ctx.decodeAudioData(await new Blob(bits,{type:mr.mimeType}).arrayBuffer());
-  const oc=new OfflineAudioContext(1,Math.ceil(a.duration*RATE),RATE),src=oc.createBufferSource();src.buffer=a;src.connect(oc.destination);src.start();
-  const f=(await oc.startRendering()).getChannelData(0);let text='';
-  for(const p of pieces(f)){if(p.length<RATE*.3)continue;text+=' '+(await stt(wav(p)).catch(e=>{throw Error('Voice did not work: '+e.message)})).trim()}
+  let text=await(early&&early.at===last?early.p:understand()).catch(e=>{throw Error('Voice did not work: '+e.message)});
   text=text.replace(/\[[^\]]*\]|\([^)]*\)/g,'').trim();
   text=text.replace(/\b(sagy|sagee|sahgi|sahgee|sahghee|sargi|sagie)\b/gi,'Sagi').replace(/^((?:hello|hey|hi|ok|okay|namaste)[ ,]+)(saggy|soggy|saki|sagging)\b/i,'$1Sagi');
   if(me.off)return'off';
   if(conv&&(!text||/^(?:en|um+|uh+|hm+|mm+|ah+|oh+|eh+)[.!? ]*$/i.test(text)||(loud<6&&/^(thank you|thanks|thanks for watching|you|bye)[.! ]*$/i.test(text))))return'quiet';
-  if(conv&&Wake.bye(text))text='Bye Sagi';
+  // One short sound in a language that nobody was speaking is noise, or half an English word ("so"), not a question.
+  if(conv&&/^[\u0900-\u0D7F]{1,4}[.!?\u0964]?$/.test(text)&&letters(text)!==set.near){return'quiet'}
+  Lag.mark('text');if(conv&&Wake.bye(text))text='Bye Sagi';
   if(!text)throw Error('I could not understand that. Please try again.');
   if(conv&&!only){if(conv.part){text=conv.part+' '+text.replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase());conv.part=''}if((conv.parts||0)<3&&HALF.test(text)){conv.part=text.replace(/[.,!?\s]+$/,'');conv.parts=(conv.parts||0)+1;$('cvYou').textContent=conv.part+' ...';return'more'}conv.parts=0}
   if(only){if(conv)$('cvYou').textContent=text;const bad=Act.asking?Act.answer(text):null;if(bad&&!conv)toast(bad);return bad?{bad}:'said'}

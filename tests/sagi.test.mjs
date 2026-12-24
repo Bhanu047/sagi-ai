@@ -341,3 +341,8 @@ test('videos and pictures', () => {
   for (const t of ['show me pictures of my dog', 'save the file', 'picture this', 'find photos in my folder']) assert.equal(See.match(t), null, t);
   const long = Array.from({ length: 3000 }, (_, i) => [i * 4, 'these are some words number ' + i]), s = See.script(long); assert.ok(s.text.length <= 16000 && s.part < 50); assert.match(s.text, /^\[0:00\]/); assert.ok(/\[19\d:/.test(s.text.split('\n').at(-1))); assert.equal(See.script(long.slice(0, 20)).part, 100);
 });
+test('pictures are opened by saying it', () => {
+  const S = pics => vm.runInNewContext(read('see.js') + ';See', { Act: { T: {}, kit: { str: x => x } }, cur: { m: [{ pics }] }, More: load().More }), See = S([1, 2, 3]), a = t => { const r = See.match(t, t); return r && r.args.action + (r.args.number || ''); };
+  for (const [t, w] of [['open the first picture', 'open1'], ['show me the second one', 'open2'], ['open picture three', 'open3'], ['let me see the last one', 'open3'], ['show me more pictures', 'more'], ['next set', 'more'], ['save the first one', 'save1']]) assert.equal(a(t), w, t);
+  for (const t of ['next', 'close it', 'open the door', 'show me the first chapter', 'more']) assert.equal(a(t), null, t); assert.equal(S(undefined).match('open the first picture', ''), null);
+});

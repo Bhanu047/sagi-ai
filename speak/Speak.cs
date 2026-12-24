@@ -140,7 +140,8 @@ public static class SagiSpeak {
 
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
   const string EverydayWords = " you he she we they my your the are was do does did can could will would should what how why when where who which this that and or for with from not yes please open close play stop start set show tell give send read write call find search make add put turn go get help time day today tomorrow morning night music song news weather reminder timer alarm email mail message volume next back more less thank thanks hello hi hey okay ok good bye sagi speak talk say telugu hindi tamil english one two three four five ten minute minutes hour lock up down off new delete save remember about pause louder repeat again translate explain draw sing joke story name ";
-  static bool Everyday(string t) { foreach (string x in t.ToLowerInvariant().Split(' ', '.', ',', '?', '!')) if (x != "" && EverydayWords.IndexOf(" " + x + " ", StringComparison.Ordinal) >= 0) return true; return false; }
+  static bool Everyday(string t) { return Everydays(t) > 0; }
+  static int Everydays(string t) { int n = 0; foreach (string x in t.ToLowerInvariant().Split(' ', '.', ',', '?', '!')) if (x != "" && EverydayWords.IndexOf(" " + x + " ", StringComparison.Ordinal) >= 0) n++; return n; }
   // Languages with a listener of their own, which is better than the one for all.
   static string Ear(string l) { string k = l == "te" ? "tl" : l == "hi" ? "hq" : l == "ta" ? "tq" : l == "mr" ? "rq" : l == "bn" ? "bq" : l == "pa" ? "pq" : l == "gu" ? "gq" : ""; return k != "" && Have(k) ? k : ""; }
   static string With(string ear, byte[] wav) { Start(ear); return Words(Quiet(wav)); }
@@ -159,6 +160,8 @@ public static class SagiSpeak {
         Start("en"); p = Words(wav); k = Known(Text(p), out w); real = k >= 0.75 && w > 0;
         // "Ye bare": real words, but nobody says that. A short sentence needs an everyday word, or the sound of English.
         if (real && Near != "" && w < 7 && l != "en" && !Everyday(Text(p))) { real = false; k = 0; }
+        // Clear English: no other listener has to hear it too. That saves a second or more.
+        if (l == "en" && k >= 0.85 && w >= 3 && Everydays(Text(p)) >= 2) { Lang = "en"; return p; }
         if (w == 0 && !indian) { p = Words(Quiet(wav)); k = 1; real = true;
           // Nothing in English is not always silence: it can be a sentence in the owner's own language.
           int m; Known(Text(p), out m); if (m == 0 && Near != "") { k = 0; real = false; mute = true; } }

@@ -204,6 +204,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			if real && near != "" && n < 7 && l != "en" && !everyday(p) {
 				real, k = false, 0
 			}
+			// Clear English: no other listener has to hear it too. That saves a second or more.
+			if l == "en" && k >= 0.85 && n >= 3 && everydays(p) >= 2 {
+				return p, "en", nil
+			}
 			if n == 0 && !ind {
 				if p, err = hear(quiet(wav), "en"); err != nil {
 					return "", "", err
@@ -621,14 +625,16 @@ var ownEar = map[string]string{"te": "tl", "hi": "hq", "ta": "tq", "mr": "rq", "
 
 const everydayWords = " you he she we they my your the are was do does did can could will would should what how why when where who which this that and or for with from not yes please open close play stop start set show tell give send read write call find search make add put turn go get help time day today tomorrow morning night music song news weather reminder timer alarm email mail message volume next back more less thank thanks hello hi hey okay ok good bye sagi speak talk say telugu hindi tamil english one two three four five ten minute minutes hour lock up down off new delete save remember about pause louder repeat again translate explain draw sing joke story name "
 
-func everyday(t string) bool {
+func everydays(t string) (n int) {
 	for _, x := range word.FindAllString(strings.ToLower(t), -1) {
 		if in(everydayWords, x) {
-			return true
+			n++
 		}
 	}
-	return false
+	return
 }
+
+func everyday(t string) bool { return everydays(t) > 0 }
 
 // The voices inside the Indian voice file.
 var indianVoice = map[string]int{"te": 19, "ta": 18, "kn": 8, "ml": 11, "mr": 12, "bn": 2, "pa": 15, "ne": 14}
