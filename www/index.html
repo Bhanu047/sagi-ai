@@ -29,7 +29,6 @@
   <button id="menu" data-i="menu" aria-label="Show chats"></button>
   <div id="notice" role="status" hidden></div>
   <div id="fresh" role="status" hidden><span></span><button></button></div>
-  <div id="better" role="status" hidden><span></span><button></button><button class="quiet">Not now</button></div>
   <div id="ring" role="alert" hidden></div>
   <div id="meetBar" role="status" hidden><span></span><button class="quiet">Open</button><button>Finish</button></div>
   <div id="scroll">
@@ -69,13 +68,11 @@
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
     <label class="f">Sagi's voice<select id="voice"></select></label>
-    <div id="extras"></div>
     <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
   <section>
     <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
     <div id="teachRow" class="res" hidden><span id="teachT" class="hint" role="status">If Sagi does not hear you, teach it how you say it.</span><button id="teachB" class="quiet">Teach Sagi my voice</button></div>
-    <label class="sw"><span>Read every answer aloud<small>Spoken questions always get a spoken answer</small></span><input type="checkbox" id="aloud"></label>
   </section>
   <details class="more"><summary>What Sagi remembers</summary>
     <p class="hint">Sagi uses these in every chat. Don't save passwords or bank details here.</p>
@@ -88,7 +85,6 @@
     <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
     <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it</small></span><input type="checkbox" id="key"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
-    <label class="f">Language you speak<select id="lang"><option value="">Every language, Sagi follows me</option><option value="en">Only English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="es">Spanish</option></select></label>
     <p class="f">Backup</p>
     <p class="hint">Keeps your chats, notes and to-do list, but not the files you added.</p>
     <div class="bk"><button id="save">Save backup</button><button id="load" class="quiet">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>

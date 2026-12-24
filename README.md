@@ -64,7 +64,7 @@ This adds Sagi AI to your Desktop and Start menu.
 
 The setup downloads the AI model (about 7 GB) and the voice files (about 730 MB) once, and checks the voice files.
 
-Two more voice downloads are optional. Sagi offers them in the app: better listening for every accent (670 MB), and Telugu, Hindi and Tamil (430 MB).
+More downloads come by themselves in the background, once: better listening for every accent (670 MB) and, only when you speak an Indian language, better listening and a voice for it (570 MB) and a second AI that speaks it naturally (6.6 GB, on computers with enough memory).
 
 To make it yours, open **Memory and settings** and type your name.
 

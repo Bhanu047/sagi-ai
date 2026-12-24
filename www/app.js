@@ -11,7 +11,7 @@ const IC={'play':'M8 5v14l11-7z','panel':'M4 5h16v14H4zM9.5 5v14','plus':'M12 5v
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');p.setAttribute('d',IC[k]);s.append(p);return s};
 document.querySelectorAll('[data-i]').forEach(e=>e.prepend(icon(e.dataset.i)));
 const tool=(k,t,f)=>{const b=el('button','',t);b.prepend(icon(k));b.onclick=()=>f(b);return b};
-let set={name:'',notes:[],model:'sagi',think:false,aloud:false,lang:'',voice:'',sayAs:'Sah-ghee',speed:90,theme:'light',web:false,suggest:true,tasks:[],...get('settings',{})},cur=null,job=null,models=[],timer;if(!set.follow){set.follow=true;set.lang='';set.noBetter=false}
+let set={name:'',notes:[],model:'sagi',think:false,aloud:false,lang:'',voice:'',sayAs:'Sah-ghee',speed:90,theme:'light',web:false,suggest:true,tasks:[],...get('settings',{})},cur=null,job=null,models=[],timer;set.lang='';set.aloud=false;if(!set.follow){set.follow=true;set.lang='';set.noBetter=false}
 if(!(set.fem>=2)){set.voice='k:2';set.speed=90;set.fem=2}
 const saveSet=()=>put('settings',set),saveChat=c=>put('chat.'+c.id,c);
 const chats=()=>Object.keys(localStorage).filter(k=>k.startsWith('sagi.chat.')).map(k=>get(k.slice(5))).filter(c=>c&&Array.isArray(c.m)).sort((a,b)=>b.t-a.t);
@@ -98,7 +98,7 @@ async function system(){let s=PERSONA;if(/^sagi(:|$)/.test(set.model)){if(!(set.
 
 // bg: a daily job or a message from the phone. It runs in its own chat and never changes what is on the screen.
 async function send(text,spoken,bg){
- if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();More.stop();const aloud=bg?bg.aloud:set.aloud||spoken;let said=0;
+ if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();More.stop();const aloud=bg?bg.aloud:spoken;let said=0;
  const speakNew=end=>{if(!aloud||j.gone||want&&!again&&!end&&a.c.length<30)return;
   // A long answer is not read to the end in a conversation. The rest is in the window.
   if(conv&&!bg&&said>380&&!/\b(?:story|stories|poem|read|everything|full|whole|complete)\b/i.test(text)){if(!short&&a.c.length>said+40){short=true;say({te:'\u0c2e\u0c3f\u0c17\u0c24\u0c3e\u0c26\u0c3f \u0c38\u0c4d\u0c15\u0c4d\u0c30\u0c40\u0c28\u0c4d \u0c2e\u0c40\u0c26 \u0c09\u0c02\u0c26\u0c3f.',hi:'\u092c\u093e\u0915\u0940 \u0938\u094d\u0915\u094d\u0930\u0940\u0928 \u092a\u0930 \u0939\u0948\u0964'}[want]||'The rest is on the screen.')}if(short)said=a.c.length;return}
@@ -152,8 +152,8 @@ async function check(){try{const d=await(await fetch(API+'/api/tags')).json();mo
  }catch{models=[];notice('Waiting for Ollama. If this message stays, open the Ollama app from '+OS.menu+'.')}
  if(!$('notice').hidden){clearTimeout(check.t);check.t=setTimeout(check,4000)}}
 
-function memory(){$('uname').value=set.name;const n=$('notes');n.textContent='';set.notes.forEach((t,i)=>{const l=el('li'),b=el('button','','Remove');b.onclick=()=>{set.notes=set.notes.filter((_,k)=>k!==i);saveSet();memory()};l.append(el('span','',t),b);n.append(l)});voices();$('lang').value=set.lang;$('fastRow').hidden=!models.includes(FAST);$('fast').checked=set.model===FAST}
-$('openMem').onclick=async()=>{await check();Extra.natural();memory();$('mem').showModal()};
+function memory(){$('uname').value=set.name;const n=$('notes');n.textContent='';set.notes.forEach((t,i)=>{const l=el('li'),b=el('button','','Remove');b.onclick=()=>{set.notes=set.notes.filter((_,k)=>k!==i);saveSet();memory()};l.append(el('span','',t),b);n.append(l)});voices();$('fastRow').hidden=!models.includes(FAST);$('fast').checked=set.model===FAST}
+$('openMem').onclick=async()=>{await check();memory();$('mem').showModal()};
 $('closeMem').onclick=()=>$('mem').close();$('mem').onclose=()=>{if(!job)draw()};
 $('uname').oninput=e=>{set.name=e.target.value.trim();saveSet()};$('fast').onchange=e=>{set.model=e.target.checked?FAST:'sagi';saveSet();prime()};
 $('addNote').onsubmit=e=>{e.preventDefault();const v=$('noteIn').value.trim();if(!v)return;set.notes=[...set.notes,v];saveSet();$('noteIn').value='';memory()};
@@ -226,8 +226,7 @@ function voices(){const s=$('voice'),v=local();s.textContent='';const g=(l,o)=>{
  if(natural)g('Natural voices',KOKORO.map(([i,n])=>new Option(n,'k:'+i)));g(OS.name+' voices',v.map(x=>new Option(x.name.replace(/^Microsoft /,'').replace(/ Desktop/,'')+(isF(x)?' (female)':''),x.voiceURI)));
  if(!s.options.length)s.append(new Option('No voices found on this PC',''));s.value=set.voice;if(s.selectedIndex<0)s.value=pick('')?.voiceURI||''}
 if(synth)synth.onvoiceschanged=()=>{if($('mem').open)voices()};
-$('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};$('lang').onchange=e=>{set.lang=e.target.value;if(/^(?:te|hi|ta)$/.test(set.lang))set.near=set.lang;saveSet();Extra.show();fetch('/hear?lang='+set.lang,{method:'POST'}).catch(()=>{})};
-$('aloud').checked=set.aloud;$('aloud').onchange=e=>{set.aloud=e.target.checked;saveSet();if(!set.aloud)hush()};
+$('voice').onchange=e=>{set.voice=e.target.value;saveSet();hush();say('Hello'+(set.name?' '+set.name:'')+', I am Sagi.')};
 
 // ---- Voice: listening. The recording goes only to Sagi's own helper on this PC.
 let rec=null;const RATE=16000;
