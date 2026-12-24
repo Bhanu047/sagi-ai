@@ -92,7 +92,7 @@ final class Sagi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegat
   // What the page asks its window to do.
   func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
     guard m.frameInfo.isMainFrame, mine(m.frameInfo.request.url), let s = m.body as? String else { return }
-    if s == "ready" { web.isHidden = false; window.makeFirstResponder(web) }
+    if s == "ready" { web.isHidden = false; window.makeFirstResponder(web); web.evaluateJavaScript("Welcome.go()") }
     else if s == "front" { front() } else if s == "away" { window.orderOut(nil) }
     else if s == "print" { let o = web.printOperation(with: .shared); o.view?.frame = web.bounds; o.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) }
     else if s == "key:1" || s == "key:0" { quickKey(s == "key:1") } else if s.hasPrefix("paste:") { putBack(String(s.dropFirst(6))) }
