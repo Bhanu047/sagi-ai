@@ -88,7 +88,9 @@ BAD=0
 fetch() { # file, address, checksum
   sum_ok "$1" "$3" && return 0
   echo "Downloading $(basename "$1") ..."
-  if curl -fL --retry 3 --progress-bar -o "$1.part" "$2" && sum_ok "$1.part" "$3"; then mv -f "$1.part" "$1"; else rm -f "$1.part"; BAD=1; echo "Could not get $(basename "$1")."; fi
+  # A lost connection goes on where it stopped.
+  for i in 1 2 3 4 5; do curl -fL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 -C - --progress-bar -o "$1.part" "$2" && break; sleep $((i * 3)); done
+  if sum_ok "$1.part" "$3"; then mv -f "$1.part" "$1"; else rm -f "$1.part"; BAD=1; echo "Could not get $(basename "$1")."; fi
 }
 if [ "$(cat "$DEST/speak/engine.txt" 2>/dev/null || true)" != "$SPEECH_SUM" ]; then
   fetch "$TMP/speech.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.0/sherpa-onnx-v1.13.0-osx-$SPEECH-shared.tar.bz2" "$SPEECH_SUM"
