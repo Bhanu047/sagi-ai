@@ -159,6 +159,8 @@ async function send(text,spoken,bg){
   if(!calls.length&&tools&&!a.acts&&!round&&(Act.wants(text)||Act.promised(a.c)||Act.claimed(a.c)&&!/```/.test(a.c))){messages.push({role:'assistant',content:part},{role:'user',content:'(From the Sagi app, not typed by the owner) You did not call a tool, so nothing happened. If the owner asked you to do something and a tool can do it, call it now. If no tool can do it, say honestly in one short sentence that you cannot. If they asked for nothing like that, answer them again.'});a.c='';said=0;hush();continue}
   // Asked twice, and still only words. Then the owner must know that nothing happened.
   if(!calls.length&&round&&tools&&!a.acts&&(Act.wants(text)||/^\W*(?:(?:uh|um|ok|okay|please|can you|could you|hey|sagi)\W+)*(?:open|play|set|show|find|send|delete|move|copy|turn|start|stop|close|save|add|create|pull)\b/i.test(text))&&(Act.promised(a.c)||Act.claimed(a.c))){hush();said=0;a.c='Sorry, I could not do that. Please say it again in a short sentence.'}
+  // Every try failed, and still the AI says that it is done. Then the owner hears what really happened.
+  if(!calls.length&&a.acts?.length&&a.acts.every(e=>/^It did not work: /.test(e.r))&&Act.claimed(a.c)){hush();said=0;a.c='That did not work. '+a.acts.at(-1).r.replace(/^It did not work: /,'').replace(/ If another tool[\s\S]*/,'')}
   if(!calls.length||round>=8)break;
   // The AI asked to do something. Act shows a card, does it after a Yes, and the result goes back to the AI.
   speakNew(true);calls.length=Math.min(calls.length,6);messages.push({role:'assistant',content:part,tool_calls:calls});
