@@ -109,14 +109,16 @@ const Welcome = (() => {
     const cv = document.createElement('canvas'), img = new Image(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, o = { img: null, hello: hello(name) }; on = true;
     cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#090b26;transition:opacity .5s'; document.body.prepend(cv); shell.postMessage('bar:#090b26,#f5f3ea');
     over = new Promise(done => {
-      let t = still ? END - 1 : 0, last = 0, skip = false, told = false, bye = 0; const began = performance.now(), press = () => { skip = true; };
+      let t = 0, last = 0, skip = false, told = false, bye = 0; const began = performance.now(), press = () => { skip = true; };
       cv.onclick = press; addEventListener('keydown', press, true);
       const step = now => {
         // Never more than a small step, so that a slow moment does not jump over a part.
         if (seen || now - began > 5000) t += Math.min(.1, last ? (now - last) / 1000 : 0); last = now; // it waits until the window really shows it
-        frame(cv, PICK, t, o);
+        frame(cv, PICK, still ? END : t, o);
+        // With "Animation effects" off in Windows nothing moves: the finished flower comes softly out of the night.
+        if (still && t < .7) { const c = cv.getContext('2d'); c.fillStyle = `rgba(9,11,38,${1 - t / .7})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
         if (!told) { told = true; requestAnimationFrame(() => shell.postMessage('ready')); }
-        if (!bye && (ready && (skip || t >= END) || performance.now() - began > 15000)) { bye = now; removeEventListener('keydown', press, true); }
+        if (!bye && (ready && (skip || t >= (still ? 3 : END)) || performance.now() - began > 15000)) { bye = now; removeEventListener('keydown', press, true); }
         // First the flower goes into the night, then the night lifts. So two greetings are never on top of each other.
         if (bye) { const c = cv.getContext('2d'); c.fillStyle = `rgba(9,11,38,${clamp((now - bye) / 380)})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
         if (bye && now - bye > 430) { on = false; window.edge?.(); cv.style.pointerEvents = 'none'; cv.style.opacity = 0; setTimeout(() => cv.remove(), 550); return done(); }
