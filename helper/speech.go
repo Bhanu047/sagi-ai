@@ -200,6 +200,10 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 			tried = true
 			k, n = known(p)
 			real = k >= 0.75 && n > 0
+			// "Ye bare": real words, but nobody says that. A short sentence needs an everyday word, or the sound of English.
+			if real && near != "" && n < 5 && l != "en" && !everyday(p) {
+				real, k = false, 0
+			}
 			if n == 0 && !ind {
 				if p, err = hear(quiet(wav), "en"); err != nil {
 					return "", "", err
@@ -232,7 +236,7 @@ func hearAny(wav []byte, lang, near string) (string, string, error) {
 		}
 		// Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it:
 		// "kya" and "pesu" are never Telugu.
-		if other, clear := smallTalk(t, near); near != "" && other != "" && (clear || k < 0.75 && other != near) {
+		if other, clear := smallTalk(t, near); near != "" && !(other == "hi" && in(" pa gu bn or ", near)) && other != "" && (clear || k < 0.75 && other != near) {
 			if e := ownEar[other]; e != "" && have(e) {
 				t, err = hear(quiet(wav), e)
 				return t, other, err
@@ -607,6 +611,17 @@ func say(text string, voice int, speed float32, lang string) ([]byte, error) {
 
 // Languages with a listener of their own, which is better than the one for all.
 var ownEar = map[string]string{"te": "tl", "hi": "hq", "ta": "tq", "mr": "rq", "bn": "bq", "pa": "pq", "gu": "gq"}
+
+const everydayWords = " i you he she it we they me my your the a an is are was am do does did can could will would should what how why when where who which this that and or to of in on at for with from not no yes please open close play stop start set show tell give send read write call find search make add put turn go get help time day today tomorrow morning night music song news weather reminder timer alarm email mail message volume next back more less thank thanks hello hi hey okay ok good bye sagi speak talk say telugu hindi tamil english one two three four five ten minute minutes hour lock up down off new delete save remember about pause louder repeat again translate explain draw sing joke story name "
+
+func everyday(t string) bool {
+	for _, x := range word.FindAllString(strings.ToLower(t), -1) {
+		if in(everydayWords, x) {
+			return true
+		}
+	}
+	return false
+}
 
 // The voices inside the Indian voice file.
 var indianVoice = map[string]int{"te": 19, "ta": 18, "kn": 8, "ml": 11, "mr": 12, "bn": 2, "pa": 15, "ne": 14}

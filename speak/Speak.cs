@@ -139,6 +139,8 @@ public static class SagiSpeak {
   }
 
   // Takes the WAV file the page makes (16-bit, 16 kHz, one channel) and returns the result as JSON.
+  const string EverydayWords = " i you he she it we they me my your the a an is are was am do does did can could will would should what how why when where who which this that and or to of in on at for with from not no yes please open close play stop start set show tell give send read write call find search make add put turn go get help time day today tomorrow morning night music song news weather reminder timer alarm email mail message volume next back more less thank thanks hello hi hey okay ok good bye sagi speak talk say telugu hindi tamil english one two three four five ten minute minutes hour lock up down off new delete save remember about pause louder repeat again translate explain draw sing joke story name ";
+  static bool Everyday(string t) { foreach (string x in t.ToLowerInvariant().Split(' ', '.', ',', '?', '!')) if (x != "" && EverydayWords.IndexOf(" " + x + " ", StringComparison.Ordinal) >= 0) return true; return false; }
   // Languages with a listener of their own, which is better than the one for all.
   static string Ear(string l) { string k = l == "te" ? "tl" : l == "hi" ? "hq" : l == "ta" ? "tq" : l == "mr" ? "rq" : l == "bn" ? "bq" : l == "pa" ? "pq" : l == "gu" ? "gq" : ""; return k != "" && Have(k) ? k : ""; }
   static string With(string ear, byte[] wav) { Start(ear); return Words(Quiet(wav)); }
@@ -155,6 +157,8 @@ public static class SagiSpeak {
       string p = null; bool real = l == "en"; int w = 0; double k = real ? 1 : 0;
       if (few && Have("en")) {
         Start("en"); p = Words(wav); k = Known(Text(p), out w); real = k >= 0.75 && w > 0;
+        // "Ye bare": real words, but nobody says that. A short sentence needs an everyday word, or the sound of English.
+        if (real && Near != "" && w < 5 && l != "en" && !Everyday(Text(p))) { real = false; k = 0; }
         if (w == 0 && !indian) { p = Words(Quiet(wav)); k = 1; real = true; }
         if (real && w > 1 && !indian && Near == "") { Lang = l == "en" || !europe ? "en" : l; return p; }
       }
@@ -165,6 +169,7 @@ public static class SagiSpeak {
       // Somebody who mostly speaks Telugu can say a sentence in Hindi, Tamil or Kannada. Then the small words tell it: "kya" and
       // "pesu" are never Telugu.
       string other = Near == "" ? "" : SpokenWords(Text(t), Near);
+      if (other == "hi" && Array.IndexOf(new[] { "pa", "gu", "bn", "or" }, Near) >= 0) other = "";
       if (other != "" && (Clear || k < 0.75 && other != Near)) { Lang = other; return Ear(other) != "" ? With(Ear(other), wav) : Turn(t, other); }
       if (pure >= 0.9 && top != Near && Array.IndexOf(also.Split(','), top) >= 0) { Lang = top; return Ear(top) != "" ? With(Ear(top), wav) : t; }
       bool yes = pure >= 0.9 && (indian || top == Near) || !real && (indian && all >= 0.5 || all >= 0.6 || Near != "" && k <= 0.5 && all >= 0.3);
