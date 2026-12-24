@@ -1,0 +1,172 @@
+# alarms
+set alarm 6 am
+wake me at 5:30 tomorrow
+set an alarm for 7 pm today
+alarm for monday 8 am
+set alarm every weekday at 6:30
+cancel my alarm
+what alarms do i have
+snooze
+# birthdays
+my mom's birthday is on march 5
+when is my mom's birthday
+remind me of raj's birthday on june 10 every year
+# bills
+my car loan is 350 dollars every month on the 10th
+gym membership 30 dollars on the 3rd
+i paid the gym
+how much are my bills
+delete gym bill
+remove all my bills
+# calendar
+what's on my calendar today
+what do i have tomorrow
+am i free on friday
+when is my next meeting
+cancel my meeting tomorrow
+# clock
+what's the time
+time
+time in new york
+what time is it in london
+time in dubai now
+time difference between india and new york
+what day is christmas
+how many days until new year
+what is the date today
+# math
+25 plus 17
+what is 20 percent of 350
+split 90 dollars by 3 people
+how much is 5 miles in km
+convert 100 dollars to rupees
+70 fahrenheit in celsius
+square root of 144
+# reminders
+remind me in 10 minutes to check the oven
+remind me tonight to call dad
+remind me next friday at 4pm to submit the report
+remind me every monday to take the trash out
+what are my reminders
+cancel the oven reminder
+delete all reminders
+# list
+add milk eggs and bread to my shopping list
+what's on my shopping list
+remove milk from my list
+clear my list
+# timers
+set a timer for 10 minutes
+timer 5 min
+how much time is left
+stop the timer
+start a stopwatch
+# weather
+weather
+what's the weather tomorrow
+will it rain today
+weather in hyderabad
+do i need a jacket
+# music and video
+pause
+next song
+stop the music
+# computer
+open chrome
+open notepad
+open my downloads folder
+close chrome
+volume 50
+turn it up
+mute
+unmute
+brightness 70
+take a screenshot
+lock my computer
+shut down
+restart my computer
+cancel shutdown
+turn on wifi
+open bluetooth settings
+battery level
+how much battery do i have
+empty the recycle bin
+how much space is left on my pc
+# files
+# pictures
+show me pictures of tigers
+# memory
+my name is Bhanu Vejendla
+call me Bhanu
+i live in hyderabad
+remember that my wifi name is home5
+what do you know about me
+what do you remember
+forget my wifi name
+# people
+raj's number is 9848022338
+call raj
+text raj i am on my way
+whatsapp raj hello
+# language
+speak slower
+# news
+# self
+who made you
+what version are you
+update yourself
+# home
+turn on the kitchen light
+turn off the lights
+# misc
+flip a coin
+roll a dice
+pick a number between 1 and 10
+# spoken style
+hey sagi can you please tell me what time it is right now
+uh what's the time in india right now please
+sagi set a reminder for tomorrow morning at 9 to call the bank
+can you remind me about the meeting at 4 o'clock
+i need to wake up at 6 tomorrow
+add eggs to the shopping list please
+what do i need to buy
+how many reminders do i have
+how much did i spend today
+i bought coffee for 5 dollars
+i paid rent
+my electricity bill came it is 90 dollars due on the 28th
+when is rent due
+what is due this week
+what's 12 times 12
+what's 100 divided by 7
+what's half of 90
+20 percent off 80 dollars
+how many ounces in a pound
+how tall is 6 feet in cm
+what is 98.6 f in c
+how many minutes in 3 hours
+how many days in february 2028
+what week is it
+what year is it
+what month is it
+what is tomorrow's date
+what was yesterday's date
+what day was january 1 2000
+how many days since july 4
+how many weeks until christmas
+is it raining
+is it cold outside
+what's the temperature
+turn the volume down a little
+make it louder
+volume to max
+turn off the screen
+put the computer to sleep
+open youtube
+open gmail
+open whatsapp
+search google for best laptops
+open word
+quit spotify
+type hello world
+press enter
