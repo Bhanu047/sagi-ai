@@ -51,9 +51,23 @@ A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it
 
 ## Install
 
-You need [Ollama](https://ollama.com/download) and about 9 GB of free disk space. 16 GB of memory or more is best. With 8 GB, Sagi sets up a smaller AI by herself (about 4 GB): it is quicker to download, but it makes more mistakes.
+You need about 10 GB of free disk space. 16 GB of memory or more is best. With 8 GB, Sagi sets up a smaller AI by herself (about 4 GB): it is quicker to download, but it makes more mistakes. The setup also installs [Ollama](https://ollama.com), the free AI engine, when it is missing. No admin password is needed.
 
-### Mac
+### The easy way: download and open
+
+| | Download | Then |
+|---|---|---|
+| **Windows** | [Sagi-Setup.exe](https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Setup.exe) | Open it and press **Install** |
+| **Mac** | [Sagi-Mac-Setup.zip](https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Mac-Setup.zip) | Open the zip, then open **Install Sagi** |
+
+The first time, your computer warns you, because Sagi is new and not yet signed by a paid certificate:
+
+- **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
+- **Mac** says it cannot check the app. Press **Done**. Then open **System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to "Install Sagi". On older Macs you can right-click the app and choose **Open**.
+
+### Or with one line
+
+#### Mac
 
 Open **Terminal** and paste:
 
@@ -63,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | 
 
 This adds **Sagi AI** to the Applications folder in your home folder. It works on Macs with Apple chips and on Intel Macs. On macOS 13 or newer, Sagi opens in its own window and asks once if it may use the microphone. On older Macs it opens in your browser.
 
-### Windows
+#### Windows
 
 Open **PowerShell** and paste:
 
