@@ -112,6 +112,7 @@ function notesFor(chat,text,way,bg){const k=chat.sent||={},l=[],lst=More.listNot
  if(!bg&&!!conv!==!!k.talk){k.talk=!!conv;l.push(conv?TALK:'The owner types now. Longer answers, lists and tables are fine again.')}else if(conv&&!VERSE.test(text)&&!/\b(?:write|list|plan|recipe|code|email|letter|table)\b/i.test(text))l.push('Spoken answer: one to three short sentences.');
  if((k.list||'')!==lst){k.list=lst;l.push(lst||'The to-do list is empty now.')}
  const ind=isIndian(way.want);if(ind&&!k.ind)l.push(TELUGU.trim());k.ind=ind;
+ const mr=typeof Mail!=='undefined'&&Mail.ref(text);if(mr)l.push(mr);
  if(CLOCK.test(text))l.push('Right now it is '+new Date().toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})+'.');
  return(l.length?'\n\n(Note from the app, not typed by the owner: '+l.join('\n')+')':'')+(way.line?'\n\n'+way.line:'')}
 // A long chat does not fit in the AI's memory. The oldest part is left out in one big step, not a little at every message.
