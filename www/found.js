@@ -30,7 +30,7 @@ const Found = (() => {
   const direct = text => { const a = parse(text); if (!a || a.what === 'read') return null; own = a; return { name: 'my_files', args: a, reply: '' }; };
   // "Read number 2": the file itself goes to the AI, which then tells what is in it.
   const first = text => { const a = parse(text); return a?.what === 'read' ? { function: { name: 'read_file', arguments: { path: last.items[a.n - 1].path } } } : null; };
-  const base = p => p.split(/[\\/]/).filter(Boolean).pop() || p, size = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB', safe = s => s.replace(/([*_`<>[\]|#~])/g, m => m === '_' ? '\\_' : ' ');
+  const base = p => p.split(/[\\/]/).filter(Boolean).pop() || p, size = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB', safe = s => s.replace(/[*`<>[\]|#~]/g, ' ');
   async function open(n, sig) { const e = last.items[n - 1]; await Act.kit.call('open', { path: e.path }, sig); last.at = n; last.t = Date.now(); return 'I opened number ' + n + ': **' + safe(base(e.path)) + '**.'; }
   async function list(a, sig) {
     const r = await Act.kit.json('find', { words: a.words || '', folder: a.folder || '' }, sig), k = a.kind && new RegExp('\\.(?:' + a.kind + ')$', 'i'); let l = r.items.filter(e => !k || k.test(e.path)); if (a.first) l = l.filter(e => e.kind !== 'folder'); const more = l.length > 8; l = l.slice(0, 8);
