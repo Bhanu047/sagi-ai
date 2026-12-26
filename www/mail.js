@@ -29,8 +29,11 @@ const Mail = (() => {
     return o;
   }
   // Short sentences after a list: "yes please", "number 2", "the one from Amazon", "next", "one after other".
+  // "Yes", "next" and a lonely "3" belong to the list only when it was the last thing on the screen.
+  const fresh = () => { const p = typeof cur !== 'undefined' && cur?.m?.filter(m => m.r === 'assistant' && m.c).at(-1); return !p || !!p.acts?.some(e => e.n === 'my_emails'); };
+  const LONE = /^(?:please|yes|yes please|yeah|yep|sure|ok|okay|go ahead|do it|start|both|either|any|all|next|continue|what else|and then|previous|back|more|show more|\d{1,2}|(?:the )?(?:first|second|third|last|one|two|three|four|five|six|seven|eight|nine|ten)(?: one)?)$/;
   function after(t, x) {
-    let m; const n = x.items.length, one = i => i >= 1 && i <= n ? { what: 'read', n: i } : { what: 'none', n: i };
+    if ((!t || LONE.test(t)) && !fresh()) return null; let m; const n = x.items.length, one = i => i >= 1 && i <= n ? { what: 'read', n: i } : { what: 'none', n: i };
     if (x.accounts) return /^(?:both|all|all of them|yes|yes please|please|sure|one (?:after|by) (?:the )?(?:other|one|another)|one after another|either|any|check(?: them| both| it| all)*)$/.test(t) || !t ? { what: 'list' } : (m = /^(?:check |the |open )*(first|second|third|other)(?: one| account)?(?: first)?$/.exec(t)) ? { what: 'list', account: m[1] } : null;
     if (!n) return null; const now = x.at || 0;
     if (/^(?:please|yes|yes please|yeah|yep|sure|ok|okay|go ahead|do it|read(?: it| them| that| all| all of them| them all| everything| out| it out| them out| it out loud| them out loud| out loud| me)*|(?:read (?:them |it )?)?one (?:after|by) (?:the )?(?:other|one|another)|start|start reading|both|all|all of them)$/.test(t)) return now && /\b(?:it|that)\b/.test(t) ? one(now) : now ? one(now + 1) : one(1);
@@ -81,7 +84,7 @@ const Mail = (() => {
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); let o = l.sort((p, q) => q.at - p.at || q.uid - p.uid);
     if (a.days === 1) o = o.filter(e => e.at >= +d0); if (a.days === 2) o = o.filter(e => e.at < +d0 && e.at >= +d0 - 864e5); if (a.important) o = o.filter(e => BIG.test(e.subject) || !ROBOT.test(e.from) && !e.seen && !/@(?:.*\.)?(?:shop|store|news|info|mail)\b/i.test(e.from)); o = o.slice(0, a.open ? 5 : max);
     for (const e of o) Act.saw(e.id, { from: e.from, to: e.box, subject: e.subject });
-    last = { t: Date.now(), items: o, at: 0, args: a, bad, boxes, total }; if (a.open && o.length) return read({ n: 1 }, sig); last.say = words(o, a, bad, boxes, total); const w = LOCAL[a.lang || (typeof mine === 'function' ? mine() : 'en')]; if (w && !bad.length && a.what === 'list' && !a.from && !a.words && !a.important && !a.days) last.say = o.length ? w[0] + '\n\n' + last.say.split('\n\n')[1] + '\n\n' + w[2] : w[1]; return last.say;
+    if (typeof Found !== 'undefined') Found.last = null; last = { t: Date.now(), items: o, at: 0, args: a, bad, boxes, total }; if (a.open && o.length) return read({ n: 1 }, sig); last.say = words(o, a, bad, boxes, total); const w = LOCAL[a.lang || (typeof mine === 'function' ? mine() : 'en')]; if (w && !bad.length && a.what === 'list' && !a.from && !a.words && !a.important && !a.days) last.say = o.length ? w[0] + '\n\n' + last.say.split('\n\n')[1] + '\n\n' + w[2] : w[1]; return last.say;
   }
   const pick = (all, w) => { w = String(w || '').toLowerCase(); if (!w) return all; const n = { first: 0, second: 1, other: 1, third: 2 }[w], k = n !== undefined ? all[n] : all.find(b => b.email.toLowerCase() === w); return k ? [k] : all; };
   async function read(a, sig) {

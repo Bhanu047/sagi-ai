@@ -313,3 +313,10 @@ play a song by Arijit Singh => arijit singh songs
 I paid 1450 for rent => $1,450 for rent
 what do I have to pay this month => You have no bills
 what day is it today => Today is
+# files get a real list too
+What are the newest files in my Downloads folder? => my_files
+uh what's in my downloads => my_files
+show me the pdfs in my downloads => "kind":"pdf"
+open the last file I downloaded => "first":true
+find my resume => my_files
+where is my phone => AI
