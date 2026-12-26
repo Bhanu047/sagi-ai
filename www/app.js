@@ -159,6 +159,8 @@ async function send(text,spoken,bg){
   if(!calls.length&&tools&&!a.acts){const k=See.rescue(a.c);if(k){a.c=part='';said=0;hush();calls.push(k)}}
   // "I just pulled up your newest emails." But none is on the screen: now the real list comes, straight from the mailbox.
   if(!calls.length&&tools&&!post&&!a.acts?.some(e=>/^(?:read|send|delete|my)_emails?$/.test(e.n))&&Mail.pretends(a.c,chat.m.filter(m=>m.r==='user').slice(-6).map(m=>m.c).join('\n'))){a.c=part='';said=0;hush();calls.push({function:{name:'my_emails',arguments:{}}})}
+  // The AI claims it looked something up online, but called no tool. The "answer" is invented. Do a real search.
+  if(!calls.length&&tools&&!a.acts&&!round&&Act.faked(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
   // Small AIs sometimes say they cannot go online, although they can. Then search anyway.
   if(!calls.length&&tools&&!a.acts&&Act.gaveUp(a.c)){a.c=part='';said=0;hush();calls.push({function:{name:'web_search',arguments:{query:text.replace(/\s+/g,' ').slice(0,200)}}})}
   // Or they promise to do something and then do nothing. Then ask once more, so that it really happens.
