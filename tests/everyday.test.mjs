@@ -30,3 +30,7 @@ test('a number opens that number of the list on the screen, never another file',
   b.Mail.last={t:Date.now(),at:0,items:[{who:'Raj',subject:'Hi'}]};b.Found.last=null;assert.equal(b.direct1('yes'),null);
   b.cur={m:[{r:'assistant',c:'Stopped.',acts:[{n:'open_file',a:{path:'C:/D/x.pdf'},r:'Stopped'}]}]};assert.equal(b.direct1('try again').args.path,'C:/D/x.pdf');
   b.cur={m:[{r:'assistant',c:'Sent.',acts:[{n:'send_email',a:{to:'a@b.c'},r:'Sent'}]}]};assert.equal(b.direct1('try again'),null)});
+test('words misheard by voice, and "show me" after pictures',()=>{const b=load(),fix=t=>b.Typo.fix(t);
+  assert.equal(fix('not like a personal stent'),'not like a personal assistant');assert.match(fix('I am the creator of Shaghi'),/creator of Sagi$/);
+  b.cur={m:[{r:'assistant',c:'Here are 3 pictures.',pics:[{title:'a'},{title:'b'},{title:'c'}]}]};const o=b.See.match('show me','Show me');assert.equal(o?.name,'pictures');assert.equal(o.args.action,'open');assert.equal(o.args.number,1);
+  b.cur={m:[{r:'assistant',c:'Hello.'}]};assert.equal(b.See.match('show me','Show me'),null)});
