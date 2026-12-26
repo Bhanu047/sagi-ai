@@ -69,20 +69,39 @@ xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 [ "$RUN" = SagiWindow ] && codesign --force --deep -s - "$APP" 2>/dev/null || true
 echo "Added Sagi AI to the Applications folder in your home folder."
 
-# The AI model.
-OLLAMA="$(command -v ollama || true)"
-[ -n "$OLLAMA" ] || { [ -x /Applications/Ollama.app/Contents/Resources/ollama ] && OLLAMA=/Applications/Ollama.app/Contents/Resources/ollama; } || true
+# The AI engine. Without it Sagi cannot think, so the setup puts it in when it is missing. No password needed.
+find_ollama() {
+  command -v ollama 2>/dev/null && return
+  for a in /Applications "$HOME/Applications"; do [ -x "$a/Ollama.app/Contents/Resources/ollama" ] && { echo "$a/Ollama.app/Contents/Resources/ollama"; return; }; done
+  true
+}
+OLLAMA="$(find_ollama)"
+if [ -z "$OLLAMA" ] && [ -z "${SAGI_NO_OLLAMA:-}" ]; then
+  echo "Installing Ollama, the AI engine (about 200 MB)..."
+  if curl -fL --retry 3 --connect-timeout 30 --progress-bar -o "$TMP/Ollama.dmg" https://ollama.com/download/Ollama.dmg \
+     && hdiutil attach -nobrowse -readonly -quiet -mountpoint "$TMP/dmg" "$TMP/Ollama.dmg"; then
+    # Only the real Ollama, signed by its maker and checked by Apple, is used.
+    if codesign --verify --deep --strict "$TMP/dmg/Ollama.app" 2>/dev/null && codesign -dv "$TMP/dmg/Ollama.app" 2>&1 | grep -q '^Authority=Developer ID Application: .*Ollama'; then
+      TO=/Applications; [ -w "$TO" ] || TO="$HOME/Applications"; mkdir -p "$TO"
+      rm -rf "$TO/Ollama.app"; cp -R "$TMP/dmg/Ollama.app" "$TO/" && echo "Ollama is installed."
+    else echo "The downloaded Ollama is not signed by its maker, so it was not installed."; fi
+    hdiutil detach -quiet "$TMP/dmg" || true
+  else echo "Ollama could not be downloaded."; fi
+  OLLAMA="$(find_ollama)"
+  [ -n "$OLLAMA" ] || echo "Install Ollama from https://ollama.com/download, then run this setup again."
+fi
 if [ -n "$OLLAMA" ]; then
-  if ! "$OLLAMA" list >/dev/null 2>&1; then open -ga Ollama 2>/dev/null || true; for _ in 1 2 3 4 5 6 7 8 9 10; do "$OLLAMA" list >/dev/null 2>&1 && break; sleep 2; done; fi
-  if ! "$OLLAMA" list 2>/dev/null | grep -q '^sagi:'; then
+  # Older versions have a known security hole. Ollama updates itself, but it can be switched off.
+  V="$("$OLLAMA" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  if [ -n "$V" ] && [ "${V%%.*}" = 0 ] && [ "$(echo "$V" | cut -d. -f2)" -lt 35 ]; then echo "Your Ollama is old ($V). Update it from https://ollama.com/download: newer versions fix a security problem."; fi
+  if ! "$OLLAMA" list >/dev/null 2>&1; then open -ga "${OLLAMA%/Contents/Resources/ollama}" 2>/dev/null || open -ga Ollama 2>/dev/null || true; for _ in $(seq 30); do "$OLLAMA" list >/dev/null 2>&1 && break; sleep 2; done; fi
+  if ! "$OLLAMA" list 2>/dev/null | grep -q '^sagi:' && [ -z "${SAGI_NO_MODEL:-}" ]; then
     # The big AI does not fit in 8 GB of memory: it would be very slow, or stop. Such a Mac gets the smaller one of the same family.
     MODEL="$DEST/Sagi.modelfile"; SIZE="about 7 GB"
     if [ "$(sysctl -n hw.memsize 2>/dev/null || echo 99999999999)" -lt 12000000000 ]; then MODEL="$TMP/Sagi.modelfile"; SIZE="about 4 GB"; sed 's/^FROM qwen3.5:9b/FROM qwen3.5:4b/' "$DEST/Sagi.modelfile" > "$MODEL"; echo "This Mac has 8 GB of memory, so Sagi uses her smaller AI."; fi
     echo "Setting up the Sagi model. The first time, this downloads $SIZE. If it stops, run this setup again: it goes on where it was."
     "$OLLAMA" create sagi -f "$MODEL" || echo "The model is not ready yet. Open Ollama, then run this setup again."
   fi
-else
-  echo "Ollama was not found. Install it from https://ollama.com/download, then run this setup again."
 fi
 
 # Voice files, downloaded once and checked.

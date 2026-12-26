@@ -20,7 +20,7 @@ jobs:
   mac:
     runs-on: macos-15-intel
     timeout-minutes: 30
-    env: { SAGI_NO_OPEN: "1" }
+    env: { SAGI_NO_OPEN: "1", SAGI_NO_OLLAMA: "1" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
@@ -53,6 +53,15 @@ jobs:
           open "$HOME/Applications/Sagi AI.app"
           for i in $(seq 20); do curl -fsS -m 2 http://localhost:8765/ping && break; sleep 1; done
           curl -fsS http://localhost:8765/ping; pgrep -fl SagiWindow
+      - name: Build the Mac setup app, for people who do not want Terminal
+        run: |
+          osacompile -o "Install Sagi.app" "setup/Install Sagi.applescript"
+          cp install.sh setup/setup.sh "Install Sagi.app/Contents/Resources/"; chmod +x "Install Sagi.app/Contents/Resources/"*.sh
+          cp mac/sagi.icns "Install Sagi.app/Contents/Resources/applet.icns"
+          codesign --force --deep -s - "Install Sagi.app"; codesign --verify --deep --strict "Install Sagi.app"
+          ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip; ls -l Sagi-Mac-Setup.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: Sagi-Mac-Setup, path: Sagi-Mac-Setup.zip, retention-days: 7 }
       - uses: actions/upload-artifact@v4
         with: { name: SagiWindow, path: mac/SagiWindow, retention-days: 7 }
 
@@ -60,7 +69,7 @@ jobs:
   mac-apple:
     runs-on: macos-latest
     timeout-minutes: 30
-    env: { SAGI_NO_OPEN: "1" }
+    env: { SAGI_NO_OPEN: "1", SAGI_NO_OLLAMA: "1" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
@@ -98,10 +107,18 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
-    env: { SAGI_NO_OPEN: "1" }
+    env: { SAGI_NO_OPEN: "1", SAGI_NO_OLLAMA: "1" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
+      - name: Build the setup program, for people who do not want PowerShell
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize /out:Sagi-Setup.exe /win32icon:sagi.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll setup\Setup.cs
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path Sagi-Setup.exe)) { throw 'the setup program was not built' }
+      - uses: actions/upload-artifact@v4
+        with: { name: Sagi-Setup, path: Sagi-Setup.exe, retention-days: 7 }
       - name: Install Sagi the way a person would
         shell: powershell
         run: |
@@ -141,6 +158,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: 'SagiWindow*', path: mac/got }
       - run: cp "$(find mac/got -name SagiWindow -type f | head -1)" mac/SagiWindow.new && rm -rf mac/got && mv mac/SagiWindow.new mac/SagiWindow
+      - uses: actions/download-artifact@v4
+        with: { name: Sagi-Setup, path: . }
+      - uses: actions/download-artifact@v4
+        with: { name: Sagi-Mac-Setup, path: . }
       - name: Pack and publish
         id: pack
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -151,8 +172,8 @@ jobs:
           chmod +x mac/SagiWindow; echo "$N" > www/version.txt
           zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
           tar czf Sagi-Mac.tar.gz www mac speak/espeak-ng-data speak/*.txt install.sh Sagi.modelfile LICENSE README.md
-          { echo "$(git log -1 --format=%s)"; echo; echo 'If you already have Sagi, open it and press **Update**.'; echo; echo '**Windows:** paste this in PowerShell:'; echo '```powershell'; echo 'irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex'; echo '```'; echo '**Mac:** paste this in Terminal:'; echo '```bash'; echo 'curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash'; echo '```'; } > notes.md
-          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz --target "$GITHUB_SHA" --title "Sagi $V" --notes-file notes.md --latest
+          { echo "$(git log -1 --format=%s)"; echo; echo 'If you already have Sagi, open it and press **Update**.'; echo; echo '**New to Sagi?** Download **Sagi-Setup.exe** (Windows) or **Sagi-Mac-Setup.zip** (Mac) below and open it. No typing needed.'; echo; echo 'Or, if you like typing:'; echo; echo '**Windows:** paste this in PowerShell:'; echo '```powershell'; echo 'irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex'; echo '```'; echo '**Mac:** paste this in Terminal:'; echo '```bash'; echo 'curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash'; echo '```'; } > notes.md
+          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz Sagi-Setup.exe Sagi-Mac-Setup.zip --target "$GITHUB_SHA" --title "Sagi $V" --notes-file notes.md --latest
 
   # Updates an older Sagi with the Update button's own code.
   update:
@@ -163,7 +184,7 @@ jobs:
       matrix: { os: [windows-latest, macos-15-intel] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    env: { SAGI_NO_OPEN: "1", N: "${{ needs.release.outputs.n }}" }
+    env: { SAGI_NO_OPEN: "1", SAGI_NO_OLLAMA: "1", N: "${{ needs.release.outputs.n }}" }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }

@@ -43,10 +43,43 @@ foreach ($dir in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFold
   $s.Save()
 }
 Write-Host 'Added Sagi AI to your Desktop and Start menu.'
-if (Get-Command ollama -ErrorAction SilentlyContinue) {
+# The AI engine. Without it Sagi cannot think, so the setup puts it in when it is missing. It needs no admin rights.
+function Find-Ollama {
+  $c = Get-Command ollama -ErrorAction SilentlyContinue; if ($c) { return $c.Source }
+  foreach ($p in "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe", "$env:ProgramFiles\Ollama\ollama.exe") { if (Test-Path $p) { return $p } }
+  return $null
+}
+function Wait-Ollama { for ($i = 0; $i -lt 60; $i++) { try { $null = Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 2; return $true } catch { Start-Sleep 1 } }; return $false }
+$ollama = Find-Ollama
+if (-not $ollama -and -not $env:SAGI_NO_OLLAMA) {
+  Write-Host 'Installing Ollama, the AI engine (about 1 GB)...'
+  $setup = Join-Path ([IO.Path]::GetTempPath()) 'OllamaSetup.exe'
+  try {
+    & curl.exe -L --fail --retry 3 --connect-timeout 30 --progress-bar -o $setup 'https://ollama.com/download/OllamaSetup.exe'
+    if ($LASTEXITCODE -ne 0) { throw 'the download did not finish' }
+    # Only the real Ollama, signed by its maker, is started.
+    $sig = Get-AuthenticodeSignature $setup
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Ollama') { throw 'the downloaded file is not signed by Ollama' }
+    $p = Start-Process $setup -ArgumentList '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+    if ($p.ExitCode -ne 0) { throw "its setup stopped with code $($p.ExitCode)" }
+    $ollama = Find-Ollama
+    if (-not $ollama) { throw 'it is not where it should be' }
+    Write-Host 'Ollama is installed.'
+  } catch { Write-Host "Ollama could not be installed: $($_.Exception.Message). Install it from https://ollama.com/download, then run this setup again." -ForegroundColor Yellow }
+  finally { Remove-Item $setup -Force -ErrorAction SilentlyContinue }
+}
+if ($ollama) {
   $ErrorActionPreference = 'Continue'
-  $have = (& ollama list | Out-String)
-  if ($LASTEXITCODE -eq 0 -and $have -notmatch '(?m)^sagi:') {
+  # Older versions have a known security hole. Ollama updates itself, but it can be switched off.
+  $v = [regex]::Match((& $ollama --version 2>&1 | Out-String), '(\d+)\.(\d+)\.(\d+)')
+  if ($v.Success -and ([int]$v.Groups[1].Value -eq 0 -and [int]$v.Groups[2].Value -lt 35)) { Write-Host "Your Ollama is old ($($v.Value)). Update it from https://ollama.com/download: newer versions fix a security problem." -ForegroundColor Yellow }
+  try { $null = Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 2 } catch {
+    $app = Join-Path (Split-Path $ollama) 'ollama app.exe'
+    if (Test-Path $app) { Start-Process $app } else { Start-Process $ollama -ArgumentList 'serve' -WindowStyle Hidden }
+    $null = Wait-Ollama
+  }
+  $have = (& $ollama list | Out-String)
+  if ($LASTEXITCODE -eq 0 -and $have -notmatch '(?m)^sagi:' -and -not $env:SAGI_NO_MODEL) {
     # The big AI does not fit in 8 GB of memory: it would be very slow, or stop. Such a PC gets the smaller one of the same family.
     $model = "$here\Sagi.modelfile"; $size = 'about 7 GB'
     try {
@@ -57,9 +90,9 @@ if (Get-Command ollama -ErrorAction SilentlyContinue) {
       }
     } catch { $model = "$here\Sagi.modelfile" }
     Write-Host "Setting up the Sagi model. The first time, this downloads $size. If it stops, run this setup again: it goes on where it was."
-    & ollama create sagi -f $model
+    & $ollama create sagi -f $model
   }
-} else { Write-Host 'Ollama was not found. Install it from https://ollama.com/download' }
+}
 
 # Voice files: Whisper small for listening (375 MB) and Kokoro for speaking (354 MB). Downloaded once and checked.
 $ErrorActionPreference = 'Stop'
