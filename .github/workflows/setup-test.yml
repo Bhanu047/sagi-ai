@@ -32,13 +32,18 @@ jobs:
           $v = Get-Content "$env:LOCALAPPDATA\Sagi\www\version.txt"; "installed version $v"
           if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Sagi AI.lnk'))) { throw 'no Desktop icon' }
           if (-not (Test-Path "$env:LOCALAPPDATA\Sagi\voice\small-tokens.txt")) { throw 'no voice' }
+      - name: Who signs Ollama
+        shell: powershell
+        run: |
+          curl.exe -sL -o "$env:TEMP\o.exe" https://ollama.com/download/OllamaSetup.exe
+          $g = Get-AuthenticodeSignature "$env:TEMP\o.exe"; "status: $($g.Status)"; "subject: $($g.SignerCertificate.Subject)"
       - name: The new setup puts in the AI engine when it is missing
         shell: powershell
         env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
         run: |
-          if (Get-Command ollama -ErrorAction SilentlyContinue) { 'Ollama was already here' }
           $d = "$env:TEMP\sagi-new"; New-Item $d -ItemType Directory -Force | Out-Null; Copy-Item .\* $d -Recurse -Force; Get-ChildItem $d -Recurse | Unblock-File
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$d\install.ps1" 2>&1 | Select-String -NotMatch '#' | Select-Object -Last 15
+          $p = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$d\install.ps1`"" -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
+          Get-Content "$env:TEMP\o.txt" | Select-String -NotMatch '#' | Select-Object -Last 20; "exit $($p.ExitCode)"
           $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"; if (-not (Test-Path $o)) { throw 'Ollama was not installed' }
           & $o --version; (Invoke-RestMethod http://127.0.0.1:11434/api/version).version
       - uses: actions/upload-artifact@v4
@@ -58,6 +63,10 @@ jobs:
           codesign --force --deep -s - "Install Sagi.app"; codesign --verify --deep --strict "Install Sagi.app" && echo signed
           ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip; ls -l Sagi-Mac-Setup.zip
           mkdir t && ditto -x -k Sagi-Mac-Setup.zip t && ls -l "t/Install Sagi.app/Contents/Resources/"
+      - name: Who signs Ollama
+        run: |
+          curl -sL -o o.dmg https://ollama.com/download/Ollama.dmg; hdiutil attach -nobrowse -readonly -quiet -mountpoint /tmp/od o.dmg
+          codesign -dv --verbose=2 /tmp/od/Ollama.app 2>&1 | grep -E "Authority|TeamIdentifier|Identifier"; spctl -a -vv -t exec /tmp/od/Ollama.app 2>&1 | head -3; hdiutil detach -quiet /tmp/od
       - name: Install with what the app runs, and the AI engine with it
         env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
         run: |
