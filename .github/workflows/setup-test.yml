@@ -22,6 +22,8 @@ jobs:
           $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
           [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $bmp.Save("$PWD\window.png")
           "still running: $(-not $p.HasExited)"; Stop-Process $p -Force
+          $sm = New-Object Drawing.Bitmap 900, ([int](900 * $b.Height / $b.Width)); [Drawing.Graphics]::FromImage($sm).DrawImage($bmp, 0, 0, $sm.Width, $sm.Height)
+          $ms = New-Object IO.MemoryStream; $sm.Save($ms, [Drawing.Imaging.ImageFormat]::Jpeg); "PIC-START"; [Convert]::ToBase64String($ms.ToArray()); "PIC-END"
       - name: Install with the setup program, quietly
         shell: powershell
         env: { SAGI_NO_OLLAMA: "1" }
