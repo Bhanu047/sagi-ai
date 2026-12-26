@@ -56,5 +56,5 @@ const Home = (() => {
     $('homeForm').onsubmit = async e => { e.preventDefault(); const n = $('homeNote'), b = $('homeGo'); if (b.disabled) return; b.disabled = true; n.className = 'hint'; n.textContent = 'Connecting...'; try { await Act.kit.call('homeadd', { url: $('homeUrl').value.trim(), password: $('homeKey').value.trim() }); $('homeKey').value = ''; await load(); panel(); toast('Your smart home is ready'); } catch (x) { n.className = 'err'; n.textContent = x.message; } b.disabled = false; };
     $('homeOff').onclick = async () => { try { await Act.kit.call('homedel'); } catch (x) { toast(x.message); } delete set.home; list = []; saveSet(); panel(); toast('Smart home disconnected'); };
   }
-  return { direct, order, parse, find, begin, load };
+  return { direct, order, parse, find, begin, load, on };
 })();

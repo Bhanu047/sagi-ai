@@ -30,3 +30,13 @@ test('a number opens that number of the list on the screen, never another file',
   b.Mail.last={t:Date.now(),at:0,items:[{who:'Raj',subject:'Hi'}]};b.Found.last=null;assert.equal(b.direct1('yes'),null);
   b.cur={m:[{r:'assistant',c:'Stopped.',acts:[{n:'open_file',a:{path:'C:/D/x.pdf'},r:'Stopped'}]}]};assert.equal(b.direct1('try again').args.path,'C:/D/x.pdf');
   b.cur={m:[{r:'assistant',c:'Sent.',acts:[{n:'send_email',a:{to:'a@b.c'},r:'Sent'}]}]};assert.equal(b.direct1('try again'),null)});
+test('words misheard by voice, and "show me" after pictures',()=>{const b=load(),fix=t=>b.Typo.fix(t);
+  assert.equal(fix('not like a personal stent'),'not like a personal assistant');assert.match(fix('I am the creator of Shaghi'),/creator of Sagi$/);
+  b.cur={m:[{r:'assistant',c:'Here are 3 pictures.',pics:[{title:'a'},{title:'b'},{title:'c'}]}]};const o=b.See.match('show me','Show me');assert.equal(o?.name,'pictures');assert.equal(o.args.action,'open');assert.equal(o.args.number,1);
+  b.cur={m:[{r:'assistant',c:'Hello.'}]};assert.equal(b.See.match('show me','Show me'),null)});
+test('after the list of emails: who sent, when, search, and the exact email for reply or delete',()=>{const b=load(),list=()=>{b.Mail.last={t:Date.now(),at:0,items:[{who:'Amazon',from:'a@amazon.com',subject:'Your package',when:'today',id:'1-inbox-1'},{who:'Priya',from:'p@bw.com',subject:'Portfolio link',when:'today',id:'1-inbox-2'},{who:'LinkedIn',from:'l@li.com',subject:'Jobs',when:'yesterday',id:'1-inbox-3'}]};b.cur={m:[{r:'assistant',c:'list',acts:[{n:'my_emails'}]}]}};
+  list();assert.equal(JSON.stringify(b.Mail.parse('who sent number 1')),JSON.stringify({what:'who',n:1}));assert.equal(JSON.stringify(b.Mail.parse('when did Priya send it')),JSON.stringify({what:'who',n:2}));
+  assert.equal(JSON.stringify(b.Mail.parse('search my email for interview')),JSON.stringify({what:'list',words:'interview'}));assert.equal(JSON.stringify(b.Mail.parse('find emails about the interview')),JSON.stringify({what:'list',words:'interview'}));
+  for(const t of ['reply to number 3 saying I will apply','delete number 3','forward the third one to my manager'])assert.match(b.Mail.ref(t),/id 1-inbox-3\b/,t);
+  assert.match(b.Mail.ref('reply to Priya'),/id 1-inbox-2\b/);assert.match(b.Mail.ref('mark them all as read'),/cannot mark/);assert.match(b.Mail.ref('reply to it'),/not clear which one/);
+  assert.equal(b.Mail.parse('reply to number 3 saying hi'),null);assert.equal(b.Mail.ref('what is the weather'),'')});

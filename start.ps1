@@ -186,7 +186,7 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
       $c.Response.ContentType = 'text/plain'
       $bytes = [Text.Encoding]::UTF8.GetBytes($(if (Test-Path (Get-StartupLink)) { 'on' } else { 'off' }))
     } elseif (($path -eq '/startup' -or $path -eq '/reminders') -and $c.Request.HttpMethod -eq 'POST') {
-      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -gt 1MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -lt 0 -or $c.Request.ContentLength64 -gt 1MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
       else {
         $c.Response.ContentType = 'text/plain; charset=utf-8'
         try {
@@ -215,7 +215,7 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
     } elseif ($path -match '^/phone(/next|/out)?$' -and $c.Request.HttpMethod -eq 'POST') {
       # Sagi on the phone: turn it on or off, fetch a question, give an answer.
       $c.Response.ContentType = 'application/json; charset=utf-8'
-      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -gt 1MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -lt 0 -or $c.Request.ContentLength64 -gt 1MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
       else {
         try {
           if (-not ('SagiPhone' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Phone.cs') -ReferencedAssemblies System, System.Core, System.Web.Extensions }

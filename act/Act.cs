@@ -409,12 +409,18 @@ public static class SagiAct {
     return Out(new { ok = true });
   }
   // ---- reading a web page. Only the public internet: never this computer, the router or anything else at home.
-  static Uri Public(string url) {
+  static Uri Public(string url) { IPAddress[] l; return Public(url, out l); }
+  static Uri Public(string url, out IPAddress[] l) {
     Uri u;
     if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("That is not a website address.");
-    IPAddress[] l; try { l = Dns.GetHostAddresses(u.DnsSafeHost); } catch { throw new Exception("There is no website at " + u.Host + ". The name may be spelled in another way. Search for the right address."); }
+    try { l = Dns.GetHostAddresses(u.DnsSafeHost); } catch { throw new Exception("There is no website at " + u.Host + ". The name may be spelled in another way. Search for the right address."); }
     foreach (IPAddress ip in l) if (AtHome(ip)) throw new Exception("Sagi only reads websites on the public internet.");
     return u;
+  }
+  // The browser must go to the address that was checked, and not ask for the name again.
+  static string Pin(Uri u, IPAddress[] at) {
+    IPAddress x; if (at == null || at.Length == 0 || IPAddress.TryParse(u.DnsSafeHost, out x)) return "";
+    IPAddress ip = at[0]; return " \"--host-resolver-rules=MAP " + u.DnsSafeHost + " " + (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[" + ip + "]" : ip.ToString()) + "\"";
   }
   static bool AtHome(IPAddress ip) {
     byte[] b = ip.GetAddressBytes();
@@ -425,11 +431,16 @@ public static class SagiAct {
     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
     for (int hop = 0; hop < 6; hop++) {
       Uri u = Public(url); HttpWebRequest q = (HttpWebRequest)WebRequest.Create(u);
+      // The name was checked above, but it is asked again for the connection. A trick website can answer with a home address the
+      // second time. So the address that was really connected to is checked too, and nothing from a home address is used.
+      bool direct = q.Proxy == null || q.Proxy.IsBypassed(u); IPAddress[] used = new IPAddress[1]; q.KeepAlive = false;
+      if (direct) q.ServicePoint.BindIPEndPointDelegate = (sp, remote, retry) => { lock (used) used[0] = remote.Address; return null; };
       q.Timeout = q.ReadWriteTimeout = 15000; q.AllowAutoRedirect = false; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
       q.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Sagi"; q.Accept = "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5"; q.Headers["Accept-Language"] = "en-US,en;q=0.8";
       HttpWebResponse w;
       try { w = (HttpWebResponse)q.GetResponse(); } catch (WebException e) { HttpWebResponse r = e.Response as HttpWebResponse; if (r == null) throw new Exception("The website did not answer."); int c = (int)r.StatusCode; r.Close(); throw new Exception(c == 404 ? "That page does not exist." : "The website did not let Sagi in (" + c + ")."); }
       using (w) {
+        if (direct) lock (used) if (used[0] == null || AtHome(used[0])) throw new Exception("Sagi only reads websites on the public internet.");
         string to = w.Headers["Location"]; if ((int)w.StatusCode >= 300 && (int)w.StatusCode < 400 && to != null) { url = new Uri(u, to).AbsoluteUri; continue; }
         if (!Regex.IsMatch(w.ContentType ?? "", "text/|html|xml|json", RegexOptions.IgnoreCase)) throw new Exception("That address is a file, not a page.");
         MemoryStream m = new MemoryStream(); byte[] part = new byte[65536];
@@ -442,10 +453,10 @@ public static class SagiAct {
   }
   // Some websites are empty until a browser has run them. The computer's own browser does that, without a window and without the owner's sign-ins.
   static byte[] Render(string url) {
-    Uri u = Public(url); string exe = Browser("edge") ?? Browser("chrome") ?? Browser("brave"); if (exe == null) throw new Exception("No browser was found.");
+    IPAddress[] at; Uri u = Public(url, out at); string exe = Browser("edge") ?? Browser("chrome") ?? Browser("brave"); if (exe == null) throw new Exception("No browser was found.");
     string dir = Path.Combine(Path.GetTempPath(), "sagi-page-" + Guid.NewGuid().ToString("N"));
     try {
-      ProcessStartInfo i = new ProcessStartInfo(exe, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --mute-audio --user-data-dir=\"" + dir + "\" --virtual-time-budget=9000 --timeout=15000 --dump-dom \"" + u.AbsoluteUri.Replace("\"", "%22") + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+      ProcessStartInfo i = new ProcessStartInfo(exe, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --mute-audio --user-data-dir=\"" + dir + "\"" + Pin(u, at) + " --virtual-time-budget=9000 --timeout=15000 --dump-dom \"" + u.AbsoluteUri.Replace("\"", "%22") + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
       using (Process p = Process.Start(i)) {
         System.Threading.Tasks.Task<string> o = p.StandardOutput.ReadToEndAsync(); p.ErrorDataReceived += delegate { }; p.BeginErrorReadLine();
         if (!o.Wait(28000)) { try { p.Kill(); } catch { } throw new Exception("The page took too long."); }
