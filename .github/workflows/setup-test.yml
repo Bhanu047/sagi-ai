@@ -1,0 +1,70 @@
+name: Setup test
+on: { push: { branches: [setup-test] } }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Build the setup program
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize /out:Sagi-Setup.exe /win32icon:sagi.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll setup\Setup.cs
+          if ($LASTEXITCODE -ne 0) { throw 'not built' }; (Get-Item Sagi-Setup.exe).Length
+      - name: The window, as a person sees it
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $p = Start-Process .\Sagi-Setup.exe -PassThru; Start-Sleep 5
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $bmp.Save("$PWD\window.png")
+          "still running: $(-not $p.HasExited)"; Stop-Process $p -Force
+      - name: Install with the setup program, quietly
+        shell: powershell
+        env: { SAGI_NO_OLLAMA: "1" }
+        run: |
+          $p = Start-Process .\Sagi-Setup.exe -ArgumentList '/quiet' -PassThru -Wait
+          Get-Content "$env:TEMP\sagi-setup.log" | Select-Object -Last 25
+          if ($p.ExitCode -ne 0) { throw "setup exit $($p.ExitCode)" }
+          $v = Get-Content "$env:LOCALAPPDATA\Sagi\www\version.txt"; "installed version $v"
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Sagi AI.lnk'))) { throw 'no Desktop icon' }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Sagi\voice\small-tokens.txt")) { throw 'no voice' }
+      - name: The new setup puts in the AI engine when it is missing
+        shell: powershell
+        env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
+        run: |
+          if (Get-Command ollama -ErrorAction SilentlyContinue) { 'Ollama was already here' }
+          $d = "$env:TEMP\sagi-new"; New-Item $d -ItemType Directory -Force | Out-Null; Copy-Item .\* $d -Recurse -Force; Get-ChildItem $d -Recurse | Unblock-File
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$d\install.ps1" 2>&1 | Select-String -NotMatch '#' | Select-Object -Last 15
+          $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"; if (-not (Test-Path $o)) { throw 'Ollama was not installed' }
+          & $o --version; (Invoke-RestMethod http://127.0.0.1:11434/api/version).version
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-setup, path: "window.png", retention-days: 3 }
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Build the Mac setup app
+        run: |
+          osacompile -o "Install Sagi.app" "setup/Install Sagi.applescript"
+          cp install.sh setup/setup.sh "Install Sagi.app/Contents/Resources/"; chmod +x "Install Sagi.app/Contents/Resources/"*.sh
+          cp mac/sagi.icns "Install Sagi.app/Contents/Resources/applet.icns"
+          codesign --force --deep -s - "Install Sagi.app"; codesign --verify --deep --strict "Install Sagi.app" && echo signed
+          ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip; ls -l Sagi-Mac-Setup.zip
+          mkdir t && ditto -x -k Sagi-Mac-Setup.zip t && ls -l "t/Install Sagi.app/Contents/Resources/"
+      - name: Install with what the app runs, and the AI engine with it
+        env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
+        run: |
+          which ollama || echo "no Ollama yet"
+          bash "t/Install Sagi.app/Contents/Resources/setup.sh" /tmp/s.log; tr '\r' '\n' < /tmp/s.log | grep -v '#' | tail -25
+          tail -1 /tmp/s.log | grep -qx 'SAGI-EXIT 0'
+          ls "$HOME/Applications/Sagi AI.app/Contents/MacOS"; cat "$HOME/Library/Application Support/Sagi/www/version.txt"
+          O=$(ls /Applications/Ollama.app/Contents/Resources/ollama "$HOME/Applications/Ollama.app/Contents/Resources/ollama" 2>/dev/null | head -1); [ -n "$O" ]; "$O" --version
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-setup, path: Sagi-Mac-Setup.zip, retention-days: 3 }
