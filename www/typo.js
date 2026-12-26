@@ -23,6 +23,8 @@ const Typo = (() => {
   const N = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)', NV = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }, MV = { 'oh five': '05', ten: '10', fifteen: '15', twenty: '20', 'twenty five': '25', 'twenty-five': '25', thirty: '30', 'thirty five': '35', 'thirty-five': '35', forty: '40', 'forty five': '45', 'forty-five': '45', fifty: '50', 'fifty five': '55', 'fifty-five': '55' };
   const DAYS = '((?: (?:for|on))?(?: (?:today|tonight|tomorrow|this week|next week|this weekend|(?:next |this )?(?:mon|tues|wednes|thurs|fri|satur|sun)day))?)[?.! ]*$', THING = '(reminder|alarm|timer)s?';
   const SAME = [
+    // Misheard by voice: "personal stent" was "personal assistant", "Shaghi" and "Saggy" were Sagi.
+    [/\bpersonal (?:stent|assistance|assist ant|assistants)\b/gi, 'personal assistant'], [/\b(?:shaghi|shaggi|saggi|sagee|saagi)\b/gi, 'Sagi'],
     [/\b(at|for|by|up|until|till) (?:like|around|about|maybe|say|exactly) (?=\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)\b)/gi, '$1 '],
     [new RegExp('\\b(at|for|by|up|to|make it) (' + N + ')[ -](oh five|twenty[ -]five|thirty[ -]five|forty[ -]five|fifty[ -]five|ten|fifteen|twenty|thirty|forty|fifty)(?! ?(?:min|sec|hour|day|dollar|rupee|euro|percent))\\b', 'gi'), (a, p, h, m) => p + ' ' + NV[h.toLowerCase()] + ':' + MV[m.toLowerCase()]],
     [/\b(\d{1,2}(?::\d\d)?)[- ]?ish\b/gi, '$1'], [/\b(up|get up) around (?=\d)/gi, '$1 at '],

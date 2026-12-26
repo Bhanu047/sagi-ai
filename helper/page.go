@@ -120,7 +120,16 @@ func render(s string) ([]byte, error) {
 	defer os.RemoveAll(dir)
 	c, stop := context.WithTimeout(context.Background(), 28*time.Second)
 	defer stop()
-	b, _ := exec.CommandContext(c, exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--user-data-dir="+dir, "--virtual-time-budget=9000", "--timeout=15000", "--dump-dom", u.String()).Output()
+	// The browser must go to the address that was checked above, and not ask for the name again.
+	pin := "--no-pings"
+	if _, e := netip.ParseAddr(u.Hostname()); e != nil && len(l) > 0 {
+		a := l[0].Unmap().String()
+		if l[0].Unmap().Is6() {
+			a = "[" + a + "]"
+		}
+		pin = "--host-resolver-rules=MAP " + u.Hostname() + " " + a
+	}
+	b, _ := exec.CommandContext(c, exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--user-data-dir="+dir, pin, "--virtual-time-budget=9000", "--timeout=15000", "--dump-dom", u.String()).Output()
 	if len(b) == 0 {
 		return nil, errors.New("The page took too long.")
 	}

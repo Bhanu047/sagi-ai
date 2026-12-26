@@ -18,7 +18,13 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || true)"
 if [ ! -f "$SRC/mac/sagi-helper-$CPU" ]; then
   echo "Downloading Sagi..."
   mkdir "$TMP/new"
-  curl -fL --retry 3 --progress-bar "https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Mac.tar.gz" | tar xz -C "$TMP/new"
+  # The newest version and its checksum come from GitHub. A damaged or changed download is not used.
+  INFO="$(curl -fsSL --retry 3 https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest)" || { echo "Sagi could not be reached. Check your internet connection."; exit 1; }
+  read -r TAG SUM <<<"$(osascript -l JavaScript -e 'function run(a){const r=JSON.parse(a[0]),x=(r.assets||[]).find(y=>y.name==="Sagi-Mac.tar.gz");return (r.tag_name||"-")+" "+((x&&x.digest)||"-")}' "$INFO")"
+  [[ "$TAG" =~ ^v[0-9]+$ && "$SUM" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "The newest version is not ready yet. Please try again later."; exit 1; }
+  curl -fL --retry 3 --progress-bar -o "$TMP/sagi.tar.gz" "https://github.com/Bhanu047/sagi-ai/releases/download/$TAG/Sagi-Mac.tar.gz"
+  [ "sha256:$(shasum -a 256 "$TMP/sagi.tar.gz" | cut -d' ' -f1)" = "$SUM" ] || { echo "The download was damaged. Please try again."; exit 1; }
+  tar xzf "$TMP/sagi.tar.gz" -C "$TMP/new"
   SRC="$TMP/new"
 fi
 
@@ -81,7 +87,8 @@ if [ -z "$OLLAMA" ] && [ -z "${SAGI_NO_OLLAMA:-}" ]; then
   if curl -fL --retry 3 --connect-timeout 30 --progress-bar -o "$TMP/Ollama.dmg" https://ollama.com/download/Ollama.dmg \
      && hdiutil attach -nobrowse -readonly -quiet -mountpoint "$TMP/dmg" "$TMP/Ollama.dmg"; then
     # Only the real Ollama, signed by its maker and checked by Apple, is used.
-    if codesign --verify --deep --strict "$TMP/dmg/Ollama.app" 2>/dev/null && codesign -dv "$TMP/dmg/Ollama.app" 2>&1 | grep -q '^Authority=Developer ID Application: .*Ollama'; then
+    # Ollama is made by Infra Technologies, Inc. This is their team number at Apple, and Apple must have checked the app.
+    if codesign --verify --deep --strict "$TMP/dmg/Ollama.app" 2>/dev/null && codesign -dv "$TMP/dmg/Ollama.app" 2>&1 | grep -qx 'TeamIdentifier=3MU9H2V9Y9' && spctl -a -t exec "$TMP/dmg/Ollama.app" 2>/dev/null; then
       TO=/Applications; [ -w "$TO" ] || TO="$HOME/Applications"; mkdir -p "$TO"
       rm -rf "$TO/Ollama.app"; cp -R "$TMP/dmg/Ollama.app" "$TO/" && echo "Ollama is installed."
     else echo "The downloaded Ollama is not signed by its maker, so it was not installed."; fi
