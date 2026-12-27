@@ -176,3 +176,13 @@ check my email every weekday at 6 pm and tell me what is important
 every morning at 8 read me the latest news
 tell me the weather every day at 7 am
 show me the gold price every monday at 9
+# found in the big test
+is it gonna rain tomorrow
+what is the weather gonna be like tomorrow
+who emailed me today
+did priya email me
+remind me to pay rent on the first
+remind me on the fifteenth to pay the card
+what day is christmas this year
+add eggs bread and butter to the list
+remember that my wifi password is in the drawer

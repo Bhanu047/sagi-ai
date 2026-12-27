@@ -13,7 +13,8 @@ const Quick = (() => {
   function direct(text) {
     const t = text.toLowerCase().replace(/[.!?]+$/, '').replace(/^\W*(?:(?:hey|ok|okay|uh|um|so|now|please|well|yes|just|and|sagi|saghi|sagy)[ ,.!]+)*/, '').replace(/^(?:how )?(?:can|could|will|would) you (?:please |now )?/, '').replace(/^(?:please|just|now) /, '').replace(/[ ,]+(?:please|for me|now|sagi|right now)$/g, '').trim(); if (t.length > 70) return Routine.match(t) || See.match(t, text) || typed(text);
     const go = (action, reply, percent) => ({ args: { action, ...percent == null ? {} : { percent } }, reply }), V = '(?:the |my |your )?(?:volume|sound)'; let m;
-    if (/\b(?:volume|sound)\b/.test(t) && /^(?:set|turn|put|make|change|raise|increase|lower|reduce|decrease|bring|keep|volume|sound|full|max|maximum)\b/.test(t)) {
+    // "Make my message sound more polite: ..." is about words, not the speakers.
+    if (/\b(?:volume|sound)\b/.test(t) && !/:|\bsounds?\b(?: (?:a (?:bit|little)|much|very|so))? (?:more|less|like|better|nicer|polite|professional|formal|natural|human|good|great|friendly|smart|confident|clear|right|correct|rude|bad|kind|warm)\b|\b(?:message|text|email|e-mail|mail|letter|sentence|paragraph|reply|essay|post|caption|answer|words?)\b/.test(t) && /^(?:set|turn|put|make|change|raise|increase|lower|reduce|decrease|bring|keep|volume|sound|full|max|maximum)\b/.test(t)) {
       // "By 10" is a step, not the new volume.
       if (/\bby \w+/.test(t) && !/\bto \w+/.test(t)) return /\b(?:up|raise|increase|louder|higher)\b/.test(t) ? go('volume_up', 'Louder now.') : go('volume_down', 'Softer now.');
       m = /\b(\d{1,3})\b/.exec(t); const w = m ? +m[1] : /\b(?:full|max|maximum|hundred|highest)\b/.test(t) ? 100 : /\bhalf\b/.test(t) ? 50 : (() => { const x = /\b((?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|ten|fifteen|five|zero)\b/.exec(t); return x ? x[1] === 'zero' ? 0 : More.num(x[1]) : null; })();
