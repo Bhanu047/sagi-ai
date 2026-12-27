@@ -59,6 +59,7 @@ You need about 10 GB of free disk space. 16 GB of memory or more is best. With 8
 |---|---|---|
 | **Windows** | [Sagi-Setup.exe](https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Setup.exe) | Open it and press **Install** |
 | **Mac** | [Sagi-Mac-Setup.zip](https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Mac-Setup.zip) | Open the zip, then open **Install Sagi** |
+| **Linux Mint** (and Ubuntu) | [install-linux.sh](https://github.com/Bhanu047/sagi-ai/raw/main/install-linux.sh) | In the Terminal: `bash ~/Downloads/install-linux.sh` |
 
 The first time, your computer warns you, because Sagi is new and not yet signed by a paid certificate:
 
@@ -66,6 +67,16 @@ The first time, your computer warns you, because Sagi is new and not yet signed 
 - **Mac** says it cannot check the app. Press **Done**. Then open **System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to "Install Sagi". On older Macs you can right-click the app and choose **Open**.
 
 ### Or with one line
+
+#### Linux Mint (XFCE, Cinnamon or MATE) and Ubuntu
+
+Open the **Terminal** and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install-linux.sh | bash
+```
+
+It asks for your password once, to add a few small programs from Linux Mint's own software list (for windows, typing, music and the keyring), Chromium if you have no Chrome-type browser, and Ollama. Then Sagi is in the app menu as **Sagi AI**. Her files stay in your home folder, in `~/.local/share/sagi-ai`. Works on normal PCs (x86-64) with the X11 desktop that Linux Mint uses.
 
 #### Mac
 
