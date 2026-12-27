@@ -53,15 +53,16 @@ jobs:
           if (-not $p.HasExited) { Stop-Process $p -Force }
       - name: The new setup puts in the AI engine when it is missing
         shell: powershell
-        timeout-minutes: 25
-        env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
+        timeout-minutes: 40
+        env: { SAGI_NO_OPEN: "1" }
         run: |
+          $t0 = Get-Date
           $d = "$env:TEMP\sagi-new"; New-Item $d -ItemType Directory -Force | Out-Null; Copy-Item .\* $d -Recurse -Force; Get-ChildItem $d -Recurse | Unblock-File
           $p = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$d\install.ps1`"" -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
-          $null = $p.Handle; if (-not $p.WaitForExit(600000)) { "setup still running after 15 minutes"; Get-Content "$env:TEMP\o.txt" -Tail 30; "--- errors:"; Get-Content "$env:TEMP\e.txt" -Tail 30; "--- programs:"; Get-CimInstance Win32_Process | Where-Object { $_.Name -match "ollama|curl|powershell|setup|tmp" } | Format-Table Name, ProcessId, ParentProcessId, CommandLine -AutoSize | Out-String -Width 300; throw "hang" }
-          Get-Content "$env:TEMP\o.txt" | Select-String -NotMatch '#' | Select-Object -Last 20; "exit $($p.ExitCode)"
+          $null = $p.Handle; if (-not $p.WaitForExit(2100000)) { "setup still running after 15 minutes"; Get-Content "$env:TEMP\o.txt" -Tail 30; "--- errors:"; Get-Content "$env:TEMP\e.txt" -Tail 30; "--- programs:"; Get-CimInstance Win32_Process | Where-Object { $_.Name -match "ollama|curl|powershell|setup|tmp" } | Format-Table Name, ProcessId, ParentProcessId, CommandLine -AutoSize | Out-String -Width 300; throw "hang" }
+          Get-Content "$env:TEMP\o.txt" | Select-String -NotMatch '#' | Select-Object -Last 20; "exit $($p.ExitCode) after $([int]((Get-Date) - $t0).TotalMinutes) minutes"; "--- errors:"; Get-Content "$env:TEMP\e.txt" -Tail 8
           $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"; if (-not (Test-Path $o)) { throw 'Ollama was not installed' }
-          & $o --version; (Invoke-RestMethod http://127.0.0.1:11434/api/version).version
+          & $o --version; (Invoke-RestMethod http://127.0.0.1:11434/api/version).version; & $o list
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: windows-setup, path: "window.png", retention-days: 3 }
