@@ -41,11 +41,12 @@ jobs:
           $g = Get-AuthenticodeSignature "$env:TEMP\o.exe"; "status: $($g.Status)"; "subject: $($g.SignerCertificate.Subject)"
       - name: The new setup puts in the AI engine when it is missing
         shell: powershell
-        timeout-minutes: 20
+        timeout-minutes: 25
         env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
         run: |
           $d = "$env:TEMP\sagi-new"; New-Item $d -ItemType Directory -Force | Out-Null; Copy-Item .\* $d -Recurse -Force; Get-ChildItem $d -Recurse | Unblock-File
-          $p = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$d\install.ps1`"" -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
+          $p = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$d\install.ps1`"" -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
+          $null = $p.Handle; if (-not $p.WaitForExit(900000)) { "setup still running after 15 minutes"; Get-Content "$env:TEMP\o.txt" -Tail 30; throw "hang" }
           Get-Content "$env:TEMP\o.txt" | Select-String -NotMatch '#' | Select-Object -Last 20; "exit $($p.ExitCode)"
           $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"; if (-not (Test-Path $o)) { throw 'Ollama was not installed' }
           & $o --version; (Invoke-RestMethod http://127.0.0.1:11434/api/version).version
