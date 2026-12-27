@@ -16,7 +16,6 @@ body{letter-spacing:.005em}
 aside{background:radial-gradient(420px 320px at 0 100%,#3159B766,#0000),radial-gradient(340px 260px at 100% 0,#6D5CFF25,#0000),linear-gradient(160deg,#0B1428,#070B16 72%)}
 .brand{font-family:var(--body);font-weight:750;letter-spacing:.16em;text-transform:uppercase;font-size:25px}
 .brand img{width:42px;height:42px;filter:drop-shadow(0 0 12px #5F9BFF55)}
-.new,.#never{color:inherit}
 .new{background:linear-gradient(135deg,#8DEBFF,#638CFF 60%,#987CFF);color:#071326;border-radius:13px;box-shadow:0 7px 22px #4B83FF30}
 .sidebtn{border-radius:11px}.sidebtn svg{color:#7DDCFF}
 .find:focus-within{box-shadow:0 0 0 2px #5D9BFF}
@@ -49,3 +48,14 @@ h1,h2,h3,.b h4{font-family:var(--display);font-weight:650;letter-spacing:-.035em
 #toast{background:#10203A;border:1px solid #3D659D}
 @media(max-width:760px){#welcome img{max-width:min(78vw,34vh)}}
 @media(prefers-reduced-motion:reduce){#welcome img{animation:none}}
+
+/* Recolor and animate Sagi's existing voice-state orb. */
+.moon img{background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 0 22px #5C9DFF55)}
+.moon::before{background:radial-gradient(closest-side,#4D91FF00 43%,#67D8FF70 48%,#547EFF3F 58%,#987BFF20 72%,#4D91FF00 84%)}
+.moon i{border-color:#76CFFF}
+.moon u{background:conic-gradient(#0000 0 55%,#78CFFF);inset:-22px}
+#cvState{color:#7EDBFF}
+#cv[data-s=think] .moon u{filter:drop-shadow(0 0 10px #5D9EFF)}
+#cv[data-s=speak] .moon img{filter:drop-shadow(0 0 34px #5B9BFFAA)}
+#cv[data-s=listen] .moon img{filter:drop-shadow(0 0 30px #71DFFF99)}
+@media(prefers-reduced-motion:reduce){.moon img,#cv[data-s=think] .moon u{animation:none!important}}
