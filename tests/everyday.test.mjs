@@ -40,3 +40,8 @@ test('after the list of emails: who sent, when, search, and the exact email for 
   for(const t of ['reply to number 3 saying I will apply','delete number 3','forward the third one to my manager'])assert.match(b.Mail.ref(t),/id 1-inbox-3\b/,t);
   assert.match(b.Mail.ref('reply to Priya'),/id 1-inbox-2\b/);assert.match(b.Mail.ref('mark them all as read'),/cannot mark/);assert.match(b.Mail.ref('reply to it'),/not clear which one/);
   assert.equal(b.Mail.parse('reply to number 3 saying hi'),null);assert.equal(b.Mail.ref('what is the weather'),'')});
+test('"reply to number 2 saying ..." makes the reply card with the exact words, a last "thanks" included',()=>{const b=load();b.set.name='Bhanu';b.Mail.last={t:Date.now(),at:0,items:[{who:'Amazon',from:'a@amazon.com',subject:'Your package',when:'today',id:'1-inbox-1'},{who:'Priya Shah',from:'p@bw.com',subject:'Portfolio link',when:'today',id:'1-inbox-2'}]};b.cur={m:[{r:'assistant',c:'list',acts:[{n:'my_emails'}]}]};
+  let d=b.direct1('reply to number 2 saying I will come on Monday');assert.equal(d.name,'send_email');assert.equal(d.args.answer_to,'1-inbox-2');assert.equal(d.args.body,'Hi Priya,\n\nI will come on Monday.\n\nBest regards,\nBhanu');
+  d=b.direct1('answer Priya with thanks');assert.equal(d.args.answer_to,'1-inbox-2');assert.match(d.args.body,/\n\nThanks\.\n\n/);
+  d=b.direct1('reply to the first one saying ok');assert.match(d.args.body,/^Hello,\n\nOk\./);
+  assert.equal(b.direct1('reply to it'),null)});

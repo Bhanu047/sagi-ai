@@ -3,6 +3,7 @@
 // No AI decides whether to look: it said "I pulled up your emails" again and again and never showed one.
 const Mail = (() => {
   const { str } = Act.kit, LIFE = 9e5, E = '(?:e-?mails?|mails?|inbox(?:es)?|mail ?box(?:es)?)'; let last = null; // the list that the owner saw last
+  let raw0 = '', heard0 = ''; // the owner's words as said, with their capitals and a last "thanks", for the text of a reply
   const live = () => last && Date.now() - last.t < LIFE ? last : null;
   const NUM = { first: 1, one: 1, second: 2, two: 2, third: 3, three: 3, fourth: 4, four: 4, fifth: 5, five: 5, sixth: 6, six: 6, seventh: 7, seven: 7, eighth: 8, eight: 8, ninth: 9, nine: 9, tenth: 10, ten: 10 };
   const norm = s => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\be mail/g, 'email').replace(/\b(?:u+h+|u+m+|h+m+|e+r+m*|a+h+)\b[,.]*/g, ' ').replace(/[?!.]+(?=\s|$)/g, ' ').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:(?:hey|hi|hello|ok|okay|please|sagi|so|now|then|and|yes|yeah|no|sorry|actually|just|well|can you|could you|will you|would you|i (?:just )?(?:want|wanna|would like|need|like)(?: you)?(?: to)?(?: know| see)?|i'd like(?: you)? to(?: know| see)?) )+/, '').replace(/ (?:please|now|sagi|for me|right now)$/, '').trim();
@@ -10,7 +11,7 @@ const Mail = (() => {
   // What does the owner want to see? null: not about the mailbox.
   function parse(text) {
     const t = norm(text); if (!t || t.length > 260) return null; const has = new RegExp('\\b' + E + '\\b').test(t), x = live(); let m;
-    if (x) { const f = after(t, x); if (f) return f; }
+    if (x) { raw0 = text; const f = after(t, x); if (f) return f; }
     if (/[\u0c05-\u0c58\u0905-\u0939]/.test(t)) return new RegExp('\\u0c2e\\u0c46\\u0c2f\\u0c3f\\u0c32\\u0c4d|\\u0c2e\\u0c46\\u0c2f\\u0c3f\\u0c33\\u0c4d|\\u0c07\\u0c28\\u0c4d\\u200c\\u0c2c\\u0c3e\\u0c15\\u0c4d\\u0c38\\u0c4d|\\u0908\\u092e\\u0947\\u0932|\\u0908-\\u092e\\u0947\\u0932|\\u092e\\u0947\\u0932(?=[ ?\\u0964]|$)|\\u0907\\u0928\\u092c\\u0949\\u0915\\u094d\\u0938').test(t) && !new RegExp('\\u0c2a\\u0c02\\u0c2a\\u0c41|\\u0c2a\\u0c02\\u0c2a\\u0c3f\\u0c02\\u0c1a|\\u0c30\\u0c3e\\u0c2f\\u0c3f|\\u0c30\\u0c3e\\u0c2f\\u0c02\\u0c21\\u0c3f|\\u0c24\\u0c4a\\u0c32\\u0c17\\u0c3f\\u0c02\\u0c1a|\\u0c21\\u0c3f\\u0c32\\u0c40\\u0c1f\\u0c4d|\\u0c2d\\u0c47\\u0c1c|\\u092d\\u0947\\u091c|\\u0932\\u093f\\u0916|\\u0921\\u093f\\u0932\\u0940\\u091f|\\u0939\\u091f\\u093e|\\u091c\\u0935\\u093e\\u092c').test(t) && new RegExp('\\u0c1a\\u0c46\\u0c2a\\u0c4d\\u0c2a|\\u0c1a\\u0c46\\u0c2a\\u0c4d\\u0c2a\\u0c41|\\u0c1a\\u0c42\\u0c2a\\u0c3f\\u0c02\\u0c1a|\\u0c1a\\u0c42\\u0c2a\\u0c41|\\u0c1a\\u0c26\\u0c41\\u0c35\\u0c41|\\u0c1a\\u0c26\\u0c35|\\u0c35\\u0c1a\\u0c4d\\u0c1a|\\u0c09\\u0c28\\u0c4d\\u0c28\\u0c3e|\\u0c1a\\u0c42\\u0c21|\\u0c1a\\u0c42\\u0c21\\u0c41|\\u0c1a\\u0c46\\u0c15\\u0c4d|\\u0c0f\\u0c2e\\u0c3f|\\u0c0f\\u0c02\\u0c1f\\u0c3f|\\u092c\\u0924\\u093e|\\u0926\\u093f\\u0916\\u093e|\\u092a\\u0922\\u093c|\\u092a\\u0922|\\u0906\\u090f|\\u0906\\u092f\\u093e|\\u0906\\u0908|\\u0926\\u0947\\u0916|\\u091a\\u0947\\u0915|\\u0915\\u094d\\u092f\\u093e').test(t) ? { what: 'list' } : null; // the same question in Telugu or Hindi
     // "Who emailed me today?", "Did Priya email me?": the list, from that person when one is named.
     if ((m = /^(?:who (?:has |have )?(?:e-?mailed|mailed|wrote to|written to|sent)(?: me)?(?: (?:an? |any )?(?:e-?mails?|mails?|messages?))?|(?:did|has) (anyone|anybody|someone|somebody|[\p{L}.' -]{2,30}?) (?:e-?mail(?:ed)?|mail(?:ed)?|write to|wrote to|send|sent)(?: me)?(?: (?:an? |any )?(?:e-?mails?|mails?))?)(?: (today|yesterday|this week))?$/u.exec(t))) { const o = { what: 'list' }, w = m[1]; if (w && !/^(?:anyone|anybody|someone|somebody)$/.test(w)) o.from = w; if (m[2]) o.days = { today: 1, yesterday: 2, 'this week': 7 }[m[2]]; return o; }
@@ -40,6 +41,14 @@ const Mail = (() => {
     if (x.accounts) return /^(?:both|all|all of them|yes|yes please|please|sure|one (?:after|by) (?:the )?(?:other|one|another)|one after another|either|any|check(?: them| both| it| all)*)$/.test(t) || !t ? { what: 'list' } : (m = /^(?:check |the |open )*(first|second|third|other)(?: one| account)?(?: first)?$/.exec(t)) ? { what: 'list', account: m[1] } : null;
     if (!n) return null; const now = x.at || 0;
     if (/^(?:please|yes|yes please|yeah|yep|sure|ok|okay|go ahead|do it|read(?: it| them| that| all| all of them| them all| everything| out| it out| them out| it out loud| them out loud| out loud| me)*|(?:read (?:them |it )?)?one (?:after|by) (?:the )?(?:other|one|another)|start|start reading|both|all|all of them)$/.test(t)) return now && /\b(?:it|that)\b/.test(t) ? one(now) : now ? one(now + 1) : one(1);
+    // "Reply to number 3 saying I will apply": the card with the reply comes at once. The owner reads it and says yes or no.
+    if ((m = /^(?:reply|answer|respond|write back)(?: to)? (?:(it|that|this|this one|that one|him|her|them)|(?:number |no |#)(\d{1,2})|(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)(?: one| e-?mail| mail)?|([\p{L}.' -]{2,30}?)) (?:saying|and say|and tell (?:him|her|them)|to say|and write|with|that)\b/u.exec(t))) {
+      let i = m[2] ? +m[2] : m[3] ? (m[3] === 'last' ? n : NUM[m[3]]) : m[1] ? (now || (n === 1 ? 1 : 0)) : 0;
+      if (m[4]) { const k = m[4].replace(/^(?:the )?(?:one|e-?mail|mail) from /, '').split(' ')[0]; i = x.items.findIndex(e => e.who.toLowerCase().split(/\W+/).includes(k)) + 1; }
+      const b = /(?:saying|and say|and tell (?:him|her|them)|to say|and write|with|that)(?: that)?\s+([\s\S]{2,400})$/i.exec(heard0 || raw0)?.[1]?.trim().replace(/[\s,]+(?:please|thanks sagi|sagi)[.!]*$/i, '');
+      if (i >= 1 && i <= n && b) { const e = x.items[i - 1], first = String(e.who || '').split(/\s+/)[0], hi = first && !/[@\d]/.test(e.who) && !/\b(?:no-?reply|team|support|info|news|notifications?|jobs|alerts?|bank|amazon|linkedin|service)\b/i.test(e.who + ' ' + e.from) ? 'Hi ' + first + ',' : 'Hello,', said = b.replace(/^./, c => c.toUpperCase()).replace(/([^.!?])$/, '$1.');
+        return { what: 'reply', id: e.id, body: hi + '\n\n' + said + '\n\n' + (typeof set !== 'undefined' && set.name ? 'Best regards,\n' + set.name : 'Best regards') }; }
+    }
     if ((m = /^(?:who (?:sent|wrote|is)(?: me)?|when (?:did|was|came)|what time (?:did|was|came))(?: (?:the|that|this))? (?:(?:e-?mail|mail|one) )?(?:number |no |#)?(\d{1,2}|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)(?:st|nd|rd|th)?(?: one| e-?mail| mail)?(?: (?:from|sent|come|arrive|send it))?$/.exec(t))) { const i = m[1] === 'last' ? n : +m[1] || NUM[m[1]]; return i >= 1 && i <= n ? { what: 'who', n: i } : one(i); }
     if ((m = /^when (?:did|was) ([\p{L}.' -]{2,30}?) (?:send|sent|write|wrote|e-?mail|mail)(?: (?:it|that|me|this))?$/u.exec(t))) { const k = m[1].toLowerCase(), i = x.items.findIndex(e => e.who.toLowerCase().split(/\W+/).includes(k.split(' ')[0])); if (i >= 0) return { what: 'who', n: i + 1 }; }
     if (/^(?:read |the |and |go to |show )*(?:next|next one|next (?:e-?mail|mail)|another one|what else|and then|continue)$/.test(t)) return one(now + 1);
@@ -70,7 +79,7 @@ const Mail = (() => {
   }
   // The owner asked for it in clear words, so no extra Yes. When an AI wants to look, the card still asks.
   let own = null;
-  const direct = text => { const a = parse(text); if (a && a.what === 'list') { const l = /[\u0c05-\u0c39]/.test(text) ? 'te' : /[\u0905-\u0939]/.test(text) ? 'hi' : ''; if (l) a.lang = l; } own = a; return a ? { name: 'my_emails', args: a, reply: '' } : null; };
+  const direct = text => { const a = parse(text); if (a?.what === 'reply') { own = null; return { name: 'send_email', args: { answer_to: a.id, body: a.body, subject: '' }, reply: '' }; } if (a && a.what === 'list') { const l = /[\u0c05-\u0c39]/.test(text) ? 'te' : /[\u0905-\u0939]/.test(text) ? 'hi' : ''; if (l) a.lang = l; } own = a; return a ? { name: 'my_emails', args: a, reply: '' } : null; };
   // "I just pulled up your newest emails. Would you like me to read any?" Nothing on the screen: then the list comes now.
   const ABOUT = new RegExp('\\b(?:your|the|those|these|newest|recent|latest|any) (?:[\\w@.]+ ){0,4}' + E + '\\b|\\binbox\\b', 'i'), SAYS = /\b(?:i(?:'|\u2019)?(?:ve| have)? (?:just |now |already |also )*(?:pulled|fetched|checked|got|gotten|opened|retrieved|loaded|looked|found|brought|have)|let me|i(?:'|\u2019)?ll|i will|i(?:'|\u2019)?m (?:now )?(?:checking|fetching|looking|pulling|getting|opening)|here (?:are|is)|which one would you like me to check)\b/i;
   const pretends = (said, asked) => {
@@ -134,5 +143,5 @@ const Mail = (() => {
       return { quiet, ask: 'Look in your email?', rows: [['Which', a.unread ? 'Unread emails' : 'Newest emails'], a.from && ['From', a.from], a.words && ['Words', a.words]], yes: 'Yes, look', safe: true, doing: 'Looking in your email...', done: 'Looked in your email', run: async (_, sig) => pack(await list(a, sig, all)) };
     }
   };
-  return { direct, parse, pretends, shown, note, ref, words, when, get last() { return last; }, set last(v) { last = v; } };
+  return { heard: r => { heard0 = String(r || ''); }, direct, parse, pretends, shown, note, ref, words, when, get last() { return last; }, set last(v) { last = v; } };
 })();
