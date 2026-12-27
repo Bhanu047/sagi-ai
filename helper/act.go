@@ -270,6 +270,9 @@ func trash(p string) error {
 	if !inside(p, realHome()) {
 		return errors.New("Sagi only deletes from your home folder, so that it can be brought back from the Trash.")
 	}
+	if linux {
+		return linuxTrash(p)
+	}
 	if runtime.GOOS == "darwin" && exists("/usr/bin/trash") {
 		if exec.Command("/usr/bin/trash", p).Run() == nil && !exists(p) {
 			return nil
@@ -329,6 +332,9 @@ func tree(root string) ([]byte, error) {
 
 // Sound, music and locking.
 func control(kind string, n int) ([]byte, error) {
+	if linux {
+		return linuxControl(kind, n)
+	}
 	player := func(cmd string) string {
 		return `if application "Spotify" is running then
 tell application "Spotify" to ` + cmd + `
@@ -405,7 +411,7 @@ func act(op string, body []byte) ([]byte, error) {
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {
-			return nil, errors.New("Your Mac did not let Sagi read that file. Look in System Settings, Privacy & Security, Files and Folders.")
+			return nil, errors.New(onMac("Your Mac did not let Sagi read that file. Look in System Settings, Privacy & Security, Files and Folders.", "Your computer did not let Sagi read that file."))
 		}
 		return b, nil
 	case "open":
@@ -416,7 +422,7 @@ func act(op string, body []byte) ([]byte, error) {
 			return nil, fmt.Errorf("I could not find %s.", p)
 		}
 		if launch(p) != nil {
-			return nil, errors.New("Your Mac could not open it.")
+			return nil, errors.New(onMac("Your Mac could not open it.", "Your computer could not open it."))
 		}
 		return done(p)
 	case "web":
@@ -439,7 +445,7 @@ func act(op string, body []byte) ([]byte, error) {
 			return json.Marshal(map[string]any{"ok": true, "name": app})
 		}
 		if launch(u.String()) != nil {
-			return nil, errors.New("Your Mac could not open it.")
+			return nil, errors.New(onMac("Your Mac could not open it.", "Your computer could not open it."))
 		}
 		return done("")
 	case "page":
@@ -477,7 +483,11 @@ func act(op string, body []byte) ([]byte, error) {
 		if n == "" || strings.ContainsAny(n, "/\x00\n") {
 			return nil, errors.New("That is not the name of an app.")
 		}
-		if launch("-a", n) != nil {
+		if linux {
+			if err := linuxOpenApp(n); err != nil {
+				return nil, err
+			}
+		} else if launch("-a", n) != nil {
 			return nil, fmt.Errorf("I could not find an app called %s.", n)
 		}
 		return json.Marshal(map[string]any{"ok": true, "name": n})
@@ -505,7 +515,7 @@ func act(op string, body []byte) ([]byte, error) {
 		}
 		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err != nil {
-			return nil, errors.New("Your Mac did not let Sagi save there.")
+			return nil, errors.New(onMac("Your Mac did not let Sagi save there.", "Your computer did not let Sagi save there."))
 		}
 		_, err = f.Write(b)
 		if e := f.Close(); err != nil || e != nil {

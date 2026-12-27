@@ -294,7 +294,7 @@ wake me up at six thirty => at 6:30 AM
 wake me up tomorrow => For what time?
 seven => tomorrow at 7 AM
 set an alarm for monday => For what time?
-6 30 => Monday
+6 30 => Monday | tomorrow at 6:30 AM
 wake me up early tomorrow => For what time?
 what is the capital of france => AI
 # the same wish in other words

@@ -318,7 +318,7 @@ const More=(()=>{
   $('find').oninput=()=>list();$('find').onkeydown=e=>{if(e.key==='Escape'){$('find').value='';list()}};
   $('web').checked=set.web;$('web').onchange=e=>{set.web=e.target.checked;saveSet();if(set.web)toast('Sagi can search online without asking. Only the search words go online.');else toast('Sagi will ask before it searches online.')};
   document.querySelectorAll('[name=theme]').forEach(x=>{x.checked=x.value===set.theme;x.onchange=()=>{set.theme=x.value;saveSet();theme()}});
-  $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?(set.tray?'tray':'on'):'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
+  $('boot').onchange=async e=>{const on=e.target.checked;try{const r=await post('/startup',on?(set.tray?'tray':'on'):'off');if(!r.ok)throw Error(await r.text());toast(on?'Sagi will be ready when '+(MAC||typeof LINUX!=='undefined'&&LINUX?'you log in':'Windows starts'):'Sagi will not start by itself')}catch(x){e.target.checked=!on;toast('That did not work: '+(x.message||'try again'))}};
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();let seen=Date.now();const look=()=>{if(Date.now()-seen>3e5){seen=Date.now();version()}};setInterval(look,12e5);addEventListener('focus',look);
   tick();sync();setInterval(tick,3000);edge()}

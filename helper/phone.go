@@ -113,7 +113,7 @@ func phoneOn(key string) error {
 		}
 	}
 	if err != nil {
-		return errors.New("Your Mac did not open the door for the phone. " + err.Error())
+		return errors.New(onMac("Your Mac", "Your computer") + " did not open the door for the phone. " + err.Error())
 	}
 	phoneSrv = &http.Server{Handler: http.HandlerFunc(servePhone), ReadTimeout: 15 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	go phoneSrv.Serve(l)

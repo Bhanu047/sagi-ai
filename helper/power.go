@@ -41,7 +41,11 @@ func later(d time.Duration, f func()) *time.Timer { return time.AfterFunc(d, f) 
 
 func power(kind string, n int) ([]byte, error) {
 	yes := func(m map[string]any) ([]byte, error) { m["ok"] = true; return json.Marshal(m) }
-	if runtime.GOOS != "darwin" {
+	if linux {
+		if b, err := linuxPower(kind, n); err != errNot {
+			return b, err
+		}
+	} else if runtime.GOOS != "darwin" {
 		return control(kind, n)
 	}
 	switch kind {
@@ -111,6 +115,9 @@ func power(kind string, n int) ([]byte, error) {
 }
 
 func settings(name string) ([]byte, error) {
+	if linux {
+		return linuxSettings(name)
+	}
 	if runtime.GOOS != "darwin" {
 		return nil, errors.New("This works on Windows and Mac.")
 	}
@@ -130,6 +137,9 @@ func settings(name string) ([]byte, error) {
 
 // The app with that name, or else the one that was used before Sagi. It comes to the front.
 func front(name string) (string, error) {
+	if linux {
+		return linuxFront(name)
+	}
 	if runtime.GOOS != "darwin" {
 		return "", errors.New("This works on Windows and Mac.")
 	}
@@ -162,6 +172,9 @@ func target(name string) ([]byte, error) {
 }
 
 func typeText(text, name, key string) ([]byte, error) {
+	if linux {
+		return linuxType(text, name, key)
+	}
 	keys := map[string]string{"enter": "key code 36", "tab": "key code 48", "escape": "key code 53", "backspace": "key code 51", "save": `keystroke "s" using command down`, "copy": `keystroke "c" using command down`,
 		"paste": `keystroke "v" using command down`, "undo": `keystroke "z" using command down`, "select_all": `keystroke "a" using command down`}
 	if _, ok := keys[key]; key != "" && !ok {
@@ -209,6 +222,9 @@ var plainName = regexp.MustCompile(`^[\p{L}\p{N} .&+-]{1,60}$`)
 
 // Close or hide another program. It closes like Command-Q: a program with unsaved work asks first.
 func window(name, kind string) ([]byte, error) {
+	if linux {
+		return linuxWindowDo(name, kind)
+	}
 	if kind != "close" && kind != "minimize" {
 		return nil, errors.New("Sagi cannot do that with a window.")
 	}

@@ -33,3 +33,4 @@ android/.gradle/
 android/app/build/
 android/app/.cxx/
 glasses/node_modules/
+/linux/sagi-helper

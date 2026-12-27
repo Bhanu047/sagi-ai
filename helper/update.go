@@ -21,6 +21,7 @@ import (
 const releases = "https://github.com/Bhanu047/sagi-ai/releases/download/"
 
 func update() error {
+	pkg := onMac("Sagi-Mac.tar.gz", "Sagi-Linux.tar.gz")
 	web := http.Client{Timeout: 5 * time.Minute}
 	var r struct {
 		Tag    string `json:"tag_name"`
@@ -34,14 +35,14 @@ func update() error {
 		res.Body.Close()
 	}
 	for _, a := range r.Assets {
-		if a.Name == "Sagi-Mac.tar.gz" {
+		if a.Name == pkg {
 			want = a.Digest
 		}
 	}
 	// GitHub's API answers only 60 times an hour per internet address (an office or a VPN shares one). Then the plain file
 	// with the fingerprints, which is a normal download, gives the same.
 	if !regexp.MustCompile(`^sha256:[0-9a-f]{64}$`).MatchString(want) || !regexp.MustCompile(`^v\d+$`).MatchString(r.Tag) {
-		tag, sum, err := sums(&web, "Sagi-Mac.tar.gz")
+		tag, sum, err := sums(&web, pkg)
 		if err != nil {
 			return err
 		}
@@ -50,7 +51,7 @@ func update() error {
 	if want == "" || !regexp.MustCompile(`^v\d+$`).MatchString(r.Tag) {
 		return errors.New("The newest version is not ready yet. Please try again later.")
 	}
-	got, err := web.Get(releases + r.Tag + "/Sagi-Mac.tar.gz")
+	got, err := web.Get(releases + r.Tag + "/" + pkg)
 	if err != nil {
 		return errors.New("Check your internet connection.")
 	}
@@ -59,7 +60,7 @@ func update() error {
 	if err != nil {
 		return err
 	}
-	file := filepath.Join(tmp, "Sagi-Mac.tar.gz")
+	file := filepath.Join(tmp, pkg)
 	f, err := os.Create(file)
 	if err != nil {
 		return err
@@ -69,11 +70,11 @@ func update() error {
 	if e := f.Close(); err != nil || e != nil || "sha256:"+hex.EncodeToString(sum.Sum(nil)) != want {
 		return errors.New("The download was damaged. Please try again.")
 	}
-	if exec.Command("tar", "xzf", file, "-C", tmp).Run() != nil || !exists(filepath.Join(tmp, "install.sh")) {
+	if exec.Command("tar", "xzf", file, "-C", tmp).Run() != nil || !exists(filepath.Join(tmp, onMac("install.sh", "install-linux.sh"))) {
 		return errors.New("The download is not complete. Please try again.")
 	}
 	// In its own session, because the installer stops this helper.
-	c := exec.Command("/bin/bash", "-c", `sleep 1; ./install.sh > /dev/null 2>&1; cd / && rm -rf "$0"`, tmp)
+	c := exec.Command("/bin/bash", "-c", `sleep 1; ./`+onMac("install.sh", "install-linux.sh")+` > /dev/null 2>&1; cd / && rm -rf "$0"`, tmp)
 	c.Dir = tmp
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	return c.Start()

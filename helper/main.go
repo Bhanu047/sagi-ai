@@ -52,7 +52,7 @@ func openWindow() {
 		return
 	}
 	if runtime.GOOS != "darwin" {
-		_ = exec.Command("xdg-open", origin+"/").Start()
+		linuxWindow()
 		return
 	}
 	for _, name := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser"} {
@@ -105,7 +105,7 @@ func notify(title, text string) {
 		_ = exec.Command("osascript", "-e", "on run argv", "-e", `display notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"`, "-e", "end run", title, text).Run()
 		return
 	}
-	fmt.Println(title, "-", text)
+	linuxNotify(title, text)
 }
 
 func stepReminders() (waiting bool) {
@@ -144,6 +144,9 @@ func agentFile() string { return filepath.Join(home, "Library", "LaunchAgents", 
 
 func setStartup(how string) error {
 	on := how == "on" || how == "tray"
+	if linux {
+		return linuxStartup(on)
+	}
 	if runtime.GOOS != "darwin" {
 		return fmt.Errorf("this works on a Mac only")
 	}

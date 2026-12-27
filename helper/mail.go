@@ -74,6 +74,9 @@ func without(l []account, email string) []account {
 const keyName = "Sagi AI email"
 
 func savePassword(email, pass string) error {
+	if linux && os.Getenv("SAGI_TEST_SECRETS") == "" {
+		return linuxSavePassword(email, pass)
+	}
 	if runtime.GOOS != "darwin" {
 		return os.WriteFile(sub("secret-"+email), []byte(pass), 0o600) // only used while testing on Linux
 	}
@@ -90,6 +93,9 @@ func savePassword(email, pass string) error {
 func password(email string) (string, error) {
 	var b []byte
 	var err error
+	if linux && os.Getenv("SAGI_TEST_SECRETS") == "" {
+		return linuxPassword(email)
+	}
 	if runtime.GOOS != "darwin" {
 		b, err = os.ReadFile(sub("secret-" + email))
 	} else {
@@ -101,6 +107,10 @@ func password(email string) (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 func forgetPassword(email string) {
+	if linux && os.Getenv("SAGI_TEST_SECRETS") == "" {
+		linuxForget(email)
+		return
+	}
 	if runtime.GOOS != "darwin" {
 		_ = os.Remove(sub("secret-" + email))
 		return

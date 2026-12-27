@@ -145,9 +145,41 @@ jobs:
           node tests/check-act.mjs sent && node tests/check-pc.mjs
 
   # When every check has passed on main, this becomes the version everyone gets.
+  linux:
+    # Linux Mint 22 is made from Ubuntu 24.04, so this is the same base.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: helper/go.mod }
+      - name: The helper for Linux, and its tests
+        run: |
+          cd helper && go vet ./... && go test -count=1 ./... && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../linux/sagi-helper .
+      - name: The small programs Sagi uses on the desktop
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb wmctrl xdotool xclip playerctl libnotify-bin libsecret-tools pulseaudio-utils xfwm4 mousepad imagemagick >/dev/null
+      - name: The Linux setup, from start to end
+        env: { SAGI_NO_OLLAMA: "1", SAGI_NO_OPEN: "1" }
+        run: |
+          bash install-linux.sh < /dev/null
+          D="$HOME/.local/share/sagi-ai"; for f in sagi-helper www/index.html speak/libonnxruntime.so speak/libsherpa-onnx-c-api.so voice/small-encoder.int8.onnx speak/model.onnx sagi.png; do [ -s "$D/$f" ] || { echo "missing $f"; exit 1; }; done
+          grep -q '^StartupWMClass=SagiAI$' "$HOME/.local/share/applications/sagi-ai.desktop"
+      - name: Sagi opens in her own window, speaks, and the desktop orders work
+        run: |
+          Xvfb :9 -screen 0 1280x860x24 & sleep 2; export DISPLAY=:9; xfwm4 >/dev/null 2>&1 & sleep 2
+          "$HOME/.local/share/sagi-ai/sagi-helper" > helper.log 2>&1 & sleep 12
+          curl -fsS http://localhost:8765/ping
+          wmctrl -lx | tee windows.txt; grep -qi sagi windows.txt || { cat helper.log; exit 1; }
+          import -window root -resize 900x -quality 70 first.jpg; echo PIC1-START; base64 -w 0 first.jpg; echo; echo PIC1-END
+          node tests/check-linux.mjs
+          node tests/check-voices.mjs || { tail -30 helper.log; exit 1; }
+          import -window root -resize 900x -quality 70 shot.jpg; echo PIC-START; base64 -w 0 shot.jpg; echo; echo PIC-END
+      - uses: actions/upload-artifact@v4
+        with: { name: sagi-helper-linux, path: linux/sagi-helper, retention-days: 7 }
+
   release:
     # The newer Mac is checked too, but GitHub often has no free one for a long time, so it does not hold back a release.
-    needs: [rules, mac, windows]
+    needs: [rules, mac, windows, linux]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -162,6 +194,8 @@ jobs:
         with: { name: Sagi-Setup, path: . }
       - uses: actions/download-artifact@v4
         with: { name: Sagi-Mac-Setup, path: . }
+      - uses: actions/download-artifact@v4
+        with: { name: sagi-helper-linux, path: linux }
       - name: Pack and publish
         id: pack
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -172,11 +206,12 @@ jobs:
           chmod +x mac/SagiWindow; echo "$N" > www/version.txt
           zip -qr Sagi-Windows.zip www act speak voice window start.ps1 install.ps1 get.ps1 Sagi.modelfile sagi.ico LICENSE README.md
           tar czf Sagi-Mac.tar.gz www mac speak/espeak-ng-data speak/*.txt install.sh Sagi.modelfile LICENSE README.md
+          chmod +x linux/sagi-helper install-linux.sh; tar czf Sagi-Linux.tar.gz www linux speak/espeak-ng-data speak/*.txt install-linux.sh Sagi.modelfile LICENSE README.md
           { echo "$(git log -1 --format=%s)"; echo; echo 'If you already have Sagi, open it and press **Update**.'; echo; echo '**New to Sagi?** Download **Sagi-Setup.exe** (Windows) or **Sagi-Mac-Setup.zip** (Mac) below and open it. No typing needed.'; echo; echo 'Or, if you like typing:'; echo; echo '**Windows:** paste this in PowerShell:'; echo '```powershell'; echo 'irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex'; echo '```'; echo '**Mac:** paste this in Terminal:'; echo '```bash'; echo 'curl -fsSL https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/install.sh | bash'; echo '```'; } > notes.md
           # The fingerprints, in a plain file. A download link is not limited the way GitHub's API is, so setups and updates
           # can always check what they downloaded.
-          { echo "v$N"; sha256sum Sagi-Windows.zip Sagi-Mac.tar.gz Sagi-Setup.exe Sagi-Mac-Setup.zip; } > SHA256SUMS.txt; cat SHA256SUMS.txt
-          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz Sagi-Setup.exe Sagi-Mac-Setup.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Sagi $V" --notes-file notes.md --latest
+          { echo "v$N"; sha256sum Sagi-Windows.zip Sagi-Mac.tar.gz Sagi-Linux.tar.gz Sagi-Setup.exe Sagi-Mac-Setup.zip; } > SHA256SUMS.txt; cat SHA256SUMS.txt
+          gh release create "v$N" Sagi-Windows.zip Sagi-Mac.tar.gz Sagi-Linux.tar.gz Sagi-Setup.exe Sagi-Mac-Setup.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Sagi $V" --notes-file notes.md --latest
 
   # Updates an older Sagi with the Update button's own code.
   update:

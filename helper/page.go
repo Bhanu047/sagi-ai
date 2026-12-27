@@ -110,6 +110,11 @@ func render(s string) ([]byte, error) {
 			exe = p
 		}
 	}
+	if linux {
+		if b := chromium(); b != "" {
+			exe, _ = exec.LookPath(b)
+		}
+	}
 	if exe == "" {
 		return nil, errors.New("No browser was found.")
 	}

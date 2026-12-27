@@ -84,6 +84,9 @@ func calGet(address string) ([]byte, error) {
 }
 
 func screenshot() ([]byte, error) {
+	if linux {
+		return linuxScreenshot()
+	}
 	if runtime.GOOS != "darwin" {
 		return nil, errors.New("This works on Windows and Mac.")
 	}
