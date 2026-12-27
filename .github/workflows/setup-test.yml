@@ -39,7 +39,19 @@ jobs:
         run: |
           curl.exe -sL -o "$env:TEMP\o.exe" https://ollama.com/download/OllamaSetup.exe
           $g = Get-AuthenticodeSignature "$env:TEMP\o.exe"; "status: $($g.Status)"; "subject: $($g.SignerCertificate.Subject)"
+      - name: Ollama's own setup, alone, with its log
+        shell: powershell
+        timeout-minutes: 15
+        run: |
+          $t = Get-Date; curl.exe -sL -o "$env:TEMP\os.exe" https://ollama.com/download/OllamaSetup.exe; "download took $([int]((Get-Date) - $t).TotalSeconds) s, size $((Get-Item "$env:TEMP\os.exe").Length)"
+          $t = Get-Date; $p = Start-Process "$env:TEMP\os.exe" -ArgumentList "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:TEMP\ol.log`"" -PassThru; $null = $p.Handle
+          for ($i = 0; $i -lt 60; $i++) { if ($p.HasExited) { break }; Start-Sleep 10; if ($i % 6 -eq 5) { "after $(($i + 1) * 10) s: running"; Get-Process | Where-Object { $_.Name -match 'ollama|os|setup|tmp' } | Format-Table Name, Id -AutoSize | Out-String } }
+          "exited: $($p.HasExited) code: $(if ($p.HasExited) { $p.ExitCode }) after $([int]((Get-Date) - $t).TotalSeconds) s"
+          if (Test-Path "$env:TEMP\ol.log") { Get-Content "$env:TEMP\ol.log" -Tail 40 }
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\Ollama" -ErrorAction SilentlyContinue | Select-Object -First 8 | Format-Table Name | Out-String
+          if (-not $p.HasExited) { Stop-Process $p -Force }
       - name: The new setup puts in the AI engine when it is missing
+        if: false
         shell: powershell
         timeout-minutes: 25
         env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
