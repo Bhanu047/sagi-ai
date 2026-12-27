@@ -122,7 +122,11 @@ static class Setup {
     };
     using (Process p = new Process { StartInfo = ps }) {
       p.OutputDataReceived += read; p.ErrorDataReceived += read;
-      p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit();
+      p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+      // Not WaitForExit() alone: it also waits until every program started on the way has let go of the output, and the
+      // AI engine, started by the setup, keeps running. So wait for the setup itself, then a moment for its last lines.
+      while (!p.WaitForExit(1000)) { }
+      System.Threading.Thread.Sleep(1500);
       if (p.ExitCode != 0) throw new Exception("Setup stopped. " + string.Join(" ", last.ToArray()));
     }
     if (!File.Exists(Path.Combine(Home, @"www\version.txt"))) throw new Exception("Sagi was not put in place. Please try again.");
