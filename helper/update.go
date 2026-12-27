@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -21,21 +22,30 @@ const releases = "https://github.com/Bhanu047/sagi-ai/releases/download/"
 
 func update() error {
 	web := http.Client{Timeout: 5 * time.Minute}
-	res, err := web.Get("https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest")
-	if err != nil {
-		return errors.New("Check your internet connection.")
-	}
-	defer res.Body.Close()
 	var r struct {
 		Tag    string `json:"tag_name"`
 		Assets []struct{ Name, Digest string }
 	}
-	_ = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&r)
 	want := ""
+	if res, err := web.Get("https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest"); err == nil {
+		if res.StatusCode == 200 {
+			_ = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&r)
+		}
+		res.Body.Close()
+	}
 	for _, a := range r.Assets {
 		if a.Name == "Sagi-Mac.tar.gz" {
 			want = a.Digest
 		}
+	}
+	// GitHub's API answers only 60 times an hour per internet address (an office or a VPN shares one). Then the plain file
+	// with the fingerprints, which is a normal download, gives the same.
+	if !regexp.MustCompile(`^sha256:[0-9a-f]{64}$`).MatchString(want) || !regexp.MustCompile(`^v\d+$`).MatchString(r.Tag) {
+		tag, sum, err := sums(&web, "Sagi-Mac.tar.gz")
+		if err != nil {
+			return err
+		}
+		r.Tag, want = tag, sum
 	}
 	if want == "" || !regexp.MustCompile(`^v\d+$`).MatchString(r.Tag) {
 		return errors.New("The newest version is not ready yet. Please try again later.")
@@ -67,4 +77,33 @@ func update() error {
 	c.Dir = tmp
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	return c.Start()
+}
+
+// The release's file with the fingerprints: the version on the first line, then "checksum  name" lines.
+func sums(web *http.Client, name string) (string, string, error) {
+	res, err := web.Get("https://github.com/Bhanu047/sagi-ai/releases/latest/download/SHA256SUMS.txt")
+	if err != nil {
+		return "", "", errors.New("Check your internet connection.")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return "", "", errors.New("The newest version is not ready yet. Please try again later.")
+	}
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+	return parseSums(string(b), name)
+}
+
+func parseSums(b, name string) (string, string, error) {
+	lines := strings.Split(strings.ReplaceAll(b, "\r", ""), "\n")
+	line := regexp.MustCompile(`^([0-9a-f]{64}) +\*?` + regexp.QuoteMeta(name) + `$`)
+	tag := strings.TrimSpace(lines[0])
+	if !regexp.MustCompile(`^v\d+$`).MatchString(tag) {
+		return "", "", errors.New("The newest version is not ready yet. Please try again later.")
+	}
+	for _, l := range lines[1:] {
+		if m := line.FindStringSubmatch(l); m != nil {
+			return tag, "sha256:" + m[1], nil
+		}
+	}
+	return "", "", errors.New("The newest version is not ready yet. Please try again later.")
 }

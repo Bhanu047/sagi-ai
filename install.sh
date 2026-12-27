@@ -19,8 +19,16 @@ if [ ! -f "$SRC/mac/sagi-helper-$CPU" ]; then
   echo "Downloading Sagi..."
   mkdir "$TMP/new"
   # The newest version and its checksum come from GitHub. A damaged or changed download is not used.
-  INFO="$(curl -fsSL --retry 3 https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest)" || { echo "Sagi could not be reached. Check your internet connection."; exit 1; }
-  read -r TAG SUM <<<"$(osascript -l JavaScript -e 'function run(a){const r=JSON.parse(a[0]),x=(r.assets||[]).find(y=>y.name==="Sagi-Mac.tar.gz");return (r.tag_name||"-")+" "+((x&&x.digest)||"-")}' "$INFO")"
+  # GitHub's API answers only 60 times an hour per internet address (an office or a VPN shares one). Then the plain file
+  # with the fingerprints, which is a normal download, gives the same.
+  TAG=-; SUM=-
+  if INFO="$(curl -fsSL --retry 2 https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest 2>/dev/null)"; then
+    read -r TAG SUM <<<"$(osascript -l JavaScript -e 'function run(a){const r=JSON.parse(a[0]),x=(r.assets||[]).find(y=>y.name==="Sagi-Mac.tar.gz");return (r.tag_name||"-")+" "+((x&&x.digest)||"-")}' "$INFO" 2>/dev/null)"
+  fi
+  if ! [[ "$TAG" =~ ^v[0-9]+$ && "$SUM" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    SUMS="$(curl -fsSL --retry 3 https://github.com/Bhanu047/sagi-ai/releases/latest/download/SHA256SUMS.txt)" || { echo "Sagi could not be reached. Check your internet connection."; exit 1; }
+    TAG="$(printf '%s\n' "$SUMS" | head -1 | tr -d '\r')"; SUM="sha256:$(printf '%s\n' "$SUMS" | tr -d '\r' | awk '$2=="Sagi-Mac.tar.gz"||$2=="*Sagi-Mac.tar.gz"{print $1}' | head -1)"
+  fi
   [[ "$TAG" =~ ^v[0-9]+$ && "$SUM" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "The newest version is not ready yet. Please try again later."; exit 1; }
   curl -fL --retry 3 --progress-bar -o "$TMP/sagi.tar.gz" "https://github.com/Bhanu047/sagi-ai/releases/download/$TAG/Sagi-Mac.tar.gz"
   [ "sha256:$(shasum -a 256 "$TMP/sagi.tar.gz" | cut -d' ' -f1)" = "$SUM" ] || { echo "The download was damaged. Please try again."; exit 1; }

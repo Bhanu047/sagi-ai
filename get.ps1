@@ -9,15 +9,28 @@ $dest = Join-Path $env:LOCALAPPDATA 'Sagi'
 if (-not $From) {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   if (-not $DownloadOnly) { Write-Host 'Downloading the newest Sagi (about 20 MB)...' }
-  $release = Invoke-RestMethod 'https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest' -Headers @{ 'User-Agent' = 'Sagi' } -TimeoutSec 20
-  $asset = $release.assets | Where-Object { $_.name -eq 'Sagi-Windows.zip' } | Select-Object -First 1
-  if (-not $asset -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'The newest version is not ready yet. Please try again later.' }
+  # GitHub's API answers only 60 times an hour per internet address (an office or a VPN shares one). Then the plain file
+  # with the fingerprints, which is a normal download, gives the same.
+  $tag = $null; $digest = $null
+  try {
+    $release = Invoke-RestMethod 'https://api.github.com/repos/Bhanu047/sagi-ai/releases/latest' -Headers @{ 'User-Agent' = 'Sagi' } -TimeoutSec 20
+    $asset = $release.assets | Where-Object { $_.name -eq 'Sagi-Windows.zip' } | Select-Object -First 1
+    $tag = $release.tag_name; $digest = $asset.digest
+  } catch { }
+  if ($tag -notmatch '^v\d+$' -or $digest -notmatch '^sha256:[0-9a-f]{64}$') {
+    $sums = (Invoke-WebRequest 'https://github.com/Bhanu047/sagi-ai/releases/latest/download/SHA256SUMS.txt' -UseBasicParsing -TimeoutSec 30).Content
+    if ($sums -is [byte[]]) { $sums = [Text.Encoding]::ASCII.GetString($sums) }
+    $lines = $sums -split "`r?`n"; $tag = $lines[0].Trim()
+    $line = $lines | Where-Object { $_ -match '^([0-9a-f]{64}) +\*?Sagi-Windows\.zip$' } | Select-Object -First 1
+    if ($line -match '^([0-9a-f]{64})') { $digest = 'sha256:' + $Matches[1] }
+  }
+  if ($tag -notmatch '^v\d+$' -or $digest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'The newest version is not ready yet. Please try again later.' }
   $From = Join-Path ([IO.Path]::GetTempPath()) ('sagi-new-' + [guid]::NewGuid().ToString('N'))
   $null = New-Item $From -ItemType Directory
   $zip = "$From.zip"
   try {
-    Invoke-WebRequest "https://github.com/Bhanu047/sagi-ai/releases/download/$($release.tag_name)/Sagi-Windows.zip" -OutFile $zip -UseBasicParsing
-    if ('sha256:' + (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $asset.digest) { throw 'The download was damaged. Please try again.' }
+    Invoke-WebRequest "https://github.com/Bhanu047/sagi-ai/releases/download/$tag/Sagi-Windows.zip" -OutFile $zip -UseBasicParsing
+    if ('sha256:' + (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $digest) { throw 'The download was damaged. Please try again.' }
     Expand-Archive $zip $From -Force
   } finally { Remove-Item $zip -Force -ErrorAction SilentlyContinue }
   if (-not (Test-Path "$From\install.ps1")) { throw 'The download is not complete. Please try again.' }

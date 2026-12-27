@@ -81,12 +81,21 @@ static class Setup {
   static void Install() {
     Say("Looking for the newest Sagi...");
     WebClient web = new WebClient(); web.Headers["User-Agent"] = "Sagi-Setup";
-    string json;
-    try { json = web.DownloadString(Latest); } catch { throw new Exception("Sagi could not be reached. Check your internet connection."); }
-    var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
-    string tag = Convert.ToString(release["tag_name"]), digest = null;
-    foreach (Dictionary<string, object> a in (ArrayList)release["assets"])
-      if (Convert.ToString(a["name"]) == "Sagi-Windows.zip") digest = a.ContainsKey("digest") ? Convert.ToString(a["digest"]) : null;
+    // GitHub's API answers only 60 times an hour per internet address (an office or a VPN shares one). Then the plain file
+    // with the fingerprints, which is a normal download, gives the same.
+    string tag = "", digest = null;
+    try {
+      var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(web.DownloadString(Latest));
+      tag = Convert.ToString(release["tag_name"]);
+      foreach (Dictionary<string, object> a in (ArrayList)release["assets"])
+        if (Convert.ToString(a["name"]) == "Sagi-Windows.zip") digest = a.ContainsKey("digest") ? Convert.ToString(a["digest"]) : null;
+    } catch { }
+    if (!Regex.IsMatch(tag ?? "", @"^v\d+$") || digest == null || !Regex.IsMatch(digest, "^sha256:[0-9a-f]{64}$")) {
+      string sums;
+      try { sums = web.DownloadString("https://github.com/Bhanu047/sagi-ai/releases/latest/download/SHA256SUMS.txt"); } catch { throw new Exception("Sagi could not be reached. Check your internet connection."); }
+      string[] lines = sums.Replace("\r", "").Split('\n'); tag = lines[0].Trim(); digest = null;
+      foreach (string l in lines) { Match m = Regex.Match(l, @"^([0-9a-f]{64}) +\*?Sagi-Windows\.zip$"); if (m.Success) { digest = "sha256:" + m.Groups[1].Value; break; } }
+    }
     if (!Regex.IsMatch(tag, @"^v\d+$") || digest == null || !Regex.IsMatch(digest, "^sha256:[0-9a-f]{64}$")) throw new Exception("The newest version is not ready yet. Please try again later.");
 
     string dir = Path.Combine(Path.GetTempPath(), "sagi-new-" + Guid.NewGuid().ToString("N")), zip = dir + ".zip";
