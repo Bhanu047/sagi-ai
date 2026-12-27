@@ -1,15 +1,15 @@
 name: Real AI
 on:
-  push: { branches: [ai-test] }
+  push: { branches: [ai-check] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
   choose:
     strategy:
       fail-fast: false
-      matrix: { base: ["qwen3.5:4b"] }
+      matrix: { base: ["qwen3.5:4b", "qwen3.5:9b"] }
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
@@ -19,4 +19,4 @@ jobs:
           curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
           curl -s --retry 20 --retry-connrefused http://127.0.0.1:11434/api/version; echo
           sed "s/^FROM .*/FROM ${{ matrix.base }}/" Sagi.modelfile > m; ollama create sagi -f m > /dev/null 2>&1
-          node tests/ai-tools.mjs sagi ${{ matrix.base == 'qwen3.5:9b' && '"news|price|weather|unread|answer|right file|address|bad|plain|website"' || '' }}
+          node tests/ai-tools.mjs sagi
