@@ -50,12 +50,15 @@ function Find-Ollama {
   return $null
 }
 function Wait-Ollama { for ($i = 0; $i -lt 60; $i++) { try { $null = Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 2; return $true } catch { Start-Sleep 1 } }; return $false }
+# When the output goes to the setup window instead of a console, a progress bar sends thousands of tiny updates, and
+# Windows PowerShell takes so long for each one that the download itself becomes very slow. Then: no bar.
+$bar = if ([Console]::IsErrorRedirected -or [Console]::IsOutputRedirected) { '-sS' } else { '--progress-bar' }
 $ollama = Find-Ollama
 if (-not $ollama -and -not $env:SAGI_NO_OLLAMA) {
   Write-Host 'Installing Ollama, the AI engine (about 2 GB).'
   $setup = Join-Path ([IO.Path]::GetTempPath()) 'OllamaSetup.exe'
   try {
-    & curl.exe -L --fail --retry 3 --connect-timeout 30 --progress-bar -o $setup 'https://ollama.com/download/OllamaSetup.exe'
+    & curl.exe -L --fail --retry 3 --connect-timeout 30 $bar -o $setup 'https://ollama.com/download/OllamaSetup.exe'
     if ($LASTEXITCODE -ne 0) { throw 'the download did not finish' }
     # Only the real Ollama, signed by its maker, is started.
     $sig = Get-AuthenticodeSignature $setup
@@ -117,7 +120,7 @@ foreach ($f in $files) {
   if (Test-Hash $path $f[3]) { continue }
   Write-Host "Downloading $($f[1]) ..."
   # A lost connection goes on where it stopped.
-  foreach ($i in 1..5) { & curl.exe -L --fail --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 -C - --progress-bar -o "$path.part" "$($f[2])/resolve/main/$($f[1])"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep ($i * 3) }
+  foreach ($i in 1..5) { & curl.exe -L --fail --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 -C - $bar -o "$path.part" "$($f[2])/resolve/main/$($f[1])"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep ($i * 3) }
   if ((Test-Hash "$path.part" $f[3])) { Move-Item "$path.part" $path -Force }
   else { $bad = $true; Write-Host "Could not get $($f[1])." -ForegroundColor Yellow; Remove-Item "$path.part" -ErrorAction SilentlyContinue }
 }
