@@ -6,25 +6,21 @@
 <title>Sagi AI</title>
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/brand.css">
 </head>
 <body>
-<script src="/welcome.js"></script>
+
 <aside id="side">
-  <div class="brand"><img src="/icon.png" alt=""><span>Sagi</span><button id="hide" class="ib" data-i="panel" aria-label="Hide sidebar" title="Hide sidebar"></button></div>
+  <div class="brand"><span class="brand-signal" aria-hidden="true"><i></i><i></i><i></i></span><span>SAGI</span><button id="hide" class="ib" data-i="panel" aria-label="Hide sidebar" title="Hide sidebar"></button></div>
   <button id="new" class="new" data-i="plus">New chat</button>
-  <button id="openTodo" class="sidebtn" data-i="check">To-do and reminders</button>
-  <button id="openMail" class="sidebtn" data-i="mail">Email</button>
-  <button id="openCal" class="sidebtn" data-i="cal">Calendar</button>
-  <button id="openPc" class="sidebtn" data-i="folder">Files and apps</button>
-  <button id="openDaily" class="sidebtn" data-i="clock">Daily jobs</button>
-  <button id="openMeet" class="sidebtn" data-i="mic">Meeting notes</button>
-  <button id="openWrite" class="sidebtn" data-i="pen">Writing helper</button>
-  <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
-  <button id="openPhone" class="sidebtn" data-i="phone">Sagi on my phone</button>
-  <button id="openNum" class="sidebtn" data-i="wave" hidden>Sagi numbers</button>
-  <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
+  <div class="rail-label">WORKSPACE</div>
+  <label class="find" data-i="find"><input id="find" type="search" placeholder="Search conversations" aria-label="Search chats" autocomplete="off"></label>
+  <div class="rail-label history-label">RECENT CONVERSATIONS</div>
   <nav id="list" aria-label="Saved chats"></nav>
-  <button id="openMem" class="sidebtn" data-i="gear">Settings</button>
+  <div class="rail-bottom">
+    <div class="privacy-mark"><span></span><div><b>Private by design</b><small>Runs on this computer</small></div></div>
+    <button id="openMem" class="sidebtn" data-i="gear">Settings</button>
+  </div>
 </aside>
 <main>
   <button id="menu" data-i="menu" aria-label="Show chats"></button>
@@ -33,16 +29,53 @@
   <div id="ring" role="alert" hidden></div>
   <div id="meetBar" role="status" hidden><span></span><button class="quiet">Open</button><button>Finish</button></div>
   <div id="scroll">
-    <section id="welcome">
-      <img src="/sagi-logo.svg" alt="Sagi" width="344" height="344">
-      <h1 id="hello"></h1>
-      <button id="today" hidden></button>
-      <div class="starts">
-        <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Just speak, like a phone call</span></button>
-        <button id="askFile" data-i="file"><b>Ask about a file</b><span>PDF, Word, Excel or a photo</span></button>
-        <button data-i="sun" data-t="Help me plan my day. Here is what I need to do: "><b>Plan my day</b><span>Turn tasks into a simple plan</span></button>
-        <button data-i="pen" data-t="Fix the English in this message and keep it friendly: "><b>Fix my message</b><span>Clear, friendly English</span></button>
+    <section id="welcome" class="command-home">
+      <header class="home-topline">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> SAGI / PERSONAL INTELLIGENCE</div>
+        <div class="privacy-chip"><span></span> LOCAL & PRIVATE</div>
+      </header>
+      <div class="home-hero">
+        <div class="hero-copy">
+          <div class="hero-kicker">YOUR PERSONAL ASSISTANT</div>
+          <h1 id="hello"></h1>
+          <p class="hero-sub">One place for your day, your work and your world.</p>
+          <div class="hero-actions">
+            <button id="startTalk" class="hero-talk" data-i="wave"><span class="hero-action-icon"></span><span><b>Talk to Sagi</b><small>Start a hands-free conversation</small></span><i>↗</i></button>
+            <button id="askFile" class="hero-file" data-i="file"><b>Ask about a file</b><small>PDF · Word · Excel · Images</small><i>↗</i></button>
+          </div>
+          <div class="local-note"><span class="local-lock">⌑</span> Your conversations and files stay on this device.</div>
+        </div>
+        <div class="local-engine-card"><div class="engine-head"><span>LOCAL ENGINE</span><span class="engine-dot"></span></div><div class="engine-name">SAGI <span>CORE</span></div><div class="engine-rule"></div><div class="engine-meta"><span>AI MODEL</span><b>OLLAMA / LOCAL</b></div><div class="engine-meta"><span>COMPUTE</span><b>THIS DEVICE</b></div><div class="engine-foot">PERSONAL INTELLIGENCE SYSTEM <span>01</span></div></div>
       </div>
+      <div class="home-divider"><span>YOUR SPACE</span><i></i><small>Choose where to begin</small></div>
+      <div class="workspace-grid">
+        <section class="workspace-column day-column">
+          <div class="column-heading"><span class="column-index">01</span><div><h2>Your day</h2><p>Stay on top of what matters.</p></div></div>
+          <div class="tool-stack">
+            <button id="openTodo" class="tool-row"><span class="tool-glyph">◷</span><span><b>To-do & reminders</b><small>Tasks, alarms and important dates</small></span><i>↗</i></button>
+            <button id="openCal" class="tool-row"><span class="tool-glyph">▦</span><span><b>Calendar</b><small>Events and your daily plan</small></span><i>↗</i></button>
+            <button id="openDaily" class="tool-row"><span class="tool-glyph">⟳</span><span><b>Daily jobs</b><small>Let Sagi handle routines</small></span><i>↗</i></button>
+            <button id="openMeet" class="tool-row"><span class="tool-glyph">≋</span><span><b>Meeting notes</b><small>Decisions and action points</small></span><i>↗</i></button>
+          </div>
+        </section>
+        <section class="workspace-column work-column">
+          <div class="column-heading"><span class="column-index">02</span><div><h2>Work & create</h2><p>Make progress with less effort.</p></div></div>
+          <div class="tool-stack">
+            <button id="openMail" class="tool-row"><span class="tool-glyph">✉</span><span><b>Email</b><small>Read, find and prepare replies</small></span><i>↗</i></button>
+            <button id="openWrite" class="tool-row"><span class="tool-glyph">✎</span><span><b>Writing helper</b><small>Rewrite, translate and polish</small></span><i>↗</i></button>
+            <button id="openJobs" class="tool-row"><span class="tool-glyph">▤</span><span><b>Job helper</b><small>Resume and interview practice</small></span><i>↗</i></button>
+          </div>
+        </section>
+        <section class="workspace-column device-column">
+          <div class="column-heading"><span class="column-index">03</span><div><h2>Your devices</h2><p>Connect your digital world.</p></div></div>
+          <div class="tool-stack">
+            <button id="openPc" class="tool-row"><span class="tool-glyph">⌘</span><span><b>Files & apps</b><small>Find, read and create files</small></span><i>↗</i></button>
+            <button id="openPhone" class="tool-row"><span class="tool-glyph">▯</span><span><b>Sagi on my phone</b><small>Your assistant, wherever you are</small></span><i>↗</i></button>
+          </div>
+          <div class="tip-card"><span class="tip-mark">01</span><div><b>Just ask naturally</b><p>Tell Sagi what you need. She can connect the steps for you.</p></div></div>
+        </section>
+      </div>
+      <div class="home-footer"><span>BUILT AROUND YOU</span><span>NO ROBOTS. JUST A BETTER WAY TO GET THINGS DONE.</span></div>
     </section>
     <div id="msgs"></div>
   </div>
@@ -254,7 +287,7 @@
 </dialog>
 <dialog id="cv" aria-label="Conversation with Sagi">
   <div class="cvm">
-  <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-logo.svg" alt=""></div>
+  <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-brand.svg" alt=""></div>
   <p id="cvState" role="status">Starting...</p>
   <p id="cvYou"></p>
   <p id="cvSagi"></p>
@@ -264,7 +297,7 @@
   </div>
   <section id="cvWin" aria-labelledby="winT" hidden><div class="ch"><span id="winT">Details</span></div><div id="winBody" tabindex="0"></div></section>
 </dialog>
-<dialog id="hi" aria-labelledby="hiT"><img src="/sagi-logo.svg" alt="" width="150" height="150"><h2 id="hiT"></h2><div id="hiB"></div><button id="hiGo"></button></dialog>
+<dialog id="hi" aria-labelledby="hiT"><img src="/sagi-brand.svg" alt="" width="150" height="150"><h2 id="hiT"></h2><div id="hiB"></div><button id="hiGo"></button></dialog>
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>
 <script src="/app.js"></script>
