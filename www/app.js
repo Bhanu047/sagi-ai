@@ -129,7 +129,8 @@ const Speed=(()=>{let l=[],gpu=null;
   return Lag.words()+'The AI alone: loading '+f(x.load)+' s, reading '+f(x.read)+' s ('+x.n+' tokens), writing '+f(x.write)+' s ('+f(w)+' tokens each second). '+(gpu==null?'':gpu+'% of the AI is on the graphics card. ')+'AI: '+x.m+'.\n\n'+why}
  return{note,words,get list(){return l}}})();
 async function send(text,spoken,bg){
- if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();const aloud=bg?bg.aloud:spoken;let said=0;
+ const L0=typeof Lock!=='undefined'?Lock:null;if(!bg&&L0?.on())return L0.lock();if(!bg&&L0?.has()&&/^\W*(?:(?:hey |ok |okay )?sagi,? )?(?:please )?lock (?:sagi|yourself|the app|this app|the sagi app|sagi app)\W*$/i.test(text)){L0.lock();return}
+ if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();const aloud=bg?bg.aloud&&!L0?.on():spoken; /* while locked, a daily job says nothing aloud */let said=0;
  const speakNew=end=>{if(!aloud||j.gone||want&&!again&&!end&&a.c.length<30)return;
   // A long answer is not read to the end in a conversation. The rest is in the window.
   if(conv&&!bg&&said>380&&!/\b(?:everything|full|whole|complete)\b/i.test(text)&&!VERSE.test(text)){if(!short&&a.c.length>said+40){short=true;say({te:'\u0c2e\u0c3f\u0c17\u0c24\u0c3e\u0c26\u0c3f \u0c38\u0c4d\u0c15\u0c4d\u0c30\u0c40\u0c28\u0c4d \u0c2e\u0c40\u0c26 \u0c09\u0c02\u0c26\u0c3f.',hi:'\u092c\u093e\u0915\u0940 \u0938\u094d\u0915\u094d\u0930\u0940\u0928 \u092a\u0930 \u0939\u0948\u0964'}[want]||'The rest is on the screen.')}if(short)said=a.c.length;return}
@@ -202,7 +203,7 @@ function memory(){$('uname').value=set.name;voices();$('fastRow').hidden=!models
 $('openMem').onclick=async()=>{await check();memory();$('mem').showModal()};
 $('closeMem').onclick=()=>$('mem').close();$('mem').onclose=()=>{if(!job)draw()};
 $('uname').oninput=e=>{set.name=e.target.value.trim();saveSet()};$('fast').onchange=e=>{set.model=e.target.checked?FAST:'sagi';saveSet();prime()};
-$('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({sagi:1,settings:{...set,me:undefined,home:undefined,phone:undefined},chats:chats()})],{type:'application/json'})),a=el('a');a.href=u;a.download='Sagi backup '+new Date().toLocaleDateString('en-CA')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+$('save').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({sagi:1,settings:{...set,me:undefined,home:undefined,phone:undefined,lock:undefined},chats:chats()})],{type:'application/json'})),a=el('a');a.href=u;a.download='Sagi backup '+new Date().toLocaleDateString('en-CA')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.sagi!==1||!Array.isArray(d.chats))throw 0;
  const ok=d.chats.filter(c=>c&&/^\w+$/.test(c.id)&&typeof c.title==='string'&&Array.isArray(c.m)&&c.m.every(m=>m&&typeof m.c==='string'));if(!ok.every(saveChat))return;
@@ -397,7 +398,7 @@ const BYE=/^(ok(ay)?[,. ]+|thank(s| you)[,. ]+|no[,. ]+)*(bye|bye[ -]?bye|good ?
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),busy=()=>job||player.on||queue.length||synth?.speaking||synth?.pending;
 function cvShow(s,t){const c=$('cv');c.dataset.s=s;if(t)$('cvState').textContent=t;$('cvTap').textContent=s==='listen'?'Done talking':'Interrupt';$('cvHint').textContent=s==='speak'?'Say "Sagi" or "stop" to interrupt':'Say "Bye Sagi" to finish';$('cvTap').style.visibility=s==='listen'||busy()?'visible':'hidden'}
 async function converse(first,tell){
- if(conv||rec)return;if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job)return toast('Wait for Sagi to finish, or press Stop.');
+ if(typeof Lock!=='undefined'&&Lock.on())return Lock.lock();if(conv||rec)return;if(Meeting.on)return toast('Sagi is taking meeting notes now. Finish them first.');if(job)return toast('Wait for Sagi to finish, or press Stop.');
  const me=conv={tell:tell||''},live=()=>conv===me;hush();$('cvYou').textContent=$('cvSagi').textContent='';$('cv').showModal();Win.open();Wake.guard(me);let quiet=0;
  while(live()){
   if(me.tell){const t=me.tell;me.tell='';cvShow('speak',me.label||(tell?'Good morning':'Reminder'));me.label='';tell='';$('cvYou').textContent='';$('cvSagi').textContent=t;say(t);await wait(200);while(live()&&busy())await wait(100);if(!live())break}

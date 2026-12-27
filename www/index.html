@@ -80,6 +80,10 @@
     <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
     <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it</small></span><input type="checkbox" id="key"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
+    <p class="f">App lock</p>
+    <p class="hint">With a PIN, Sagi asks for it when she opens, and locks herself when you are away. This keeps other people at this computer out of your chats, notes and email. To protect the files on the disk too, turn on BitLocker (Windows) or FileVault (Mac).</p>
+    <div class="bk"><button id="lockSet">Set a PIN</button><button id="lockNow" class="quiet" hidden>Lock now</button><button id="lockOff" class="quiet" hidden>Remove the PIN</button></div>
+    <label class="f" id="lockMinRow" hidden>Lock by herself after<select id="lockMin"><option value="0">Never, only when Sagi opens</option><option value="1">1 minute without use</option><option value="5">5 minutes without use</option><option value="15">15 minutes without use</option><option value="30">30 minutes without use</option><option value="60">1 hour without use</option></select></label>
     <p class="f">Backup</p>
     <p class="hint">Keeps your chats, notes and to-do list, but not the files you added.</p>
     <div class="bk"><button id="save">Save backup</button><button id="load" class="quiet">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
@@ -264,6 +268,20 @@
   </div>
   <section id="cvWin" aria-labelledby="winT" hidden><div class="ch"><span id="winT">Details</span></div><div id="winBody" tabindex="0"></div></section>
 </dialog>
+<dialog id="lockSetD" aria-labelledby="lockSetT">
+  <div class="dhead"><h2 id="lockSetT">Set a PIN</h2><button id="lockX" class="ib" data-i="x" aria-label="Close"></button></div>
+  <form id="lockForm">
+    <label class="f" id="lockOldRow" hidden>Your PIN now, or the recovery code<input id="lockOld" type="password" autocomplete="off" maxlength="20"></label>
+    <div id="lockNewRows"><label class="f">New PIN, 4 to 8 numbers<input id="lockA" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>
+    <label class="f">The same PIN again<input id="lockB" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label></div>
+    <p id="lockNote" class="err" role="alert"></p><button id="lockSave">Save the PIN</button>
+  </form>
+  <div id="lockDone" hidden><p>The PIN is saved. If you forget it, this <b>recovery code</b> opens Sagi too. Write it on paper and keep it safe. It is shown only now.</p>
+    <p id="lockCode" class="code"></p><div class="bk"><button id="lockWrote">I wrote it down</button><button id="lockCopy" class="quiet">Copy it</button></div></div>
+</dialog>
+<dialog id="lockD" aria-labelledby="lockT"><img src="/sagi-logo.svg" alt="" width="110" height="110"><h2 id="lockT">Sagi is locked</h2><p>Type your PIN to open her.</p>
+  <form id="lockForm2"><input id="lockIn" type="password" inputmode="numeric" autocomplete="off" maxlength="20" aria-label="PIN or recovery code" placeholder="PIN"><button id="lockGo">Open</button></form>
+  <p id="lockErr" class="err" role="alert"></p><p class="hint">Forgot the PIN? Type your recovery code instead.</p></dialog>
 <dialog id="hi" aria-labelledby="hiT"><img src="/sagi-logo.svg" alt="" width="150" height="150"><h2 id="hiT"></h2><div id="hiB"></div><button id="hiGo"></button></dialog>
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>
@@ -299,5 +317,6 @@
 <script src="/wake.js"></script>
 <script src="/news.js"></script>
 <script src="/more.js"></script>
+<script src="/lock.js"></script>
 </body>
 </html>
