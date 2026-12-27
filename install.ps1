@@ -60,7 +60,11 @@ if (-not $ollama -and -not $env:SAGI_NO_OLLAMA) {
     # Only the real Ollama, signed by its maker, is started.
     $sig = Get-AuthenticodeSignature $setup
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Ollama') { throw 'the downloaded file is not signed by Ollama' }
-    $p = Start-Process $setup -ArgumentList '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+    # -Wait would also wait for Ollama itself, which its setup starts at the end and which keeps running: then this setup
+    # would never finish. So wait only for the setup program, at most 10 minutes.
+    $p = Start-Process $setup -ArgumentList '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(600000)) { throw 'its setup did not finish in 10 minutes' }
     if ($p.ExitCode -ne 0) { throw "its setup stopped with code $($p.ExitCode)" }
     $ollama = Find-Ollama
     if (-not $ollama) { throw 'it is not where it should be' }
