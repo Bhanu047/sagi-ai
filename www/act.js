@@ -212,7 +212,7 @@ const Act = (() => {
     send_email: {
       about: 'Send an email, or answer one. The owner sees it and can change it before it goes. Write the complete email. Never guess an email address: ask for it.',
       args: { to: str('Email address. Leave empty when answering an email.'), subject: str('Subject'), body: str('The complete text, with greeting and sign-off'), answer_to: str('Only when answering: the id of that email'), account: str('Optional: which of the owner\'s email addresses to send from') }, must: ['body'],
-      async plan(a) {
+      async plan(a, x) {
         // Without an account the owner still gets the text, to copy it.
         if (!accounts.length) throw Object.assign(Error('No email account is connected, so it was not sent. Now write the complete email in your answer, with a subject line, so that the owner can copy it. Then say in one short sentence that Sagi can send it after "Add email". Do not try this tool again.'), { setup: true });
         let to = people(a.to), subject = String(a.subject || '').trim(), reply = '', old = null, mine = named(accounts, a.account); const body = need(a.body, 'body');
@@ -223,6 +223,9 @@ const Act = (() => {
           if (!subject) subject = old.subject; if (!/^re:/i.test(subject)) subject = 'Re: ' + subject;
         }
         if (!to.length || !to.every(t => ADDRESS.test(t))) throw Error('No correct email address was given for "to". Ask the owner for the address, or find it with list_emails. Do not guess it.');
+        // A small AI wrote "mom@example.com" for "my mom". An address must come from somewhere real: the owner's words, this chat,
+        // an email that was shown, or what the owner saved. Otherwise ask.
+        if (!reply) { const hay = [x?.text || '', x?.said || '', ...(typeof cur !== 'undefined' && cur?.m || []).slice(-40).map(m => (m.r === 'user' ? m.c || '' : '') + ' ' + (m.acts || []).map(e => e.r || '').join(' ')) /* the owner's words and what tools found, never what the AI said */, ...[...seen.values()].map(v => (v.from || '') + ' ' + (v.to || '')), JSON.stringify(typeof set !== 'undefined' ? set : {})].join(' ').toLowerCase(), made = to.filter(t => !hay.includes(t.toLowerCase()) || /@example\.(?:com|org|net)$/i.test(t) && !(x?.text || '').toLowerCase().includes(t.toLowerCase())); if (made.length) throw Error('The owner never gave the address ' + made.join(', ') + '. Never guess an email address. Ask the owner for it in one short sentence.'); }
         return { ask: 'Send this email?', account: [accounts, mine], rows: [], fields: [['to', 'To', to.join(', ')], ['subject', 'Subject', subject], ['body', 'Message', body.replace(/\\n/g, '\n'), true]], yes: 'Yes, send it', doing: 'Sending...', done: v => (v.outlook ? 'Opened your email in Outlook for ' : 'Sent email to ') + v.to,
           check: v => { const l = people(v.to); return !l.length || !l.every(t => ADDRESS.test(t)) ? 'Check the "To" address.' : !v.body.trim() ? 'The message is empty.' : ''; },
           run: async (v, sig) => {

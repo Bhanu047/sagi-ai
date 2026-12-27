@@ -52,7 +52,7 @@ function Find-Ollama {
 function Wait-Ollama { for ($i = 0; $i -lt 60; $i++) { try { $null = Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 2; return $true } catch { Start-Sleep 1 } }; return $false }
 $ollama = Find-Ollama
 if (-not $ollama -and -not $env:SAGI_NO_OLLAMA) {
-  Write-Host 'Installing Ollama, the AI engine (about 1 GB)...'
+  Write-Host 'Installing Ollama, the AI engine (about 2 GB).'
   $setup = Join-Path ([IO.Path]::GetTempPath()) 'OllamaSetup.exe'
   try {
     & curl.exe -L --fail --retry 3 --connect-timeout 30 --progress-bar -o $setup 'https://ollama.com/download/OllamaSetup.exe'
