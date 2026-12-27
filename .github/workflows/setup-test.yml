@@ -40,6 +40,7 @@ jobs:
           curl.exe -sL -o "$env:TEMP\o.exe" https://ollama.com/download/OllamaSetup.exe
           $g = Get-AuthenticodeSignature "$env:TEMP\o.exe"; "status: $($g.Status)"; "subject: $($g.SignerCertificate.Subject)"
       - name: Ollama's own setup, alone, with its log
+        if: false
         shell: powershell
         timeout-minutes: 15
         run: |
@@ -51,14 +52,13 @@ jobs:
           Get-ChildItem "$env:LOCALAPPDATA\Programs\Ollama" -ErrorAction SilentlyContinue | Select-Object -First 8 | Format-Table Name | Out-String
           if (-not $p.HasExited) { Stop-Process $p -Force }
       - name: The new setup puts in the AI engine when it is missing
-        if: false
         shell: powershell
         timeout-minutes: 25
         env: { SAGI_NO_MODEL: "1", SAGI_NO_OPEN: "1" }
         run: |
           $d = "$env:TEMP\sagi-new"; New-Item $d -ItemType Directory -Force | Out-Null; Copy-Item .\* $d -Recurse -Force; Get-ChildItem $d -Recurse | Unblock-File
           $p = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$d\install.ps1`"" -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
-          $null = $p.Handle; if (-not $p.WaitForExit(900000)) { "setup still running after 15 minutes"; Get-Content "$env:TEMP\o.txt" -Tail 30; throw "hang" }
+          $null = $p.Handle; if (-not $p.WaitForExit(600000)) { "setup still running after 15 minutes"; Get-Content "$env:TEMP\o.txt" -Tail 30; "--- errors:"; Get-Content "$env:TEMP\e.txt" -Tail 30; "--- programs:"; Get-CimInstance Win32_Process | Where-Object { $_.Name -match "ollama|curl|powershell|setup|tmp" } | Format-Table Name, ProcessId, ParentProcessId, CommandLine -AutoSize | Out-String -Width 300; throw "hang" }
           Get-Content "$env:TEMP\o.txt" | Select-String -NotMatch '#' | Select-Object -Last 20; "exit $($p.ExitCode)"
           $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"; if (-not (Test-Path $o)) { throw 'Ollama was not installed' }
           & $o --version; (Invoke-RestMethod http://127.0.0.1:11434/api/version).version
