@@ -322,6 +322,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();let seen=Date.now();const look=()=>{if(Date.now()-seen>3e5){seen=Date.now();version()}};setInterval(look,12e5);addEventListener('focus',look);
   tick();sync();setInterval(tick,3000);edge()}
- return{find,exact,drop1:drop,release:()=>mine,addT,zone,sync,repeats,often,again,num:s=>NUM[s],drop,listText,listNote,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
+ return{change,find,exact,drop1:drop,release:()=>mine,addT,zone,sync,repeats,often,again,num:s=>NUM[s],drop,listText,listNote,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
 Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

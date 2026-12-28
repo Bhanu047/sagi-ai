@@ -10,14 +10,14 @@ const Welcome = (() => {
   function sky(c, w, h, stops) { const g = c.createLinearGradient(0, 0, 0, h); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); c.fillStyle = g; c.fillRect(0, 0, w, h); }
   function glow(c, x, y, r, rgb, a) { if (r <= 0 || a <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(.45, `rgba(${rgb},${a * .32})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
   function stars(c, w, h, t, a, k) { for (const [x, y, s, p] of STARS) { c.fillStyle = `rgba(${INK},${a * (.35 + .4 * Math.sin(t * 1.7 + p))})`; c.beginPath(); c.arc(x * w, y * h, s * k * 1.4, 0, TAU); c.fill(); } }
-  const fit = (c, text, size, max) => { c.font = `${size}px Marcellus, Georgia, serif`; return Math.min(size, size * max / c.measureText(text).width); };
+  const fit = (c, text, size, max) => { c.font = `600 ${size}px Sora, Geist, sans-serif`; return Math.min(size, size * max / c.measureText(text).width); };
   const NIGHT = ['#090b26', '#171a48', '#2b2352'], BOX = 512;
   // The greeting comes out of the light: from the middle, or from left to right behind a spark.
   function greet(c, text, x, y, size, max, p, side) {
     if (p <= 0) return; const z = fit(c, text, size, max), half = c.measureText(text).width / 2 * z / size + 30, a = x - half, b = x + half, g = c.createLinearGradient(side ? a : x - half, 0, b, 0), e = .18, q = p * (1 + e);
     const at = (v, al) => g.addColorStop(clamp(v), `rgba(${INK},${al})`);
     if (side) { at(q - e, 1); at(q, 0); } else { at(.5 - q / 2, 0); at(.5 - (q - e) / 2, q > e ? 1 : 0); at(.5 + (q - e) / 2, q > e ? 1 : 0); at(.5 + q / 2, 0); }
-    c.font = `${z}px Marcellus, Georgia, serif`; c.fillStyle = p >= 1 ? `rgb(${INK})` : g; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); return mix(a, b, clamp(q));
+    c.font = `600 ${z}px Sora, Geist, sans-serif`; c.fillStyle = p >= 1 ? `rgb(${INK})` : g; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); return mix(a, b, clamp(q));
   }
   // The logo without its tile. "mask" paints white where it may be seen; its own size is 512.
   let pad = null;
@@ -93,7 +93,23 @@ const Welcome = (() => {
     const p = part(t, .9, 2); glow(c, x, y, mix(120, 300, p) * k, '255,250,235', up * mix(1, .12, soft(p))); mark(c, o.img, x, y, 430 * k * mix(.35, 1, out(p)), p * 1.5, bloom(out(p))); greet(c, o.hello, x, top + 128 * k, 52 * k, w * .86, out(part(t, 1.7, 2.6)));
   }
 
-  const ALL = [['Lotus', lotus], ['Light', light], ['Silk', silk], ['Galaxy', galaxy], ['World', world]], LONG = 3.2;
+  // 0. Sagi's core builds itself out of the night: the light in the middle, the rings, her S, then the greeting.
+  const TINT = { gold: ['242,193,78', '255,226,154'], cyan: ['79,216,224', '180,243,246'], rose: ['255,122,168', '255,194,215'], green: ['91,227,154', '185,245,211'] };
+  function boot(c, w, h, t, o) {
+    const k = Math.min(w, h) / 800, x = w / 2, y = h * .42, R = 230 * k, [A, AT] = TINT[o.tint] || TINT.gold, CY = o.tint === 'cyan' ? '242,193,78' : '79,216,224';
+    const g0 = c.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * .7); g0.addColorStop(0, '#13284a'); g0.addColorStop(.5, '#0a1426'); g0.addColorStop(1, '#040811'); c.fillStyle = g0; c.fillRect(0, 0, w, h);
+    c.strokeStyle = `rgba(${CY},${.06 * part(t, 0, .8)})`; c.lineWidth = 1; c.beginPath(); for (let gx = (x % 44); gx < w; gx += 44) { c.moveTo(gx, 0); c.lineTo(gx, h); } for (let gy = (y % 44); gy < h; gy += 44) { c.moveTo(0, gy); c.lineTo(w, gy); } c.stroke();
+    glow(c, x, y, R * 1.9 * out(part(t, 0, 1.4)), A, .22 * part(t, 0, 1));
+    const ring = (r, wd, col, a, from, len, dash, spin) => { const p = out(part(t, from, from + .9)); if (p <= 0) return; c.save(); c.translate(x, y); c.rotate(spin * t + (1 - p) * -1.2); c.strokeStyle = `rgba(${col},${a})`; c.lineWidth = wd * k; c.lineCap = 'round'; c.setLineDash(dash.map(d => d * k)); c.beginPath(); c.arc(0, 0, r * k, 0, TAU * p * len); c.stroke(); c.restore(); };
+    ring(178, 1.2, CY, .6, .25, 1, [60, 10, 4, 10], -.18); ring(156, 4.6, A, 1, .4, 1, [70, 40, 18, 40], .32); ring(128, 1.8, CY, .9, .55, 1, [28, 10], .55); ring(108, 7, A, .16, .7, 1, [1.2, 3.6], .1);
+    const tk = part(t, .9, 1.7); if (tk > 0) { c.save(); c.translate(x, y); c.rotate(t * .08); c.strokeStyle = `rgba(${CY},.55)`; c.lineWidth = 1 * k; c.beginPath(); for (let i = 0; i < 90 * tk; i++) { const a = i * TAU / 90, r2 = (i % 9 ? 209 : 200) * k; c.moveTo(Math.cos(a) * 220 * k, Math.sin(a) * 220 * k); c.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } c.stroke(); c.restore(); }
+    const hp = back(part(t, .15, 1.1)); if (hp > 0) { const r = 96 * k * hp, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, '#fffaf0'); g.addColorStop(.32, `rgb(${AT})`); g.addColorStop(.66, `rgba(${A},.6)`); g.addColorStop(1, `rgba(${A},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+    const sp = soft(part(t, 1.1, 2)); if (sp > 0) { c.save(); c.translate(x, y); c.scale(1.15 * k, 1.15 * k); c.translate(-208.5, -211); const p = new Path2D('M232 186c-6-9-15-13-24-13-14 0-24 8-24 19 0 25 50 13 50 39 0 11-11 19-26 19-11 0-21-5-27-13'); c.strokeStyle = 'rgba(44,29,4,.88)'; c.lineWidth = 7.5; c.lineCap = 'round'; c.setLineDash([230 * sp, 460]); c.stroke(p); c.restore(); }
+    greet(c, o.hello, x, y + 290 * k, 44 * k, w * .86, out(part(t, 1.9, 2.7)));
+    c.fillStyle = `rgba(${A},${.8 * part(t, 2.2, 2.9)})`; c.font = `600 ${13 * k}px Sora, Geist, sans-serif`; c.textAlign = 'center'; c.fillText('S  A  G  I', x, y + 346 * k);
+  }
+
+  const ALL = [['Boot', boot], ['Lotus', lotus], ['Light', light], ['Silk', silk], ['Galaxy', galaxy], ['World', world]], LONG = 3.2;
   // Sagi greets in the language of the computer: morning, day, evening.
   const HI = { en: 'Good morning|Good afternoon|Good evening', es: 'Buenos d\u00edas|Buenas tardes|Buenas noches', fr: 'Bonjour|Bonjour|Bonsoir', de: 'Guten Morgen|Guten Tag|Guten Abend', it: 'Buongiorno|Buon pomeriggio|Buonasera', pt: 'Bom dia|Boa tarde|Boa noite', nl: 'Goedemorgen|Goedemiddag|Goedenavond', pl: 'Dzie\u0144 dobry|Dzie\u0144 dobry|Dobry wiecz\u00f3r', sv: 'God morgon|God eftermiddag|God kv\u00e4ll', tr: 'G\u00fcnayd\u0131n|\u0130yi g\u00fcnler|\u0130yi ak\u015famlar', id: 'Selamat pagi|Selamat siang|Selamat malam', ru: '\u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e|\u0414\u043e\u0431\u0440\u044b\u0439 \u0434\u0435\u043d\u044c|\u0414\u043e\u0431\u0440\u044b\u0439 \u0432\u0435\u0447\u0435\u0440', ja: '\u304a\u306f\u3088\u3046\u3054\u3056\u3044\u307e\u3059|\u3053\u3093\u306b\u3061\u306f|\u3053\u3093\u3070\u3093\u306f', ko: '\uc88b\uc740 \uc544\uce68\uc774\uc5d0\uc694|\uc548\ub155\ud558\uc138\uc694|\uc88b\uc740 \uc800\ub141\uc774\uc5d0\uc694', zh: '\u65e9\u4e0a\u597d|\u4e0b\u5348\u597d|\u665a\u4e0a\u597d' };
   const hello = (name, h = new Date().getHours(), l = navigator.language.slice(0, 2)) => (HI[l] || HI.en).split('|')[h >= 17 ? 2 : h < 12 ? 0 : 1] + (name ? ', ' + name : '');
@@ -105,9 +121,9 @@ const Welcome = (() => {
   const PICK = 0, END = 3.9; let over = null, ready = false, on = false, seen = 0;
   function open() {
     const shell = window.chrome?.webview; if (!shell) return;
-    let name = ''; try { name = JSON.parse(localStorage.getItem('sagi.settings'))?.name || ''; } catch { }
-    const cv = document.createElement('canvas'), img = new Image(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, o = { img: null, hello: hello(name) }; on = true;
-    cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#090b26;transition:opacity .5s'; document.body.prepend(cv); shell.postMessage('bar:#090b26,#f5f3ea');
+    let name = '', tint = 'gold'; try { const st = JSON.parse(localStorage.getItem('sagi.settings')); name = st?.name || ''; tint = st?.look?.tint || 'gold'; } catch { }
+    const cv = document.createElement('canvas'), img = new Image(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, o = { img: null, hello: hello(name), tint }; on = true;
+    cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#040811;transition:opacity .5s'; document.body.prepend(cv); shell.postMessage('bar:#0a1426,#eaf2ff');
     over = new Promise(done => {
       let t = 0, last = 0, skip = false, told = false, bye = 0; const began = performance.now(), press = () => { skip = true; };
       cv.onclick = press; addEventListener('keydown', press, true);
@@ -116,15 +132,15 @@ const Welcome = (() => {
         if (seen || now - began > 5000) t += Math.min(.1, last ? (now - last) / 1000 : 0); last = now; // it waits until the window really shows it
         frame(cv, PICK, still ? END : t, o);
         // With "Animation effects" off in Windows nothing moves: the finished flower comes softly out of the night.
-        if (still && t < .7) { const c = cv.getContext('2d'); c.fillStyle = `rgba(9,11,38,${1 - t / .7})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
+        if (still && t < .7) { const c = cv.getContext('2d'); c.fillStyle = `rgba(4,8,17,${1 - t / .7})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
         if (!told) { told = true; requestAnimationFrame(() => shell.postMessage('ready')); }
         if (!bye && (ready && (skip || t >= (still ? 3 : END)) || performance.now() - began > 15000)) { bye = now; removeEventListener('keydown', press, true); }
         // First the flower goes into the night, then the night lifts. So two greetings are never on top of each other.
-        if (bye) { const c = cv.getContext('2d'); c.fillStyle = `rgba(9,11,38,${clamp((now - bye) / 380)})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
+        if (bye) { const c = cv.getContext('2d'); c.fillStyle = `rgba(4,8,17,${clamp((now - bye) / 380)})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
         if (bye && now - bye > 430) { on = false; window.edge?.(); cv.style.pointerEvents = 'none'; cv.style.opacity = 0; setTimeout(() => cv.remove(), 550); return done(); }
         requestAnimationFrame(step);
       };
-      img.src = '/mark.webp'; Promise.race([Promise.all([img.decode(), document.fonts.load('40px Marcellus')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { }).then(() => { if (img.naturalWidth) o.img = img; requestAnimationFrame(step); });
+      Promise.race([document.fonts.load('600 40px Sora'), new Promise(r => setTimeout(r, 2500))]).catch(() => { }).then(() => { if (img.naturalWidth) o.img = img; requestAnimationFrame(step); });
     });
   }
   return { open, get over() { return over; }, get on() { return on; }, free() { ready = true; }, go() { seen = 1; }, ALL, LONG, hello, frame, play };

@@ -348,6 +348,7 @@ const Act = (() => {
       if (!v) { entry.line = 'You said no: ' + p.ask.replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no. Do not try this again. Ask what they would like instead.'; }
       m.wait = p.doing; x.paint(); entry.r = await p.run(v, x.signal);
       entry.line = typeof p.done === 'function' ? p.done(v) : p.done; if (v.body != null) entry.a = { ...args, ...v };
+      if (entry.line && typeof Deck !== 'undefined') Deck.did(entry.line, name, x.auto);
     } catch (e) {
       if (e.name === 'Said') { entry.no = true; entry.line = 'You said: ' + e.message; return entry.r = 'NOT done. Instead of yes or no, the owner said: "' + e.message.slice(0, 600) + '". That is their newest wish. Follow it now: correct it and call the tool again, or answer them.'; }
       if (e.name === 'AbortError') { entry.r = 'Stopped by the owner before it finished.'; entry.no = true; entry.line = 'Stopped'; throw e; }
@@ -405,5 +406,5 @@ const Act = (() => {
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => start(b.dataset.go, true); }); document.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => start(b.dataset.put); });
     document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const t = $('wText').value.trim(); if (!t) { toast('Paste or type your text first.'); return $('wText').focus(); } const k = b.dataset.w; $('wText').value = ''; start((k === 'to' ? 'Translate this text to ' + $('wLang').value + '. Give only the translation' : WRITE[k]) + ':\n\n' + t, true); }; });
   }
-  return { claimed, askedBack, offers, faked, card, answer, reply, decide, saw: (id, e) => seen.set(id, e), kit: { call, json, str, need, press, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, stalled, wants, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
+  return { pending: () => asking, claimed, askedBack, offers, faked, card, answer, reply, decide, saw: (id, e) => seen.set(id, e), kit: { call, json, str, need, press, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, stalled, wants, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
 })();

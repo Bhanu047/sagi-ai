@@ -134,9 +134,9 @@ class SagiWindow : Form {
     hiddenStart = startHidden;
     Text = "Sagi AI";
     AutoScaleMode = AutoScaleMode.Dpi;
-    BackColor = Color.FromArgb(0xf6, 0xf5, 0xee);
+    BackColor = Color.FromArgb(0x0a, 0x14, 0x26);
     // Start in the colors Sagi had last time, so a dark Sagi opens dark.
-    Color ink = Color.FromArgb(0x1c, 0x1f, 0x44);
+    Color ink = Color.FromArgb(0xea, 0xf2, 0xff);
     try { string[] p = File.ReadAllText(LookFile).Split(','); BackColor = ColorTranslator.FromHtml(p[0]); ink = ColorTranslator.FromHtml(p[1]); } catch { }
     StartPosition = FormStartPosition.CenterScreen;
     float k = DeviceDpi / 96f;
@@ -156,7 +156,7 @@ class SagiWindow : Form {
     awake.Interval = 240000; awake.Tick += delegate { ThreadPool.QueueUserWorkItem(delegate { Program.HelperReady(); }); };
     if (hiddenStart) { Opacity = 0; ShowInTaskbar = false; }
     caption = new Caption(this);
-    caption.Paint(Color.FromArgb(0x0b, 0x0e, 0x2b), Color.FromArgb(0xf5, 0xf3, 0xea)); after = delegate { caption.Paint(BackColor, ink); };
+    caption.Paint(Color.FromArgb(0x04, 0x08, 0x11), Color.FromArgb(0xea, 0xf2, 0xff)); after = delegate { caption.Paint(BackColor, ink); };
     Controls.Add(caption); Controls.Add(waiting); Controls.Add(view);
     caption.BringToFront();
     // Draw the window first. Starting everything takes a moment, and an unpainted window looks black.
@@ -266,7 +266,7 @@ class SagiWindow : Form {
 
 // What you see while Sagi starts: a night sky. Then the page plays the welcome (www/welcome.js) in the same colors.
 class Splash : Control {
-  static readonly Color Night = Color.FromArgb(0x0b, 0x0e, 0x2b);
+  static readonly Color Night = Color.FromArgb(0x04, 0x08, 0x11);
   readonly System.Windows.Forms.Timer beat = new System.Windows.Forms.Timer(); int step;
   public Splash() {
     SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);

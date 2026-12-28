@@ -9,32 +9,31 @@
 </head>
 <body>
 <script src="/welcome.js"></script>
-<aside id="side">
-  <div class="brand"><img src="/icon.png" alt=""><span>Sagi</span><button id="hide" class="ib" data-i="panel" aria-label="Hide sidebar" title="Hide sidebar"></button></div>
+<div id="sky" aria-hidden="true"></div>
+<header id="top">
+  <div class="mark" aria-hidden="true"><span class="core" data-size="s"></span><b>SAGI</b></div>
+  <p class="stat"><span id="stNow" role="status">Ready</span><span id="stAi">Private &middot; on this computer</span></p>
+  <p id="clock" aria-hidden="true"><b id="clk"></b><span id="dte"></span></p>
+  <i class="gap"></i>
+</header>
+<aside id="side" aria-label="Chats">
+  <div class="brand"><span>Chats</span><button id="hide" class="ib" data-i="x" aria-label="Close chats" title="Close chats"></button></div>
   <button id="new" class="new" data-i="plus">New chat</button>
-  <button id="openTodo" class="sidebtn" data-i="check">To-do and reminders</button>
-  <button id="openMail" class="sidebtn" data-i="mail">Email</button>
-  <button id="openCal" class="sidebtn" data-i="cal">Calendar</button>
-  <button id="openPc" class="sidebtn" data-i="folder">Files and apps</button>
-  <button id="openDaily" class="sidebtn" data-i="clock">Daily jobs</button>
-  <button id="openMeet" class="sidebtn" data-i="mic">Meeting notes</button>
-  <button id="openWrite" class="sidebtn" data-i="pen">Writing helper</button>
-  <button id="openJobs" class="sidebtn" data-i="case">Job helper</button>
-  <button id="openPhone" class="sidebtn" data-i="phone">Sagi on my phone</button>
-  <button id="openNum" class="sidebtn" data-i="wave" hidden>Sagi numbers</button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
   <nav id="list" aria-label="Saved chats"></nav>
-  <button id="openMem" class="sidebtn" data-i="gear">Settings</button>
+</aside>
+<aside id="lp" class="col" aria-label="Your day">
+  <section class="pn" id="pnToday"><h3><i></i>Today<small id="tdN"></small></h3><div id="tdL" class="pl"></div></section>
+  <section class="pn yp" id="pnYes"><h3><i></i>Needs your Yes<small id="ysN"></small></h3><div id="ysL" class="pl"></div></section>
 </aside>
 <main>
-  <button id="menu" data-i="menu" aria-label="Show chats"></button>
   <div id="notice" role="status" hidden></div>
   <div id="fresh" role="status" hidden><span></span><button></button></div>
   <div id="ring" role="alert" hidden></div>
   <div id="meetBar" role="status" hidden><span></span><button class="quiet">Open</button><button>Finish</button></div>
   <div id="scroll">
     <section id="welcome">
-      <img src="/sagi-logo.svg" alt="Sagi" width="344" height="344">
+      <div class="core big" aria-hidden="true"></div>
       <h1 id="hello"></h1>
       <button id="today" hidden></button>
       <div class="starts">
@@ -63,13 +62,35 @@
   </form>
   <div id="drop">Drop your file here</div>
 </main>
+<aside id="rp" class="col" aria-label="What Sagi is doing">
+  <section class="pn ok" id="pnAct"><h3><i></i>Sagi's activity<small id="acN"></small></h3><div id="acL" class="pl"></div></section>
+  <section class="pn cy" id="pnAi"><h3><i></i>Local AI<small id="aiN"></small></h3><div id="aiL" class="pl"></div></section>
+  <section class="pn" id="pnMail"><h3><i></i>Email<small id="mlN"></small></h3><div id="mlL" class="pl"></div></section>
+</aside>
+<nav id="dock" aria-label="Sagi's tools">
+  <button id="menu" data-i="chat" title="Your chats"><span>Chats</span></button>
+  <button id="openTodo" data-i="check" title="To-do and reminders"><span>To-do</span></button>
+  <button id="openMail" data-i="mail" title="Email"><span>Email</span></button>
+  <button id="openCal" data-i="cal" title="Calendar"><span>Calendar</span></button>
+  <button id="openPc" data-i="folder" title="Files and apps"><span>Files</span></button>
+  <button id="openDaily" data-i="clock" title="Daily jobs"><span>Daily</span></button>
+  <button id="openMeet" data-i="mic" title="Meeting notes"><span>Meeting</span></button>
+  <button id="openWrite" data-i="pen" title="Writing helper"><span>Writing</span></button>
+  <button id="openJobs" data-i="case" title="Job helper"><span>Jobs</span></button>
+  <button id="openPhone" data-i="phone" title="Sagi on my phone"><span>Phone</span></button>
+  <button id="openNum" data-i="wave" title="Sagi numbers" hidden><span>Numbers</span></button>
+  <i class="gap"></i>
+  <button id="openLook" data-i="eye" title="How Sagi looks"><span>Look</span></button>
+  <button id="dockLock" data-i="lock" title="Lock Sagi" hidden><span>Lock</span></button>
+  <button id="openMem" data-i="gear" title="Settings"><span>Settings</span></button>
+</nav>
 <dialog id="mem" class="sheet" aria-labelledby="memT">
   <div class="dhead"><h2 id="memT">Settings</h2><button id="closeMem" class="ib" data-i="x" aria-label="Close"></button></div>
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
     <label class="f">Sagi's voice<select id="voice"></select></label>
-    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
+    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="dark"><span>Night</span></label><label><input type="radio" name="theme" value="light"><span>Day</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
   <section>
     <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
@@ -258,7 +279,7 @@
 </dialog>
 <dialog id="cv" aria-label="Conversation with Sagi">
   <div class="cvm">
-  <div class="moon"><i></i><i></i><i></i><u></u><img src="/sagi-logo.svg" alt=""></div>
+  <div class="moon"><div class="core big" aria-hidden="true"></div></div>
   <p id="cvState" role="status">Starting...</p>
   <p id="cvYou"></p>
   <p id="cvSagi"></p>
@@ -267,6 +288,22 @@
   <p class="cvh" id="cvHint">Say "Bye Sagi" to finish</p>
   </div>
   <section id="cvWin" aria-labelledby="winT" hidden><div class="ch"><span id="winT">Details</span></div><div id="winBody" tabindex="0"></div></section>
+</dialog>
+<dialog id="pLook" class="sheet" aria-labelledby="lookT">
+  <div class="dhead"><h2 id="lookT">Look</h2><button id="closeLook" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Change how Sagi looks. It changes at once and is saved on this computer.</p>
+  <section><h3>Light</h3><div class="seg" role="radiogroup" aria-label="Light"><label><input type="radio" name="lmode" value="dark"><span>Night</span></label><label><input type="radio" name="lmode" value="light"><span>Day</span></label><label><input type="radio" name="lmode" value="auto"><span data-os="Same as @">Same as Windows</span></label></div></section>
+  <section><h3>Color</h3><div class="tints" role="radiogroup" aria-label="Color"><label><input type="radio" name="tint" value="gold"><span><i style="--t:#f2c14e"></i>Gold</span></label><label><input type="radio" name="tint" value="cyan"><span><i style="--t:#4fd8e0"></i>Ice</span></label><label><input type="radio" name="tint" value="rose"><span><i style="--t:#ff7aa8"></i>Rose</span></label><label><input type="radio" name="tint" value="green"><span><i style="--t:#5be39a"></i>Leaf</span></label></div></section>
+  <section><h3>Background</h3><div class="seg" role="radiogroup" aria-label="Background"><label><input type="radio" name="sky" value="grid"><span>Grid</span></label><label><input type="radio" name="sky" value="stars"><span>Stars</span></label><label><input type="radio" name="sky" value="plain"><span>Plain</span></label></div></section>
+  <section><h3>Motion</h3><div class="seg" role="radiogroup" aria-label="Motion"><label><input type="radio" name="motion" value="full"><span>Full</span></label><label><input type="radio" name="motion" value="calm"><span>Calm</span></label><label><input type="radio" name="motion" value="still"><span>Still</span></label></div></section>
+  <section><h3>Panels</h3><p class="hint">They show on the sides when the window is wide enough.</p>
+    <label class="sw"><span>Today</span><input type="checkbox" data-pn="pnToday"></label>
+    <label class="sw"><span>Needs your Yes</span><input type="checkbox" data-pn="pnYes"></label>
+    <label class="sw"><span>Sagi's activity</span><input type="checkbox" data-pn="pnAct"></label>
+    <label class="sw"><span>Local AI</span><input type="checkbox" data-pn="pnAi"></label>
+    <label class="sw"><span>Email</span><input type="checkbox" data-pn="pnMail"></label>
+    <label class="sw"><span>Bigger text</span><input type="checkbox" id="bigText"></label></section>
+  <div class="bk"><button id="lookReset" class="quiet">Back to the normal look</button></div>
 </dialog>
 <dialog id="lockSetD" aria-labelledby="lockSetT">
   <div class="dhead"><h2 id="lockSetT">Set a PIN</h2><button id="lockX" class="ib" data-i="x" aria-label="Close"></button></div>
@@ -279,10 +316,10 @@
   <div id="lockDone" hidden><p>The PIN is saved. If you forget it, this <b>recovery code</b> opens Sagi too. Write it on paper and keep it safe. It is shown only now.</p>
     <p id="lockCode" class="code"></p><div class="bk"><button id="lockWrote">I wrote it down</button><button id="lockCopy" class="quiet">Copy it</button></div></div>
 </dialog>
-<dialog id="lockD" aria-labelledby="lockT"><img src="/sagi-logo.svg" alt="" width="110" height="110"><h2 id="lockT">Sagi is locked</h2><p>Type your PIN to open her.</p>
+<dialog id="lockD" aria-labelledby="lockT"><div class="core" aria-hidden="true"></div><h2 id="lockT">Sagi is locked</h2><p>Type your PIN to open her.</p>
   <form id="lockForm2"><input id="lockIn" type="password" inputmode="numeric" autocomplete="off" maxlength="20" aria-label="PIN or recovery code" placeholder="PIN"><button id="lockGo">Open</button></form>
   <p id="lockErr" class="err" role="alert"></p><p class="hint">Forgot the PIN? Type your recovery code instead.</p></dialog>
-<dialog id="hi" aria-labelledby="hiT"><img src="/sagi-logo.svg" alt="" width="150" height="150"><h2 id="hiT"></h2><div id="hiB"></div><button id="hiGo"></button></dialog>
+<dialog id="hi" aria-labelledby="hiT"><div class="core" aria-hidden="true"></div><h2 id="hiT"></h2><div id="hiB"></div><button id="hiGo"></button></dialog>
 <div id="toast" role="status" popover="manual"></div>
 <script src="/files.js"></script>
 <script src="/app.js"></script>
@@ -319,5 +356,6 @@
 <script src="/news.js"></script>
 <script src="/more.js"></script>
 <script src="/lock.js"></script>
+<script src="/deck.js"></script>
 </body>
 </html>
