@@ -34,6 +34,7 @@
       <div class="core big" aria-hidden="true"></div>
       <h1 id="hello"></h1>
       <button id="today" hidden></button>
+      <p id="cue" aria-hidden="true"></p>
       <div class="starts">
         <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Just speak, like a phone call</span></button>
         <button id="askFile" data-i="file"><b>Ask about a file</b><span>PDF, Word, Excel or a photo</span></button>
@@ -60,6 +61,12 @@
   </form>
   <div id="drop">Drop your file here</div>
 </main>
+<aside id="lp" class="col" aria-label="Sagi and this computer">
+  <h2 class="dayh">Systems<small id="upN"></small></h2>
+  <section class="pn cy" id="pnSagi"><h3><i></i>Sagi<small id="sgN"></small></h3><div id="sgL" class="pl"></div></section>
+  <section class="pn" id="pnPc"><h3><i></i>This computer<small id="pcN"></small></h3><div id="pcL" class="pl"></div></section>
+  <section class="pn ok" id="pnAi"><h3><i></i>Local AI<small id="aiN"></small></h3><div id="aiL2" class="pl"></div></section>
+</aside>
 <aside id="rp" class="col" aria-label="Your day">
   <h2 class="dayh">Your day<small id="dayN"></small></h2>
   <section class="pn yp" id="pnYes"><h3><i></i>Waiting for you<small id="ysN"></small></h3><div id="ysL" class="pl"></div></section>

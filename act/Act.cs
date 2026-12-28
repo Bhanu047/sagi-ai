@@ -69,6 +69,7 @@ public static class SagiAct {
       case "savepic": return SavePicture(S(a, "url"), S(a, "name"));
       case "sound": return Out(new { level = Sound() });
       case "window": return Window(S(a, "name"), S(a, "kind"));
+      case "stats": return Out(Stats());
       case "space": { DriveInfo d = new DriveInfo(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))); return Out(new { free = d.AvailableFreeSpace, all = d.TotalSize }); }
       case "type": return TypeText(S(a, "words"), S(a, "name"), S(a, "kind"));
       case "target": return Out(new { title = Title(Target(S(a, "name"))) });
@@ -91,6 +92,23 @@ public static class SagiAct {
   [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
   static extern uint GetFinalPathNameByHandleW(IntPtr h, StringBuilder s, uint n, uint flags);
   [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+  // How this computer is doing: processor use since the last look, memory, and the battery. Nothing leaves the PC.
+  [StructLayout(LayoutKind.Sequential)] struct MemStat { public uint len, load; public ulong total, avail, pt, pa, vt, va, ve; }
+  [DllImport("kernel32")] static extern bool GlobalMemoryStatusEx(ref MemStat m);
+  [DllImport("kernel32")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+  [StructLayout(LayoutKind.Sequential)] struct Power { public byte ac, flag, pct, sys; public int life, full; }
+  [DllImport("kernel32")] static extern bool GetSystemPowerStatus(out Power p);
+  [DllImport("kernel32")] static extern ulong GetTickCount64();
+  static long cpuIdle, cpuAll;
+  static object Stats() {
+    int cpu = -1; long i, k, u;
+    if (GetSystemTimes(out i, out k, out u)) { long all = k + u; if (cpuAll > 0 && all > cpuAll) cpu = (int)Math.Round(100.0 * (1 - (double)(i - cpuIdle) / (all - cpuAll))); cpuIdle = i; cpuAll = all; }
+    MemStat m = new MemStat(); m.len = (uint)Marshal.SizeOf(typeof(MemStat)); long mem = -1, memAll = -1;
+    if (GlobalMemoryStatusEx(ref m)) { memAll = (long)m.total; mem = (long)(m.total - m.avail); }
+    Power p; int bat = -1; bool plug = false;
+    if (GetSystemPowerStatus(out p) && p.pct <= 100 && (p.flag & 128) == 0) { bat = p.pct; plug = p.ac == 1; }
+    return new { cpu = Math.Max(-1, Math.Min(100, cpu)), mem = mem, memAll = memAll, bat = bat, plug = plug, up = (long)(GetTickCount64() / 1000) };
+  }
 
   static string Home { get { return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } }
   static string Known(string name) {

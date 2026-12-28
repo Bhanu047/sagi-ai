@@ -331,11 +331,19 @@ c+=texture(s,v+px*vec2(-2,0)).rgb;c+=texture(s,v+px*vec2(2,0)).rgb;c+=texture(s,
 c+=2.*texture(s,v+px*vec2(-1,-1)).rgb;c+=2.*texture(s,v+px*vec2(1,-1)).rgb;c+=2.*texture(s,v+px*vec2(-1,1)).rgb;c+=2.*texture(s,v+px*vec2(1,1)).rgb;
 o=vec4(c/12.,1.);}`;
   var OUT_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform sampler2D s,g; uniform float bloom, ex, fade;
-void main(){vec3 c=texture(s,v).rgb+texture(g,v).rgb*bloom;
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D s,g; uniform float bloom, ex, fade, day; uniform vec3 ink;
+void main(){vec3 c=texture(s,v).rgb+texture(g,v).rgb*bloom*(1.-.75*day);
 c=(1.-exp(-c*ex))*fade;
-float a=clamp(max(c.r,max(c.g,c.b))*1.15,0.,1.);
-o=vec4(c,a);}`;
+float m=max(c.r,max(c.g,c.b));
+float a=clamp(m*1.15,0.,1.);
+if(day>.5){
+  // on a light page, light cannot glow: the same shapes are drawn in deep ink of the colour instead
+  vec3 h=c/max(m,1e-4);
+  float white=min(h.r,min(h.g,h.b));
+  vec3 k=mix(h*.58,ink,smoothstep(.55,1.,white));
+  a=clamp(pow(m,.85)*1.35,0.,1.);
+  o=vec4(k*a,a);
+} else o=vec4(c,a);}`;
 
   var STATES = {
     rest:   { conv: 0, think: 0, talk: 0, listen: 0 },
@@ -377,7 +385,7 @@ o=vec4(c,a);}`;
     this.t = 0; this.rot = 0; this.flow = 0; this.emit = 0;
     this.s = 'rest'; this.v = 0; this.m = Object.assign({}, STATES.rest);
     this.fade = 1; this.next = null;
-    this.c1 = [1, .62, .22]; this.c2 = [.35, .85, 1];
+    this.c1 = [1, .62, .22]; this.c2 = [.35, .85, 1]; this.day = 0;
     this.use(opt.design || 'pulse', true);
   }
 
@@ -392,7 +400,7 @@ o=vec4(c,a);}`;
     if (id !== this.id && id !== this.next) { this.program(id); this.next = id; }
   };
   // the two colours of the design (0..1), from Sagi's colour setting
-  Light.prototype.tint = function (a, b) { this.c1 = a; this.c2 = b; };
+  Light.prototype.tint = function (a, b, day) { this.c1 = a; this.c2 = b; this.day = day ? 1 : 0; };
 
   Light.prototype.target = function (w, h) {
     var g = this.g, tx = g.createTexture();
@@ -476,6 +484,7 @@ o=vec4(c,a);}`;
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.base.t); g.uniform1i(O.u.s, 0);
     g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.mips[0].t); g.uniform1i(O.u.g, 1);
     g.uniform1f(O.u.bloom, .9 + .5 * tv); g.uniform1f(O.u.ex, 1.25); g.uniform1f(O.u.fade, own ? this.fade : 1);
+    g.uniform1f(O.u.day, this.day); g.uniform3f(O.u.ink, this.c1[0] * .5, this.c1[1] * .5, this.c1[2] * .5);
     g.bindVertexArray(this.qvao); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   };
   Light.prototype.step = function (dt) { this.advance(dt); this.render(); };

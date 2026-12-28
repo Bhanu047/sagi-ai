@@ -21,7 +21,8 @@ const Deck = (() => {
     const L = look(), still = L.motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches, s = document.body.dataset.s || 'idle';
     const lv = +getComputedStyle(document.body).getPropertyValue('--lv') || 0, v = s === 'speak' ? .45 + .5 * Math.abs(Math.sin(now / 110)) : s === 'listen' ? lv : 0;
     const t = TINTS[L.tint] || TINTS.gold;
-    GL.tint(...t); GL.use(L.core); GL.state(STATE[s] || 'rest'); GL.voice(v);
+    const day = document.documentElement.dataset.theme === 'light';
+    GL.tint(...t, day); GL.use(L.core); GL.state(STATE[s] || 'rest'); GL.voice(v);
     const cvs = [...document.querySelectorAll('.core>canvas')].filter(cv => cv.clientWidth && (cv.offsetParent || cv.closest('dialog[open]')));
     const small = now - lastSmall >= 66;
     if (cvs.length) {
@@ -32,7 +33,7 @@ const Deck = (() => {
     }
     if ($('pLook').open && small) {
       if (PV === null) PV = maker(36000);
-      if (PV) { PV.tint(...t); PV.advance(still ? 0 : .066); PV.size(220); for (const cv of document.querySelectorAll('#corePick canvas')) { fit(cv); PV.render(cv.dataset.id); copy(PV.cv, cv); } }
+      if (PV) { PV.tint(...t, day); PV.advance(still ? 0 : .066); PV.size(220); for (const cv of document.querySelectorAll('#corePick canvas')) { fit(cv); PV.render(cv.dataset.id); copy(PV.cv, cv); } }
     }
     if (small) lastSmall = now;
   }
@@ -50,7 +51,7 @@ const Deck = (() => {
     else if (mic.classList.contains('on')) s = 'listen';
     else if (typeof job !== 'undefined' && job) s = 'think';
     document.body.style.setProperty('--lv', (cv.open ? cv : mic).style.getPropertyValue('--lv') || 0);
-    if (s === was) return; was = s; document.body.dataset.s = s;
+    if (s === was) return; was = s; document.body.dataset.s = s; try { sagi(); } catch { }
     $('stNow').textContent = { idle: set.wake ? 'Listening for "Hey Sagi"' : 'Ready', listen: 'Hearing you...', think: 'Thinking...', speak: 'Speaking...' }[s];
   }
   function tick() { const d = new Date(); $('clk').textContent = clock(d).toUpperCase(); $('dte').textContent = d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }); $('nowT').textContent = 'Now · ' + clock(d); $('dayN').textContent = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' }); }
@@ -143,18 +144,19 @@ const Deck = (() => {
     if (Date.now() - aiAt < 2e4 && ai) return; aiAt = Date.now();
     try { const p = (await (await fetch(API + '/api/ps')).json()).models || []; ai = { on: true, p }; } catch { ai = { on: false }; } draw();
   }
-  function local() {
-    const u = $('aiL'); u.textContent = ''; const b = $('stAi'); if (!ai) { b.textContent = 'Local AI'; return u.append(empty('Checking...')); }
+  function local() { localIn($('aiL')); if ($('aiL2')) localIn($('aiL2')); }
+  function localIn(u) {
+    u.textContent = ''; const b = $('stAi'); if (!ai) { b.textContent = 'Local AI'; return u.append(empty('Checking...')); }
+    if ($('aiN')) $('aiN').textContent = ai.on ? 'ready' : 'off';
     b.textContent = ai.on ? 'Local AI · ready' : 'Local AI · off'; b.classList.toggle('off', !ai.on);
     if (!ai.on) return u.append(empty('The AI engine (Ollama) is not running. Open Ollama from ' + OS.menu + '.'));
     const me = ai.p.find(x => x.name.replace(/:latest$/, '') === set.model) || ai.p[0], s = Speed.list.at(-1), w = s?.write ? s.w / s.write / 1.3 : 0, gpu = me?.size ? Math.round((me.size_vram || 0) / me.size * 100) : null;
     const dl = el('dl', 'kv'), add = (k, v, c = '') => dl.append(el('dt', '', k), el('dd', c, v));
     add('Engine', 'Ollama, running', 'g'); add('Brain', (set.model || 'sagi') + (me?.details?.parameter_size ? ' · ' + me.details.parameter_size : ''));
     add('In memory', me ? (me.size / 1e9).toFixed(1) + ' GB' : 'Not loaded yet', me ? '' : 'f');
-    if (gpu != null) add('On graphics card', gpu + '%', gpu < 60 ? 'w' : '');
     add('Writing speed', w ? '~' + Math.round(w) + ' words/s' : 'Not measured yet', w ? '' : 'f');
-    add('Online AI', 'Off. Your words stay here', 'g'); u.append(dl);
-    if (gpu != null) { const b = el('div', 'bars'); for (let i = 0; i < 24; i++) b.append(el('i', i < Math.round(gpu / 100 * 24) ? 'on' : '')); u.append(b); }
+    add('Online AI', 'Off', 'g'); u.append(dl);
+    if (gpu != null) { const g = el('div', 'ggs'); g.style.marginTop = '12px'; g.append(gauge('On graphics card', gpu / 100, gpu + '%', gpu < 60)); u.append(g); }
   }
   function mail() {
     const u = $('mlL'); u.textContent = ''; const all = Act.readable?.() || [], l = Mail.last;
@@ -165,8 +167,44 @@ const Deck = (() => {
     l.items.slice(0, 4).forEach((e, i) => { const b = el('button'); b.append(el('i', e.seen ? '' : 'u'), el('b', '', e.who || e.from || 'Email'), el('span', '', e.subject || '')); b.title = 'Read number ' + (i + 1); b.onclick = () => !job && send('Read number ' + (i + 1)); g.append(b); });
     u.append(g);
   }
+  // ---- the left side: what Sagi is doing, and how this computer is doing. Read from this computer only, every few seconds.
+  let sys = null, sysAt = 0, disk = null, diskAt = 0;
+  async function pc() {
+    if (document.hidden || Date.now() - sysAt < 4e3) return; sysAt = Date.now();
+    try { sys = await Act.kit.json('stats', {}); } catch { sys = sys || null; }
+    if (Date.now() - diskAt > 6e4) { diskAt = Date.now(); try { disk = await Act.kit.json('space', {}); } catch { } }
+    if (sys && sys.bat < 0) try { const b = await navigator.getBattery?.(); if (b && !(b.level === 1 && b.charging && b.chargingTime === 0)) { sys.bat = Math.round(b.level * 100); sys.plug = b.charging; } } catch { }
+    draw();
+  }
+  const gb = x => (x / 1073741824).toFixed(x >= 1e11 ? 0 : 1) + ' GB';
+  const since = s => s >= 86400 ? Math.floor(s / 86400) + 'd ' + Math.floor(s % 86400 / 3600) + 'h' : Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm';
+  function gauge(label, v, text, warn) { const r = el('div', 'gg' + (warn ? ' w' : '')); const b = el('i'); b.style.setProperty('--v', v < 0 ? 0 : Math.min(1, v)); r.append(el('span', '', label), el('b', '', text), b); return r; }
+  function computer() {
+    const u = $('pcL'); if (!u) return; u.textContent = '';
+    if (!sys) { $('pcN').textContent = ''; return u.append(empty('Reading this computer...')); }
+    const g = el('div', 'ggs');
+    if (sys.cpu >= 0) g.append(gauge('Processor', sys.cpu / 100, sys.cpu + '%', sys.cpu > 85));
+    if (sys.memAll > 0) g.append(gauge('Memory', sys.mem / sys.memAll, gb(sys.mem) + ' of ' + gb(sys.memAll), sys.mem / sys.memAll > .9));
+    if (disk?.all) g.append(gauge('Disk', 1 - disk.free / disk.all, gb(disk.free) + ' free', disk.free / disk.all < .08));
+    if (sys.bat >= 0) g.append(gauge('Battery', sys.bat / 100, sys.bat + '%' + (sys.plug ? ' · charging' : ''), sys.bat < 20 && !sys.plug));
+    u.append(g);
+    $('pcN').textContent = OS.name || ''; $('upN').textContent = sys.up > 0 ? 'on for ' + since(sys.up) : '';
+  }
+  function sagi() {
+    const u = $('sgL'); if (!u) return; u.textContent = '';
+    const s = document.body.dataset.s || 'idle', words = { idle: 'Ready', listen: 'Hearing you', think: 'Thinking', speak: 'Speaking' };
+    $('sgN').textContent = words[s];
+    const cue = $('cue'); if (cue) cue.textContent = { idle: set.wake ? 'Say "Hey Sagi" or press Talk' : 'Press Talk, or type below', listen: 'Listening', think: 'Working on it', speak: 'Speaking' }[s];
+    const dl = el('dl', 'kv'), add = (k, v, c = '') => dl.append(el('dt', '', k), el('dd', c, v));
+    add('Wake word', set.wake ? '"Hey Sagi" on' : 'Off', set.wake ? 'g' : 'f');
+    add('Talk key', OS.name === 'Windows' ? 'Ctrl + Alt + Space' : 'The Talk button');
+    add('Asks first', 'Before any change', 'g');
+    add('Online AI', 'Off', 'g');
+    add('Your data', 'Stays on this computer', 'g');
+    u.append(dl);
+  }
   let drawing = 0;
-  function draw() { if (drawing) return; drawing = requestAnimationFrame(() => { drawing = 0; for (const f of [today, yes, acts, local, mail]) try { f(); } catch (e) { console.warn('panel', e); } }); }
+  function draw() { if (drawing) return; drawing = requestAnimationFrame(() => { drawing = 0; for (const f of [today, yes, acts, local, mail, computer, sagi]) try { f(); } catch (e) { console.warn('panel', e); } }); }
 
   // ---- the Look: light, color, background, motion, panels. Saved in the settings.
   const LOOK = { core: 'pulse', tint: 'gold', sky: 'soft', motion: 'full', big: false, off: [] };
@@ -190,7 +228,7 @@ const Deck = (() => {
     if (look().sky === 'grid') save('sky', 'soft'); if (!SagiLight.LIST.includes(look().core)) save('core', LOOK.core);
     paint(); apply(); tick(); state(); draw(); model(); cal(); requestAnimationFrame(frame);
     $('stAi').onclick = () => { $('aiPop').hidden = !$('aiPop').hidden; }; document.addEventListener('click', e => { if (!e.target.closest('#aiPop,#stAi')) $('aiPop').hidden = true; });
-    setInterval(state, 120); setInterval(tick, 1e4); setInterval(() => { model(); cal(); draw(); }, 3e4);
+    setInterval(state, 120); setInterval(tick, 1e4); setInterval(() => { model(); cal(); draw(); }, 3e4); pc(); setInterval(pc, 5e3);
     addEventListener('storage', e => { if (/^sagi\.(settings|log)$/.test(e.key || '')) { draw(); } });
     let pp = 0, dd = 0; new MutationObserver(() => { pp ||= requestAnimationFrame(() => { pp = 0; paint(); }); }).observe(document.body, { childList: true, subtree: true });
     // A card that waits, or one that went away, shows on the left soon.

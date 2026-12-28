@@ -464,6 +464,8 @@ func act(op string, body []byte) ([]byte, error) {
 		return power(a.Kind, a.Count)
 	case "window":
 		return window(a.Name, a.Kind)
+	case "stats":
+		return json.Marshal(stats())
 	case "space":
 		var s syscall.Statfs_t
 		if err := syscall.Statfs(sub(""), &s); err != nil {
