@@ -111,20 +111,34 @@ public static class SagiPilot {
     AutomationElement root = AutomationElement.FromHandle(h); int pid = root.Current.ProcessId;
     // An open menu, a "Save As" window or a message from the same program comes first: that is what is in front.
     try {
+      List<AutomationElement> menus = new List<AutomationElement>();
       foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ProcessIdProperty, pid))) {
-        if (top.Current.NativeWindowHandle == h.ToInt32() || top.Current.IsOffscreen) continue;
-        ControlType ct = top.Current.ControlType; if (ct != ControlType.Menu && ct != ControlType.Window && ct != ControlType.Pane) continue;
+        if (top.Current.NativeWindowHandle == h.ToInt32() || !Shown(top)) continue;
+        ControlType ct = top.Current.ControlType; string cls = top.Current.ClassName ?? "";
+        // New Windows apps open their menus in a small popup window of their own.
+        bool pop = cls.Contains("Popup") || cls == "#32768"; if (pop) ct = ControlType.Menu;
+        if (ct != ControlType.Menu && ct != ControlType.Window && ct != ControlType.Pane) continue; if (ct == ControlType.Menu) menus.Add(top);
         if (ct != ControlType.Menu && Money.IsMatch(top.Current.Name ?? "")) throw new Exception("For your safety, Sagi Pilot does not work in banking, payment, password or sign-in windows. Please do this part yourself.");
         o.Append(ct == ControlType.Menu ? "Open menu" : "Window: " + top.Current.Name).Append(":\n"); Walk(top, o);
       }
       // A menu that is open inside the window itself
-      foreach (AutomationElement m in root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu))) { if (m.Current.IsOffscreen) continue; o.Append("Open menu:\n"); Walk(m, o); }
+      foreach (AutomationElement m in root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu))) { if (!Shown(m)) continue; menus.Add(m); o.Append("Open menu:\n"); Walk(m, o); }
+      // Where the keyboard is: an open menu puts it on its first item. Its menu is shown, even when the menu hides elsewhere.
+      try {
+        AutomationElement f = AutomationElement.FocusedElement, up = f;
+        if (f != null && f.Current.ProcessId == pid && f.Current.ControlType == ControlType.MenuItem) {
+          for (int k = 0; k < 6 && up != null && up.Current.ControlType != ControlType.Menu; k++) up = TreeWalker.ControlViewWalker.GetParent(up);
+          if (up != null && up.Current.ControlType == ControlType.Menu && !menus.Exists(x => Automation.Compare(x, up))) { o.Append("Open menu:\n"); Walk(up, o); }
+        }
+      } catch { }
     } catch (ElementNotAvailableException) { }
     o.Append("Window: ").Append(Title(h)).Append(" (").Append(Program(h)).Append(")\n");
     Walk(root, o);
     if (seen.Count == 0) o.Append("Nothing in this window can be read. It may draw everything itself, like a game.\n");
     return Out(new { ok = true, title = Title(h), text = o.ToString(), count = seen.Count });
   }
+  // Some new Windows apps say a menu is off the screen while it shows. Its size on the screen decides.
+  static bool Shown(AutomationElement e) { try { if (!e.Current.IsOffscreen) return true; System.Windows.Rect r = e.Current.BoundingRectangle; return !r.IsEmpty && r.Width > 4 && r.Height > 4; } catch { return false; } }
   static void Walk(AutomationElement root, StringBuilder o) {
     Queue<KeyValuePair<AutomationElement, int>> q = new Queue<KeyValuePair<AutomationElement, int>>(); q.Enqueue(new KeyValuePair<AutomationElement, int>(root, 0));
     TreeWalker w = TreeWalker.ControlViewWalker; int looked = 0;
@@ -175,7 +189,9 @@ public static class SagiPilot {
     if (kind == "click") {
       if (Risky.IsMatch(i.Name ?? "") && !yes) throw new Exception("NEEDS_YES: \"" + i.Name + "\"");
       object p;
-      if (e.TryGetCurrentPattern(InvokePattern.Pattern, out p)) ((InvokePattern)p).Invoke();
+      // A menu opens with Expand. In new Windows apps, Invoke on a menu name does nothing.
+      if (i.ControlType == ControlType.MenuItem && e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState != ExpandCollapseState.LeafNode) { ExpandCollapsePattern x = (ExpandCollapsePattern)p; if (x.Current.ExpandCollapseState == ExpandCollapseState.Expanded) x.Collapse(); else x.Expand(); }
+      else if (e.TryGetCurrentPattern(InvokePattern.Pattern, out p)) ((InvokePattern)p).Invoke();
       else if (e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) ((TogglePattern)p).Toggle();
       else if (e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out p)) ((SelectionItemPattern)p).Select();
       else if (e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out p)) { ExpandCollapsePattern x = (ExpandCollapsePattern)p; if (x.Current.ExpandCollapseState == ExpandCollapseState.Expanded) x.Collapse(); else x.Expand(); }

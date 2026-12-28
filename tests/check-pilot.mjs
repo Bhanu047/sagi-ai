@@ -28,7 +28,7 @@ await step('types into the text box, in any language, and saves', async () => {
 await step('opens a menu, and sees what is in it', async () => {
   look = await act('pilot_look', { name: 'sagi-pilot-test' }); const edit = find(look, /menu item "Edit"/);
   const r = await act('pilot_do', { number: edit, kind: 'click' }); assert.equal(r.s, 200, r.t); await nap(1);
-  look = await act('pilot_look', { name: '' }); assert.equal(look.s, 200, look.t); return r.j.did;
+  look = await act('pilot_look', { name: '' }); assert.equal(look.s, 200, look.t); assert.match(look.j.text, /Open menu:\n\s+\d+\. menu item/, 'the open menu was not seen:\n' + look.j.text.slice(0, 900)); return r.j.did + ', and sees: ' + look.j.text.split('Open menu:')[1].split('\n').slice(1, 6).map(x => x.trim()).join(' | ');
 });
 await step('a risky press needs the owner\'s Yes', async () => {
   const l = look.j.text.split('\n').find(x => /"(?:Delete|Replace|Remove)/i.test(x));
