@@ -4,20 +4,42 @@
 const Deck = (() => {
   let n = 0;
   const DAY = 864e5, clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase(), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  // ---- the core: rings of light, a living centre and her S. The S turns into a sound wave while she talks.
-  function core(small) {
-    const id = 'cg' + (++n); let t = '';
-    if (!small) for (let i = 0; i < 90; i++) { const a = i * 4 * Math.PI / 180, r2 = i % 9 ? 91 : 87; t += `<line x1="${(100 + Math.cos(a) * 96).toFixed(1)}" y1="${(100 + Math.sin(a) * 96).toFixed(1)}" x2="${(100 + Math.cos(a) * r2).toFixed(1)}" y2="${(100 + Math.sin(a) * r2).toFixed(1)}"/>`; }
-    const bars = [10, 18, 28, 36, 42, 36, 28, 18, 10].map((h, k) => `<rect x="${(80.5 + k * 4.5).toFixed(1)}" y="${100 - h / 2}" width="2.6" height="${h}" rx="1.3" style="animation-delay:${(k * .06).toFixed(2)}s"/>`).join('');
-    return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="${id}"><stop offset="0" stop-color="#fffaf0"/><stop offset=".32" style="stop-color:var(--acct)"/><stop offset=".66" style="stop-color:var(--acc)" stop-opacity=".6"/><stop offset="1" style="stop-color:var(--acc2)" stop-opacity="0"/></radialGradient></defs>
-<g fill="none" stroke-linecap="round">${small ? '' : `<g class="r1" style="stroke:var(--cy)" stroke-width=".8" opacity=".55">${t}</g><g class="r5"><circle cx="100" cy="100" r="47" style="stroke:var(--acc)" stroke-width="7" opacity=".15" stroke-dasharray="1.2 3.6"/></g>`}
-<circle class="ra" cx="100" cy="100" r="${small ? 97 : 84}" style="stroke:var(--acc)" stroke-width="${small ? 4 : 1.4}" stroke-dasharray="3 6"/>
-<g class="r4"><circle cx="100" cy="100" r="${small ? 92 : 78}" style="stroke:var(--cy)" stroke-width="${small ? 7 : 1.1}" opacity=".6" stroke-dasharray="${small ? '40 12' : '60 10 4 10'}"/></g>
-<g class="r2"><circle cx="100" cy="100" r="${small ? 74 : 68}" style="stroke:var(--acc)" stroke-width="${small ? 12 : 4.5}" stroke-dasharray="70 40 18 40"/></g>
-<g class="r3"><circle cx="100" cy="100" r="56" style="stroke:var(--cy)" stroke-width="${small ? 6 : 1.8}" stroke-dasharray="28 10" opacity=".9"/></g></g>
-<g class="hb"><circle cx="100" cy="100" r="${small ? 50 : 42}" fill="url(#${id})"/><path class="sm" d="M232 186c-6-9-15-13-24-13-14 0-24 8-24 19 0 25 50 13 50 39 0 11-11 19-26 19-11 0-21-5-27-13" transform="translate(100 100) scale(${small ? .62 : .5}) translate(-208.5 -211)" fill="none" stroke="#2c1d04" stroke-width="7.5" stroke-linecap="round" opacity=".85"/><g class="wv" fill="#2c1d04" opacity=".85">${bars}</g></g></svg>`;
+  // ---- the core: one of Sagi's light cores (light.js). One renderer draws it, and the picture is copied to every
+  // place the core shows (top bar, home, Talk, lock). It follows her state and the voice. No WebGL 2: a soft glow instead.
+  const TINTS = { gold: [[1, .62, .22], [.35, .85, 1]], cyan: [[.35, .85, 1], [1, .62, .22]], rose: [[1, .42, .62], [.35, .85, 1]], green: [[.36, .9, .58], [.35, .85, 1]] };
+  const STATE = { idle: 'rest', listen: 'listen', think: 'think', speak: 'talk' };
+  const paint = () => document.querySelectorAll('.core:not([data-on])').forEach(e => { e.dataset.on = 1; e.replaceChildren(document.createElement('canvas')); });
+  let GL = null, PV = null, last = 0, lastSmall = 0;
+  const maker = n => { try { return new SagiLight.Light(document.createElement('canvas'), { points: n, design: look().core }); } catch (e) { console.warn('core', e); return false; } };
+  const fit = cv => { const d = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * d); if (cv.width !== w) { cv.width = w; cv.height = w; } return w; };
+  const copy = (src, cv) => { const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0, cv.width, cv.height); };
+  function frame(now) {
+    requestAnimationFrame(frame); if (document.hidden) return;
+    if (now - last < 33) return; const dt = Math.min(.1, (now - (last || now)) / 1000); last = now; // 30 frames a second is enough, and saves power
+    if (GL === null) { GL = maker(110000); if (!GL) document.documentElement.dataset.flat = 1; }
+    if (!GL) return;
+    const L = look(), still = L.motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches, s = document.body.dataset.s || 'idle';
+    const lv = +getComputedStyle(document.body).getPropertyValue('--lv') || 0, v = s === 'speak' ? .45 + .5 * Math.abs(Math.sin(now / 110)) : s === 'listen' ? lv : 0;
+    const t = TINTS[L.tint] || TINTS.gold;
+    GL.tint(...t); GL.use(L.core); GL.state(STATE[s] || 'rest'); GL.voice(v);
+    const cvs = [...document.querySelectorAll('.core>canvas')].filter(cv => cv.clientWidth && (cv.offsetParent || cv.closest('dialog[open]')));
+    const small = now - lastSmall >= 66;
+    if (cvs.length) {
+      GL.advance(still ? 0 : dt * (L.motion === 'calm' ? .35 : 1));
+      const big = Math.min(900, Math.max(...cvs.map(fit)));
+      GL.size(Math.max(160, big)); GL.render();
+      for (const cv of cvs) if (cv.width >= 60 || small) copy(GL.cv, cv); // the small one in the top bar: 15 frames a second
+    }
+    if ($('pLook').open && small) {
+      if (PV === null) PV = maker(36000);
+      if (PV) { PV.tint(...t); PV.advance(still ? 0 : .066); PV.size(220); for (const cv of document.querySelectorAll('#corePick canvas')) { fit(cv); PV.render(cv.dataset.id); copy(PV.cv, cv); } }
+    }
+    if (small) lastSmall = now;
   }
-  const paint = () => document.querySelectorAll('.core:not([data-on])').forEach(e => { e.dataset.on = 1; e.innerHTML = core(e.dataset.size === 's'); });
+  function picker() {
+    const u = $('corePick'); if (!u || u.childElementCount) return;
+    for (const id of SagiLight.LIST) { const k = SagiLight.info[id], l = el('label'), i = el('input'), sp = el('span'), cv = document.createElement('canvas'); cv.dataset.id = id; i.type = 'radio'; i.name = 'core'; i.value = id; i.onchange = () => save('core', id); sp.title = k.what; sp.append(cv, el('b', '', k.name)); l.append(i, sp); u.append(l); }
+  }
 
   // ---- what Sagi is doing now: idle, listen, think or speak. The core, the top bar and the Talk screen all follow it.
   let was = '';
@@ -31,7 +53,7 @@ const Deck = (() => {
     if (s === was) return; was = s; document.body.dataset.s = s;
     $('stNow').textContent = { idle: set.wake ? 'Listening for "Hey Sagi"' : 'Ready', listen: 'Hearing you...', think: 'Thinking...', speak: 'Speaking...' }[s];
   }
-  function tick() { const d = new Date(); $('clk').textContent = clock(d).toUpperCase(); $('dte').textContent = d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function tick() { const d = new Date(); $('clk').textContent = clock(d).toUpperCase(); $('dte').textContent = d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }); $('nowT').textContent = 'Now · ' + clock(d); $('dayN').textContent = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' }); }
 
   // ---- what Sagi did. Kept on this computer, the newest 80.
   const log = () => { const l = get('log', []); return Array.isArray(l) ? l : []; };
@@ -68,16 +90,15 @@ const Deck = (() => {
   async function cal() { if (!Life.on || Date.now() - calAt < 3e5) return; calAt = Date.now(); try { calList = await Life.today(); } catch { calList = null; } draw(); }
   function today() {
     const now = Date.now(), end = new Date().setHours(24, 0, 0, 0), L = [];
-    for (const t of set.tasks || []) if (!t.done && !t.bill && t.due && t.due < end) L.push({ at: t.due, title: t.text, sub: t.due < now ? 'Late' : 'Reminder', late: t.due < now });
-    for (const e of calList || []) L.push({ at: +e.start, day: e.day, title: e.title, sub: e.place || 'Calendar' });
+    for (const t of set.tasks || []) if (!t.done && !t.bill && t.due && t.due >= now && t.due < end) L.push({ at: t.due, title: t.text, sub: t.rep ? 'Repeats' : 'Reminder' });
+    for (const e of calList || []) if (e.day || +e.end > now) L.push({ at: +e.start, day: e.day, title: e.title, sub: e.place || 'Calendar' });
     const open = (set.tasks || []).filter(t => !t.done && !t.due && !t.bill).length;
     L.sort((a, b) => (b.day - a.day) || a.at - b.at);
     const u = $('tdL'); u.textContent = ''; $('tdN').textContent = L.length ? L.length + (L.length > 1 ? ' things' : ' thing') : '';
-    if (!L.length) u.append(empty('Nothing planned today. Say "Remind me at 5 to call Mom".', open ? 'Your list has ' + open + (open > 1 ? ' items' : ' item') : 'Open the list', () => $('openTodo').click()));
+    if (!L.length) u.append(empty('Nothing else today. Say "Remind me at 5 to call Mom".', open ? 'Your list has ' + open + (open > 1 ? ' items' : ' item') : 'Open the list', () => $('openTodo').click()));
     else {
-      const g = el('div', 'tl'); let line = false, next = true;
+      const g = el('div', 'tl'); let next = true;
       for (const x of L.slice(0, 7)) {
-        if (!line && !x.day && x.at > now) { line = true; g.append(el('i', 'nowl')); }
         const mins = Math.round((x.at - now) / 6e4), soon = !x.day && mins > 0 && mins <= 120;
         g.append(el('small', x.late ? 'late' : '', x.day ? 'all day' : clock(new Date(x.at))));
         const d = row(`<b>${esc(x.title)}</b><span class="${x.late ? 'late' : soon ? 'hot' : ''}">${soon ? 'in ' + (mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60 ? mins % 60 + ' min' : '')) + ' · ' : ''}${esc(x.sub)}</span>`, !x.late && !x.day && x.at > now && next ? 'next' : '');
@@ -123,8 +144,8 @@ const Deck = (() => {
     try { const p = (await (await fetch(API + '/api/ps')).json()).models || []; ai = { on: true, p }; } catch { ai = { on: false }; } draw();
   }
   function local() {
-    const u = $('aiL'); u.textContent = ''; if (!ai) return u.append(empty('Checking...'));
-    $('aiN').textContent = ai.on ? 'on this computer' : 'not running';
+    const u = $('aiL'); u.textContent = ''; const b = $('stAi'); if (!ai) { b.textContent = 'Local AI'; return u.append(empty('Checking...')); }
+    b.textContent = ai.on ? 'Local AI · ready' : 'Local AI · off'; b.classList.toggle('off', !ai.on);
     if (!ai.on) return u.append(empty('The AI engine (Ollama) is not running. Open Ollama from ' + OS.menu + '.'));
     const me = ai.p.find(x => x.name.replace(/:latest$/, '') === set.model) || ai.p[0], s = Speed.list.at(-1), w = s?.write ? s.w / s.write / 1.3 : 0, gpu = me?.size ? Math.round((me.size_vram || 0) / me.size * 100) : null;
     const dl = el('dl', 'kv'), add = (k, v, c = '') => dl.append(el('dt', '', k), el('dd', c, v));
@@ -148,24 +169,27 @@ const Deck = (() => {
   function draw() { if (drawing) return; drawing = requestAnimationFrame(() => { drawing = 0; for (const f of [today, yes, acts, local, mail]) try { f(); } catch (e) { console.warn('panel', e); } }); }
 
   // ---- the Look: light, color, background, motion, panels. Saved in the settings.
-  const LOOK = { tint: 'gold', sky: 'grid', motion: 'full', big: false, off: [] };
+  const LOOK = { core: 'pulse', tint: 'gold', sky: 'soft', motion: 'full', big: false, off: [] };
   const look = () => ({ ...LOOK, ...(set.look || {}) });
   function apply() {
     const L = look(), r = document.documentElement; r.dataset.tint = L.tint; r.dataset.sky = L.sky; r.dataset.motion = L.motion; L.big ? r.dataset.big = 1 : delete r.dataset.big;
-    for (const p of ['pnToday', 'pnYes', 'pnAct', 'pnAi', 'pnMail']) $(p).hidden = L.off.includes(p);
-    $('lp').hidden = ['pnToday', 'pnYes'].every(p => L.off.includes(p)); $('rp').hidden = ['pnAct', 'pnAi', 'pnMail'].every(p => L.off.includes(p));
+    for (const p of ['pnToday', 'pnYes', 'pnAct', 'pnMail']) $(p).hidden = L.off.includes(p);
+    $('rp').hidden = ['pnToday', 'pnYes', 'pnAct', 'pnMail'].every(p => L.off.includes(p));
   }
   function save(k, v) { set.look = { ...look(), [k]: v }; saveSet(); apply(); }
   function form() {
     const L = look(); document.querySelectorAll('#pLook input[name=lmode]').forEach(i => i.checked = i.value === (set.theme || 'dark'));
     for (const k of ['tint', 'sky', 'motion']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.checked = i.value === L[k]);
     document.querySelectorAll('#pLook [data-pn]').forEach(i => i.checked = !L.off.includes(i.dataset.pn)); $('bigText').checked = !!L.big;
+    picker(); document.querySelectorAll('#corePick input').forEach(i => i.checked = i.value === L.core);
   }
   function begin() {
     // The new look starts at night. A choice the owner made later is kept.
     if (!set.look) { set.look = { ...LOOK }; if (!set.themeSet) set.theme = 'dark'; saveSet(); More.theme?.(); }
     document.querySelectorAll('#mem input[name=theme]').forEach(x => x.checked = x.value === set.theme);
-    paint(); apply(); tick(); state(); draw(); model(); cal();
+    if (look().sky === 'grid') save('sky', 'soft'); if (!SagiLight.LIST.includes(look().core)) save('core', LOOK.core);
+    paint(); apply(); tick(); state(); draw(); model(); cal(); requestAnimationFrame(frame);
+    $('stAi').onclick = () => { $('aiPop').hidden = !$('aiPop').hidden; }; document.addEventListener('click', e => { if (!e.target.closest('#aiPop,#stAi')) $('aiPop').hidden = true; });
     setInterval(state, 120); setInterval(tick, 1e4); setInterval(() => { model(); cal(); draw(); }, 3e4);
     addEventListener('storage', e => { if (/^sagi\.(settings|log)$/.test(e.key || '')) { draw(); } });
     let pp = 0, dd = 0; new MutationObserver(() => { pp ||= requestAnimationFrame(() => { pp = 0; paint(); }); }).observe(document.body, { childList: true, subtree: true });
@@ -173,7 +197,7 @@ const Deck = (() => {
     new MutationObserver(() => { dd ||= setTimeout(() => { dd = 0; draw(); }, 400); }).observe($('msgs'), { childList: true, subtree: true });
     $('openLook').onclick = () => { document.body.classList.remove('nav'); form(); $('pLook').showModal(); }; $('closeLook').onclick = () => $('pLook').close();
     document.querySelectorAll('#pLook input[name=lmode]').forEach(i => i.onchange = () => { set.theme = i.value; set.themeSet = 1; saveSet(); More.theme?.(); document.querySelectorAll('#mem input[name=theme]').forEach(x => x.checked = x.value === i.value); });
-    for (const k of ['tint', 'sky', 'motion']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.onchange = () => save(k, i.value));
+    for (const k of ['tint', 'sky', 'motion']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.onchange = () => { save(k, i.value); });
     document.querySelectorAll('#pLook [data-pn]').forEach(i => i.onchange = () => { const off = look().off.filter(p => p !== i.dataset.pn); save('off', i.checked ? off : [...off, i.dataset.pn]); });
     $('bigText').onchange = e => save('big', e.target.checked);
     $('lookReset').onclick = () => { set.look = { ...LOOK }; set.theme = 'dark'; saveSet(); More.theme?.(); apply(); form(); };
@@ -184,6 +208,6 @@ const Deck = (() => {
   }
   // Ctrl + Alt + Space in any program: Talk starts, or stops when it is on.
   const talk = () => { if (Lock.on?.()) return; if ($('cv').open) { $('cvEnd').click(); return; } document.querySelectorAll('dialog[open]').forEach(d => d.id !== 'lockD' && d.close()); converse(); };
-  return { begin, did, draw, core, direct, talk, canUndo: () => !!newest(), get log() { return log(); } };
+  return { begin, did, draw, direct, talk, canUndo: () => !!newest(), get log() { return log(); } };
 })();
 Deck.begin();

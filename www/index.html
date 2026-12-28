@@ -11,20 +11,18 @@
 <script src="/welcome.js"></script>
 <div id="sky" aria-hidden="true"></div>
 <header id="top">
-  <div class="mark" aria-hidden="true"><span class="core" data-size="s"></span><b>SAGI</b></div>
-  <p class="stat"><span id="stNow" role="status">Ready</span><span id="stAi">Private &middot; on this computer</span></p>
-  <p id="clock" aria-hidden="true"><b id="clk"></b><span id="dte"></span></p>
+  <div class="mark" aria-hidden="true"><span class="core" data-size="s"></span><b>Sagi</b></div>
+  <p class="stat"><span id="stNow" role="status">Ready</span></p>
   <i class="gap"></i>
+  <p class="stat"><button id="stAi" class="chip2" title="The AI that runs on this computer">Local AI</button></p>
+  <p id="clock" aria-hidden="true"><b id="clk"></b><span id="dte"></span></p>
 </header>
+<div id="aiPop" role="dialog" aria-label="Local AI" hidden><h3>Local AI</h3><div id="aiL"></div></div>
 <aside id="side" aria-label="Chats">
   <div class="brand"><span>Chats</span><button id="hide" class="ib" data-i="x" aria-label="Close chats" title="Close chats"></button></div>
   <button id="new" class="new" data-i="plus">New chat</button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
   <nav id="list" aria-label="Saved chats"></nav>
-</aside>
-<aside id="lp" class="col" aria-label="Your day">
-  <section class="pn" id="pnToday"><h3><i></i>Today<small id="tdN"></small></h3><div id="tdL" class="pl"></div></section>
-  <section class="pn yp" id="pnYes"><h3><i></i>Needs your Yes<small id="ysN"></small></h3><div id="ysL" class="pl"></div></section>
 </aside>
 <main>
   <div id="notice" role="status" hidden></div>
@@ -62,10 +60,13 @@
   </form>
   <div id="drop">Drop your file here</div>
 </main>
-<aside id="rp" class="col" aria-label="What Sagi is doing">
-  <section class="pn ok" id="pnAct"><h3><i></i>Sagi's activity<small id="acN"></small></h3><div id="acL" class="pl"></div></section>
-  <section class="pn cy" id="pnAi"><h3><i></i>Local AI<small id="aiN"></small></h3><div id="aiL" class="pl"></div></section>
-  <section class="pn" id="pnMail"><h3><i></i>Email<small id="mlN"></small></h3><div id="mlL" class="pl"></div></section>
+<aside id="rp" class="col" aria-label="Your day">
+  <h2 class="dayh">Your day<small id="dayN"></small></h2>
+  <section class="pn yp" id="pnYes"><h3><i></i>Waiting for you<small id="ysN"></small></h3><div id="ysL" class="pl"></div></section>
+  <section class="pn ok" id="pnAct"><h3><i></i>Done today<small id="acN"></small></h3><div id="acL" class="pl"></div></section>
+  <div class="now" aria-hidden="true"><span id="nowT">Now</span></div>
+  <section class="pn" id="pnToday"><h3><i></i>Coming up<small id="tdN"></small></h3><div id="tdL" class="pl"></div></section>
+  <section class="pn cy" id="pnMail"><h3><i></i>Inbox<small id="mlN"></small></h3><div id="mlL" class="pl"></div></section>
 </aside>
 <nav id="dock" aria-label="Sagi's tools">
   <button id="menu" data-i="chat" title="Your chats"><span>Chats</span></button>
@@ -293,15 +294,15 @@
   <div class="dhead"><h2 id="lookT">Look</h2><button id="closeLook" class="ib" data-i="x" aria-label="Close"></button></div>
   <p class="hint">Change how Sagi looks. It changes at once and is saved on this computer.</p>
   <section><h3>Light</h3><div class="seg" role="radiogroup" aria-label="Light"><label><input type="radio" name="lmode" value="dark"><span>Night</span></label><label><input type="radio" name="lmode" value="light"><span>Day</span></label><label><input type="radio" name="lmode" value="auto"><span data-os="Same as @">Same as Windows</span></label></div></section>
+  <section><h3>Core</h3><p class="hint">Sagi's living core in the middle. Pick the one you like.</p><div id="corePick" class="cores" role="radiogroup" aria-label="Core"></div></section>
   <section><h3>Color</h3><div class="tints" role="radiogroup" aria-label="Color"><label><input type="radio" name="tint" value="gold"><span><i style="--t:#f2c14e"></i>Gold</span></label><label><input type="radio" name="tint" value="cyan"><span><i style="--t:#4fd8e0"></i>Ice</span></label><label><input type="radio" name="tint" value="rose"><span><i style="--t:#ff7aa8"></i>Rose</span></label><label><input type="radio" name="tint" value="green"><span><i style="--t:#5be39a"></i>Leaf</span></label></div></section>
-  <section><h3>Background</h3><div class="seg" role="radiogroup" aria-label="Background"><label><input type="radio" name="sky" value="grid"><span>Grid</span></label><label><input type="radio" name="sky" value="stars"><span>Stars</span></label><label><input type="radio" name="sky" value="plain"><span>Plain</span></label></div></section>
+  <section><h3>Background</h3><div class="seg" role="radiogroup" aria-label="Background"><label><input type="radio" name="sky" value="soft"><span>Soft light</span></label><label><input type="radio" name="sky" value="stars"><span>Stars</span></label><label><input type="radio" name="sky" value="plain"><span>Plain</span></label></div></section>
   <section><h3>Motion</h3><div class="seg" role="radiogroup" aria-label="Motion"><label><input type="radio" name="motion" value="full"><span>Full</span></label><label><input type="radio" name="motion" value="calm"><span>Calm</span></label><label><input type="radio" name="motion" value="still"><span>Still</span></label></div></section>
-  <section><h3>Panels</h3><p class="hint">They show on the sides when the window is wide enough.</p>
-    <label class="sw"><span>Today</span><input type="checkbox" data-pn="pnToday"></label>
-    <label class="sw"><span>Needs your Yes</span><input type="checkbox" data-pn="pnYes"></label>
-    <label class="sw"><span>Sagi's activity</span><input type="checkbox" data-pn="pnAct"></label>
-    <label class="sw"><span>Local AI</span><input type="checkbox" data-pn="pnAi"></label>
-    <label class="sw"><span>Email</span><input type="checkbox" data-pn="pnMail"></label>
+  <section><h3>Panels</h3><p class="hint">They show on the right when the window is wide enough.</p>
+    <label class="sw"><span>Waiting for you</span><input type="checkbox" data-pn="pnYes"></label>
+    <label class="sw"><span>Done today</span><input type="checkbox" data-pn="pnAct"></label>
+    <label class="sw"><span>Coming up</span><input type="checkbox" data-pn="pnToday"></label>
+    <label class="sw"><span>Inbox</span><input type="checkbox" data-pn="pnMail"></label>
     <label class="sw"><span>Bigger text</span><input type="checkbox" id="bigText"></label></section>
   <div class="bk"><button id="lookReset" class="quiet">Back to the normal look</button></div>
 </dialog>
@@ -356,6 +357,7 @@
 <script src="/news.js"></script>
 <script src="/more.js"></script>
 <script src="/lock.js"></script>
+<script src="/light.js"></script>
 <script src="/deck.js"></script>
 </body>
 </html>

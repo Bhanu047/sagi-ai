@@ -95,6 +95,13 @@ nav h5{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase
 
 /* the core: Sagi herself. Rings of light around a living centre with her S */
 .core{display:block;position:relative;aspect-ratio:1;flex:none}.core svg{display:block;width:100%;height:100%;overflow:visible}
+.core>canvas{display:block;width:100%;height:100%}
+[data-theme=light] .core:not([data-size=s])::before{content:"";position:absolute;inset:4%;border-radius:50%;background:radial-gradient(circle,#0b1630 0,#0b1630 52%,#0b163000 71%)}
+[data-theme=light] .core>canvas{position:relative}
+[data-flat] .core::after{content:"";position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,#fff6e0 0,var(--acc) 22%,color-mix(in srgb,var(--acc) 30%,transparent) 48%,transparent 70%);animation:beat 4.2s ease-in-out infinite}
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}.cores label{cursor:pointer}.cores input{position:absolute;opacity:0}
+.cores span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 8px;border:1px solid var(--line);background:#050a16;color:#c3cfe6;font-size:13px;transition:border-color .15s}.cores canvas{width:100%;aspect-ratio:1;display:block}
+.cores span:hover{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}.cores input:checked+span{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:#fff}.cores input:focus-visible+span{outline:2px solid var(--acc)}
 .core .r1,.core .r2,.core .r3,.core .r4,.core .r5,.core .hb{transform-box:view-box;transform-origin:100px 100px}
 .core .r1{animation:spin 48s linear infinite}.core .r2{animation:spin 20s linear infinite reverse}.core .r3{animation:spin 11s linear infinite}.core .r4{animation:spin 30s linear infinite reverse}.core .r5{animation:spin 60s linear infinite}
 .core .hb{animation:beat 4.2s ease-in-out infinite}.core .wv{opacity:0;transition:opacity .3s}.core .sm{transition:opacity .3s}.core .ra{opacity:0;transition:opacity .3s}
