@@ -164,8 +164,8 @@ const Act = (() => {
           if (/\.docx$/i.test(i.path)) { for (let n = 2; i.kind !== 'none' && n < 30; n++) i = await json('look', { path: p.replace(/(\.\w+)$/, ' ' + n + '$1') }); }
           else replace = true;
         }
-        return { ask: replace ? 'Replace this file?' : 'Make this file?', rows: [['File', i.path], replace && ['Note', 'The old file goes to the ' + bin + '.']], fields: [['text', 'What goes in it', text, true]], yes: replace ? 'Yes, replace it' : 'Yes, make it', doing: 'Saving...', done: 'Made ' + base(i.path),
-          run: async v => { const b = /\.docx$/i.test(i.path) ? await More.docx(v.text).arrayBuffer() : new TextEncoder().encode(v.text); return 'Saved as ' + (await json('write', { path: i.path, replace, data: btoa(latin(new Uint8Array(b))) })).path; } };
+        let at = ''; return { ask: replace ? 'Replace this file?' : 'Make this file?', rows: [['File', i.path], replace && ['Note', 'The old file goes to the ' + bin + '.']], fields: [['text', 'What goes in it', text, true]], yes: replace ? 'Yes, replace it' : 'Yes, make it', doing: 'Saving...', done: 'Made ' + base(i.path), undo: () => !replace && at && { op: 'trash', path: at },
+          run: async v => { const b = /\.docx$/i.test(i.path) ? await More.docx(v.text).arrayBuffer() : new TextEncoder().encode(v.text); return 'Saved as ' + (at = (await json('write', { path: i.path, replace, data: btoa(latin(new Uint8Array(b))) })).path); } };
       }
     },
     move_file: {
@@ -175,7 +175,7 @@ const Act = (() => {
         const i = await json('look', { path: need(a.path, 'path') }), t = await json('look', { path: need(a.to, 'to') });
         if (i.kind === 'none') throw Error('There is nothing at ' + i.path + '. Use find_files first.');
         const to = t.kind === 'folder' ? t.path + '/' + base(i.path) : t.path;
-        return { ask: 'Move or rename this?', rows: [['From', i.path], ['To', to]], yes: 'Yes, do it', doing: 'Moving...', done: 'Moved ' + base(i.path) + ' to ' + to, run: async () => 'Done. It is now at ' + (await json('move', { path: i.path, to })).path };
+        let at = ''; return { ask: 'Move or rename this?', rows: [['From', i.path], ['To', to]], yes: 'Yes, do it', doing: 'Moving...', done: 'Moved ' + base(i.path) + ' to ' + to, undo: () => at && { op: 'move', path: at, to: i.path }, run: async () => 'Done. It is now at ' + (at = (await json('move', { path: i.path, to })).path) };
       }
     },
     delete_file: {
@@ -348,7 +348,7 @@ const Act = (() => {
       if (!v) { entry.line = 'You said no: ' + p.ask.replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no. Do not try this again. Ask what they would like instead.'; }
       m.wait = p.doing; x.paint(); entry.r = await p.run(v, x.signal);
       entry.line = typeof p.done === 'function' ? p.done(v) : p.done; if (v.body != null) entry.a = { ...args, ...v };
-      if (entry.line && typeof Deck !== 'undefined') Deck.did(entry.line, name, x.auto);
+      if (entry.line && typeof Deck !== 'undefined') Deck.did(entry.line, name, x.auto, typeof p.undo === 'function' ? p.undo(v) : null);
     } catch (e) {
       if (e.name === 'Said') { entry.no = true; entry.line = 'You said: ' + e.message; return entry.r = 'NOT done. Instead of yes or no, the owner said: "' + e.message.slice(0, 600) + '". That is their newest wish. Follow it now: correct it and call the tool again, or answer them.'; }
       if (e.name === 'AbortError') { entry.r = 'Stopped by the owner before it finished.'; entry.no = true; entry.line = 'Stopped'; throw e; }
@@ -406,5 +406,5 @@ const Act = (() => {
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => start(b.dataset.go, true); }); document.querySelectorAll('[data-put]').forEach(b => { b.onclick = () => start(b.dataset.put); });
     document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const t = $('wText').value.trim(); if (!t) { toast('Paste or type your text first.'); return $('wText').focus(); } const k = b.dataset.w; $('wText').value = ''; start((k === 'to' ? 'Translate this text to ' + $('wLang').value + '. Give only the translation' : WRITE[k]) + ':\n\n' + t, true); }; });
   }
-  return { pending: () => asking, claimed, askedBack, offers, faked, card, answer, reply, decide, saw: (id, e) => seen.set(id, e), kit: { call, json, str, need, press, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, stalled, wants, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
+  return { bin: () => bin, base: p => base(p), pending: () => asking, claimed, askedBack, offers, faked, card, answer, reply, decide, saw: (id, e) => seen.set(id, e), kit: { call, json, str, need, press, OUTSIDE }, readable, unread, tools, about, gaveUp, promised, stalled, wants, browser, heard, start, run, view, history, shorten, begin, parse, headers, head, words, T, get asking() { return asking; }, set accounts(l) { accounts = l; } };
 })();

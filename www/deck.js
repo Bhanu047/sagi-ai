@@ -35,7 +35,31 @@ const Deck = (() => {
 
   // ---- what Sagi did. Kept on this computer, the newest 80.
   const log = () => { const l = get('log', []); return Array.isArray(l) ? l : []; };
-  function did(line, tool, auto) { const l = log(); l.unshift({ t: Date.now(), line: String(line).slice(0, 160), tool, ...(auto ? { auto: 1 } : {}) }); put('log', l.slice(0, 80)); fresh = 1; draw(); }
+  function did(line, tool, auto, undo) { if (tool === 'undo_last') return; const l = log(); l.unshift({ t: Date.now(), line: String(line).slice(0, 160), tool, ...(auto ? { auto: 1 } : {}), ...(undo ? { undo } : {}) }); put('log', l.slice(0, 80)); fresh = 1; draw(); }
+
+  // ---- undo: files Sagi moved, renamed or made, and reminders she set. Only from the last day, and only once.
+  const canBe = x => x?.undo && !x.undone && Date.now() - x.t < DAY;
+  const newest = () => log().find(canBe);
+  const what = x => { const u = x.undo, t = u.op === 'task' && (set.tasks || []).find(k => k.id === u.id);
+    return u.op === 'move' ? { ask: 'Put it back?', rows: [['File', Act.base(u.path)], ['Now at', u.path], ['Back to', u.to]], say: 'Okay. ' + Act.base(u.path) + ' is back at ' + u.to + '.' }
+      : u.op === 'trash' ? { ask: 'Take back the new file?', rows: [['File', u.path], ['Note', 'It goes to the ' + Act.bin() + ', so you can still get it back.']], say: 'Okay. I put ' + Act.base(u.path) + ' in the ' + Act.bin() + '.' }
+      : t && !t.done ? { quiet: true, ask: 'Remove the reminder?', rows: [['Reminder', t.text]], say: 'Okay. I removed the reminder: ' + t.text + '.' } : null; };
+  async function redo(x) {
+    const u = x.undo, k = Act.kit;
+    if (u.op === 'move') { if ((await k.json('look', { path: u.to })).kind !== 'none') throw Error('Something else is at ' + u.to + ' now, so I left it.'); await k.json('move', { path: u.path, to: u.to }); }
+    else if (u.op === 'trash') await k.call('trash', { path: u.path });
+    else if (u.op === 'task') More.change(() => { const t = (set.tasks || []).find(k => k.id === u.id); if (t) t.done = true; });
+    const l = log(), y = l.find(e => e.t === x.t && e.line === x.line); if (y) y.undone = 1; put('log', l); did('Undone: ' + x.line, 'undo'); }
+  if (typeof Act !== 'undefined') Act.T.undo_last = {
+    about: 'Take back the last thing Sagi did on this computer today: a file she moved, renamed or made, or a reminder she set. Only when the owner says undo, take it back or put it back.', args: {}, must: [],
+    async plan() {
+      const x = newest(), w = x && what(x); if (!w) throw Object.assign(Error('I can only undo files I moved, renamed or made, and reminders I set, from today. There is nothing like that to undo.'), { show: true });
+      return { quiet: w.quiet, ask: w.ask, rows: w.rows, yes: 'Yes, undo it', doing: 'Undoing...', done: 'Undone: ' + x.line, run: async () => { await redo(x); return w.say; } };
+    }
+  };
+  // "Undo", "Undo that", "Take it back": straight to the tool, without the AI.
+  const UNDO = /^(?:please )?(?:undo(?: (?:that|it|this|the last (?:thing|one|step)|what you (?:just )?did))?|take (?:that|it) back|put (?:that|it) back(?: where it was)?)(?: please)?$/;
+  const direct = t => UNDO.test(String(t).toLowerCase().replace(/[.!?]+$/, '').trim()) && newest() ? { name: 'undo_last', args: {}, reply: '' } : null;
 
   // ---- the panels
   const row = (h, c = '') => { const d = el('div', c); d.innerHTML = h; return d; };
@@ -89,7 +113,9 @@ const Deck = (() => {
     const show = (t.length ? t : l).slice(0, 6);
     if (!show.length) return u.append(empty('Nothing yet today. What Sagi does for you shows here.'));
     const g = el('div', 'lg');
-    show.forEach((x, i) => { const d = new Date(x.t); g.append(el('i', /^(?:not done|you said no|stopped)/i.test(x.line) ? 'no' : ''), row(`<b class="${i === 0 && fresh ? 'new' : ''}">${esc(x.line)}</b>`), el('time', '', x.t >= d0 ? clock(d).replace(/ [ap]m$/, '') : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))); });
+    show.forEach((x, i) => { const d = new Date(x.t); g.append(el('i', /^(?:not done|you said no|stopped)/i.test(x.line) || x.undone ? 'no' : ''), row(`<b class="${i === 0 && fresh ? 'new' : ''}">${esc(x.line)}</b>`), el('time', '', x.t >= d0 ? clock(d).replace(/ [ap]m$/, '') : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })));
+      // Undo needs two presses: "Undo", then "Yes, undo it".
+      if (canBe(x) && what(x)) { const b = el('button', 'undo', 'Undo'); b.onclick = e => { if (!e.isTrusted) return; const w = el('span', 'undo'), y = el('button', 'undo', 'Yes, undo it'), n = el('button', 'undo', 'No'); n.style.marginLeft = '14px'; y.onclick = async e2 => { if (!e2.isTrusted) return; try { await redo(x); toast(what(x)?.say || 'Undone.'); } catch (er) { toast(er.message); } draw(); }; n.onclick = () => draw(); w.append(y, n); b.replaceWith(w); }; g.append(b); } });
     u.append(g); fresh = 0;
   }
   async function model() {
@@ -156,6 +182,6 @@ const Deck = (() => {
     $('openNum').hidden = !set.owner;
     new MutationObserver(() => $('menu').classList.toggle('on', !document.body.classList.contains('noside') || document.body.classList.contains('nav'))).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
-  return { begin, did, draw, core, get log() { return log(); } };
+  return { begin, did, draw, core, direct, canUndo: () => !!newest(), get log() { return log(); } };
 })();
 Deck.begin();
