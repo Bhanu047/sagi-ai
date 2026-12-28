@@ -31,7 +31,7 @@ await step('opens a menu, and sees what is in it', async () => {
   look = await act('pilot_look', { name: '' }); assert.equal(look.s, 200, look.t); assert.match(look.j.text, /Open menu:\n\s+\d+\. menu item/, 'the open menu was not seen:\n' + look.j.text.slice(0, 900)); return r.j.did + ', and sees: ' + look.j.text.split('Open menu:')[1].split('\n').slice(1, 6).map(x => x.trim()).join(' | ');
 });
 await step('a risky press needs the owner\'s Yes', async () => {
-  const l = look.j.text.split('\n').find(x => /"(?:Delete|Replace|Remove)/i.test(x));
+  const l = look.j.text.split('\n').find(x => /"(?:Delete|Replace|Remove)/i.test(x) && !/not active/.test(x));
   if (!l) { await act('pilot_do', { number: 0, kind: 'key', text: 'escape' }); return 'no risky item in this Notepad menu: ' + look.j.text.split('\n').slice(0, 12).join(' | '); }
   const n = +l.split('.')[0], w = await act('pilot_what', { number: n }); assert.equal(w.j.risky, true, w.t);
   const r = await act('pilot_do', { number: n, kind: 'click' }); assert.equal(r.s, 400); assert.match(r.t, /NEEDS_YES/);

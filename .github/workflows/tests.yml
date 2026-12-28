@@ -172,7 +172,7 @@ jobs:
           Xvfb :9 -screen 0 1280x860x24 & sleep 2; export DISPLAY=:9; xfwm4 >/dev/null 2>&1 & sleep 2
           "$HOME/.local/share/sagi-ai/sagi-helper" > helper.log 2>&1 & sleep 12
           curl -fsS http://localhost:8765/ping
-          wmctrl -lx | tee windows.txt; grep -qi sagi windows.txt || { cat helper.log; exit 1; }
+          for i in $(seq 30); do wmctrl -lx 2>/dev/null | grep -qi sagi && break; sleep 1; done; wmctrl -lx | tee windows.txt; grep -qi sagi windows.txt || { cat helper.log; exit 1; }
           import -window root -resize 900x -quality 70 first.jpg; echo PIC1-START; base64 -w 0 first.jpg; echo; echo PIC1-END
           node tests/check-linux.mjs
           node tests/check-voices.mjs || { tail -30 helper.log; exit 1; }
