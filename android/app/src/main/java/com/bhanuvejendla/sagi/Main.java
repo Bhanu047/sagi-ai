@@ -122,6 +122,10 @@ public final class Main extends Activity {
         @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
         @JavascriptInterface public String model() { return Main.this.model(); }
         @JavascriptInterface public void started() { up = true; ui.post(() -> { nat("wake", 0, start()); web.requestApplyInsets(); }); }
+        // Keys of the desk companion: music, volume, and a way out to the settings of the phone.
+        @JavascriptInterface public void media(int key) { if (key != 85 && key != 87 && key != 88) return; android.media.AudioManager a = getSystemService(android.media.AudioManager.class); a.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key)); }
+        @JavascriptInterface public void louder(boolean up) { getSystemService(android.media.AudioManager.class).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, up ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); }
+        @JavascriptInterface public boolean open(String what) { Intent i; if ("settings".equals(what)) i = new Intent(android.provider.Settings.ACTION_SETTINGS); else return false; try { startActivity(i); return true; } catch (Exception e) { return false; } }
         @JavascriptInterface public void leave() { ui.post(() -> moveTaskToBack(true)); }
         @JavascriptInterface public void awake(boolean on) { ui.post(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
         /** Dark or light letters for the clock and the buttons of the phone. */

@@ -105,5 +105,5 @@ const Agent = (() => {
     }
     return { c: text || (did.length ? 'Done.' : 'I have no answer to that. Please say it in another way.'), did: did.join('\n') };
   }
-  return { answer, local, sure, system, language, claims, call };
+  return { answer, weather, headlines, local, sure, system, language, claims, call };
 })();
