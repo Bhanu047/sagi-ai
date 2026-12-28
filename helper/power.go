@@ -6,11 +6,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -225,8 +227,11 @@ func window(name, kind string) ([]byte, error) {
 	if linux {
 		return linuxWindowDo(name, kind)
 	}
-	if kind != "close" && kind != "minimize" {
+	if !windowKind(kind) {
 		return nil, errors.New("Sagi cannot do that with a window.")
+	}
+	if kind == "screen" {
+		return nil, errors.New("Moving a window to the other screen works on Windows for now. Drag it there with the mouse.")
 	}
 	if name = strings.TrimSpace(name); name == "" || !plainName.MatchString(name) {
 		return nil, errors.New("Which program?")
@@ -245,7 +250,13 @@ func window(name, kind string) ([]byte, error) {
 	if app == "" {
 		return nil, errors.New(name + " is not open.")
 	}
-	if shells.MatchString(app) || app == "Finder" || strings.HasPrefix(app, "Sagi") {
+	if strings.HasPrefix(app, "Sagi") {
+		return nil, errors.New("That is Sagi herself.")
+	}
+	if kind != "close" && kind != "minimize" {
+		return macPlace(app, kind)
+	}
+	if shells.MatchString(app) || app == "Finder" {
 		return nil, errors.New("For your safety, Sagi does not close " + app + ".")
 	}
 	order := `tell application "` + app + `" to quit`
@@ -256,4 +267,55 @@ func window(name, kind string) ([]byte, error) {
 		return nil, errors.New(app + " did not answer.")
 	}
 	return json.Marshal(map[string]any{"ok": true, "title": app})
+}
+
+// The kinds of window change Sagi knows.
+func windowKind(k string) bool {
+	switch k {
+	case "close", "minimize", "maximize", "restore", "left", "right", "front", "screen":
+		return true
+	}
+	return false
+}
+
+// On a Mac: the whole screen, the left or right half, or to the front. Read back afterwards.
+func macPlace(app, kind string) ([]byte, error) {
+	if kind == "front" || kind == "restore" {
+		if _, err := script(`tell application "System Events" to set visible of process "` + app + `" to true`); err != nil {
+			return nil, errors.New(askAccess)
+		}
+		if _, err := script(`tell application "` + app + `" to activate`); err != nil {
+			return nil, errors.New(app + " did not answer.")
+		}
+		return json.Marshal(map[string]any{"ok": true, "title": app, "where": ""})
+	}
+	b, err := script(`tell application "Finder" to get bounds of window of desktop`)
+	f := regexp.MustCompile(`-?\d+`).FindAllString(b, 4)
+	if err != nil || len(f) != 4 {
+		return nil, errors.New("The size of the screen could not be read.")
+	}
+	w, _ := strconv.Atoi(f[2])
+	h, _ := strconv.Atoi(f[3])
+	x, y, ww := 0, 25, w // below the menu bar
+	if kind != "maximize" {
+		ww = w / 2
+		if kind == "right" {
+			x = w / 2
+		}
+	}
+	order := fmt.Sprintf(`tell application "System Events" to tell process "%s"
+set position of front window to {%d, %d}
+set size of front window to {%d, %d}
+get position of front window
+end tell`, app, x, y, ww, h-y)
+	got, err := script(order)
+	if err != nil {
+		return nil, errors.New(askAccess)
+	}
+	if p := regexp.MustCompile(`-?\d+`).FindAllString(got, 2); len(p) == 2 {
+		if px, _ := strconv.Atoi(p[0]); px < x-20 || px > x+20 {
+			return nil, errors.New(app + " did not let Sagi move it.")
+		}
+	}
+	return json.Marshal(map[string]any{"ok": true, "title": app, "where": ""})
 }

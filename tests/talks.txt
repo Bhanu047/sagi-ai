@@ -324,3 +324,12 @@ where is my phone => AI
 # a day and a time said with a space
 wake me up monday 6 30 => 6:30 AM
 set an alarm for friday at 7 45 => 7:45 AM
+#
+maximize chrome => "kind":"maximize"
+make spotify full screen => "kind":"maximize"
+put chrome on the left => "kind":"left"
+snap word to the right side => "kind":"right"
+move chrome to the other screen => "kind":"screen"
+switch to spotify => "kind":"front"
+restore notepad => "kind":"restore"
+bring up the calculator => "kind":"front"

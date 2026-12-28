@@ -92,8 +92,9 @@ class SagiWindow : Form {
   static bool SetClip(string s) { for (int i = 0; i < 5; i++) { try { if (string.IsNullOrEmpty(s)) Clipboard.Clear(); else Clipboard.SetText(s); return true; } catch { Thread.Sleep(30); } } return false; }
   void QuickKey(bool on) {
     if (on == keyOn) return;
-    if (!on) { UnregisterHotKey(Handle, 7); keyOn = false; return; }
+    if (!on) { UnregisterHotKey(Handle, 7); UnregisterHotKey(Handle, 8); keyOn = false; return; }
     keyOn = RegisterHotKey(Handle, 7, 0x4003, 0x53);
+    RegisterHotKey(Handle, 8, 0x4003, 0x20); // Ctrl + Alt + Space: talk to Sagi from anywhere
     if (!keyOn) Script("Quick.taken()");
   }
   void Script(string js) { try { if (view.CoreWebView2 != null) view.CoreWebView2.ExecuteScriptAsync(js); } catch { } }
@@ -250,7 +251,7 @@ class SagiWindow : Form {
   }
 
   protected override void WndProc(ref Message m) {
-    if (m.Msg == 0x312) { Pressed(); return; }
+    if (m.Msg == 0x312) { if (m.WParam.ToInt32() == 8) { Front(); Script("Deck.talk()"); } else Pressed(); return; }
     // Keep Windows' own edges, shadow and snapping, but give the title bar's space to the page.
     if (m.Msg == 0x83 && m.WParam != IntPtr.Zero) {
       int top = Marshal.ReadInt32(m.LParam, 4);

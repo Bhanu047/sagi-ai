@@ -12,7 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -377,8 +379,11 @@ func linuxType(text, name, key string) ([]byte, error) {
 
 // Close or hide another program. Closing is like clicking its X: a program with unsaved work asks first.
 func linuxWindowDo(name, kind string) ([]byte, error) {
-	if kind != "close" && kind != "minimize" {
+	if !windowKind(kind) {
 		return nil, errors.New("Sagi cannot do that with a window.")
+	}
+	if kind == "screen" {
+		return nil, errors.New("Moving a window to the other screen works on Windows for now. Drag it there with the mouse.")
 	}
 	if name = strings.TrimSpace(name); name == "" || !plainName.MatchString(name) {
 		return nil, errors.New("Which program?")
@@ -392,8 +397,11 @@ func linuxWindowDo(name, kind string) ([]byte, error) {
 		if !strings.Contains(strings.ToLower(t), strings.ToLower(name)) {
 			continue
 		}
-		if shells.MatchString(t) || strings.Contains(strings.ToLower(t), "terminal") || strings.Contains(t, "SagiAI") || strings.Contains(strings.ToLower(t), "xfce4-panel") || strings.Contains(strings.ToLower(t), "xfdesktop") {
+		if strings.Contains(t, "SagiAI") || strings.Contains(strings.ToLower(t), "xfce4-panel") || strings.Contains(strings.ToLower(t), "xfdesktop") || (kind == "close" && (shells.MatchString(t) || strings.Contains(strings.ToLower(t), "terminal"))) {
 			return nil, errors.New("For your safety, Sagi does not close that.")
+		}
+		if kind != "close" && kind != "minimize" {
+			return linuxPlace(w[0], strings.TrimSpace(t), kind)
 		}
 		if kind == "close" {
 			err = run("wmctrl", "-ic", w[0])
@@ -479,4 +487,43 @@ func linuxPassword(email string) (string, error) {
 }
 func linuxForget(email string) {
 	_ = exec.Command("secret-tool", "clear", "service", "sagi-ai", "account", email).Run()
+}
+
+// Big, back to normal, the left or right half of the screen, or to the front. Read back from the desktop afterwards.
+func linuxPlace(id, title, kind string) ([]byte, error) {
+	max := "maximized_vert,maximized_horz"
+	var err error
+	switch kind {
+	case "maximize":
+		err = run("wmctrl", "-ir", id, "-b", "add,"+max)
+	case "restore":
+		if err = run("wmctrl", "-ir", id, "-b", "remove,"+max); err == nil {
+			err = run("wmctrl", "-ia", id)
+		}
+	case "front":
+		err = run("wmctrl", "-ia", id)
+	case "left", "right":
+		x, y, w, h := 0, 0, 0, 0
+		if b, e := exec.Command("xprop", "-root", "_NET_WORKAREA").Output(); e == nil {
+			if f := regexp.MustCompile(`\d+`).FindAllString(strings.SplitN(string(b), "=", 2)[len(strings.SplitN(string(b), "=", 2))-1], 4); len(f) == 4 {
+				x, _ = strconv.Atoi(f[0])
+				y, _ = strconv.Atoi(f[1])
+				w, _ = strconv.Atoi(f[2])
+				h, _ = strconv.Atoi(f[3])
+			}
+		}
+		if w == 0 || h == 0 {
+			return nil, errors.New("The size of the screen could not be read.")
+		}
+		if kind == "right" {
+			x += w / 2
+		}
+		if err = run("wmctrl", "-ir", id, "-b", "remove,"+max); err == nil {
+			err = run("wmctrl", "-ir", id, "-e", fmt.Sprintf("0,%d,%d,%d,%d", x, y, w/2, h))
+		}
+	}
+	if err != nil {
+		return nil, errors.New(title + " did not let Sagi move it.")
+	}
+	return json.Marshal(map[string]any{"ok": true, "title": title, "where": ""})
 }

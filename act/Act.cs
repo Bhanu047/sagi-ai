@@ -336,11 +336,44 @@ public static class SagiAct {
   }
   // Close or minimize the window of another program. It closes like the X button: a program with unsaved work asks first.
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr a, IntPtr b);
+  // Also: make it big, bring it back, half of the screen on the left or right, to the front, or to the next screen.
+  // Every change is read back from Windows, so Sagi never says it moved a window that did not move.
+  [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint f);
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32")] static extern IntPtr MonitorFromWindow(IntPtr h, uint how);
+  [DllImport("user32")] static extern bool IsZoomed(IntPtr h);
+  static readonly string[] Kinds = { "close", "minimize", "maximize", "restore", "left", "right", "front", "screen" };
+  static MONITORINFO Mon(IntPtr m) { MONITORINFO i = new MONITORINFO(); i.Size = Marshal.SizeOf(typeof(MONITORINFO)); if (!GetMonitorInfoW(m, ref i)) throw new Exception("The screen could not be read."); return i; }
   static byte[] Window(string name, string kind) {
-    if (kind != "close" && kind != "minimize") throw new Exception("Sagi cannot do that with a window."); if (kind == "close" && name.Trim() == "") throw new Exception("Which program should be closed?");
+    if (Array.IndexOf(Kinds, kind) < 0) throw new Exception("Sagi cannot do that with a window."); if (kind == "close" && name.Trim() == "") throw new Exception("Which program should be closed?");
     IntPtr h; try { h = Target(name); } catch { throw new Exception(name.Trim() == "" ? "No other window is open." : name + " is not open."); } string t = Title(h);
     if (kind == "close" && Shells.Contains(Program(h).Replace(" ", ""))) throw new Exception("For your safety, Sagi does not close " + t + ".");
-    if (kind == "minimize") ShowWindow(h, 6); else PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); return Out(new { ok = true, title = t });
+    if (kind == "minimize") { ShowWindow(h, 6); return Out(new { ok = true, title = t }); }
+    if (kind == "close") { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); return Out(new { ok = true, title = t }); }
+    IntPtr was = IntPtr.Zero; try { was = SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { }
+    try {
+      bool moved = true; string where = "";
+      if (kind == "maximize") { ShowWindow(h, 3); System.Threading.Thread.Sleep(150); moved = IsZoomed(h); }
+      else if (kind == "restore") { ShowWindow(h, 9); System.Threading.Thread.Sleep(150); moved = !IsIconic(h) && !IsZoomed(h); }
+      else if (kind == "front") { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); System.Threading.Thread.Sleep(150); moved = GetForegroundWindow() == h; }
+      else {
+        IntPtr m0 = MonitorFromWindow(h, 2); RECT w = Mon(m0).Work;
+        if (kind == "screen") {
+          List<IntPtr> all = new List<IntPtr>(); EachMonitor each = delegate(IntPtr m, IntPtr dc, IntPtr r, IntPtr x) { all.Add(m); return true; }; EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, each, IntPtr.Zero);
+          if (all.Count < 2) throw new Exception("There is only one screen.");
+          RECT to = Mon(all[(Math.Max(0, all.IndexOf(m0)) + 1) % all.Count]).Work, r0; bool big = IsZoomed(h); ShowWindow(h, 9); GetWindowRect(h, out r0);
+          int ww = Math.Min(r0.R - r0.L, to.R - to.L), hh = Math.Min(r0.B - r0.T, to.B - to.T);
+          SetWindowPos(h, IntPtr.Zero, to.L + Math.Max(0, (to.R - to.L - ww) / 2), to.T + Math.Max(0, (to.B - to.T - hh) / 2), ww, hh, 0x0014); if (big) ShowWindow(h, 3);
+          System.Threading.Thread.Sleep(150); moved = MonitorFromWindow(h, 2) != m0; where = "the other screen";
+        } else {
+          ShowWindow(h, 9); int half = (w.R - w.L) / 2, x0 = kind == "left" ? w.L : w.L + half;
+          SetWindowPos(h, IntPtr.Zero, x0, w.T, half, w.B - w.T, 0x0014); System.Threading.Thread.Sleep(150);
+          RECT r; GetWindowRect(h, out r); moved = Math.Abs(r.L - x0) < 24 && Math.Abs((r.R - r.L) - half) < 40;
+        }
+      }
+      if (!moved) throw new Exception(t + " did not let Sagi move it.");
+      return Out(new { ok = true, title = t, where = where });
+    } finally { if (was != IntPtr.Zero) SetThreadDpiAwarenessContext(was); }
   }
   static byte[] TypeText(string text, string name, string key) {
     IntPtr h = Target(name); if (Shells.Contains(Program(h).Replace(" ", ""))) throw new Exception("For your safety, Sagi does not type into " + Title(h) + ".");

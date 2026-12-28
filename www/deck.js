@@ -182,6 +182,8 @@ const Deck = (() => {
     $('openNum').hidden = !set.owner;
     new MutationObserver(() => $('menu').classList.toggle('on', !document.body.classList.contains('noside') || document.body.classList.contains('nav'))).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
-  return { begin, did, draw, core, direct, canUndo: () => !!newest(), get log() { return log(); } };
+  // Ctrl + Alt + Space in any program: Talk starts, or stops when it is on.
+  const talk = () => { if (Lock.on?.()) return; if ($('cv').open) { $('cvEnd').click(); return; } document.querySelectorAll('dialog[open]').forEach(d => d.id !== 'lockD' && d.close()); converse(); };
+  return { begin, did, draw, core, direct, talk, canUndo: () => !!newest(), get log() { return log(); } };
 })();
 Deck.begin();

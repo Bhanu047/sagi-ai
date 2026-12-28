@@ -136,6 +136,32 @@ func TestLinuxWindowsAndTyping(t *testing.T) {
 	}
 }
 
+func TestLinuxWindowPlaces(t *testing.T) {
+	if !linux {
+		t.Skip("Linux only")
+	}
+	log := fakes(t, map[string]string{
+		"wmctrl": `[ "$1" = -lx ] && printf '0x02  0 Mousepad.Mousepad  pc notes.txt - Mousepad
+0x04  0 SagiAI.SagiAI  pc Sagi AI
+'; true`,
+		"xprop": `echo "_NET_WORKAREA(CARDINAL) = 0, 30, 1920, 1050, 0, 30, 1920, 1050"`,
+	})
+	for kind, want := range map[string]string{"maximize": "wmctrl -ir 0x02 -b add,maximized_vert,maximized_horz", "left": "wmctrl -ir 0x02 -e 0,0,30,960,1050", "right": "wmctrl -ir 0x02 -e 0,960,30,960,1050", "front": "wmctrl -ia 0x02"} {
+		if _, err := linuxWindowDo("mousepad", kind); err != nil || !strings.Contains(calls(t, log), want) {
+			t.Errorf("%s: %v, missing %q in\n%s", kind, err, want, calls(t, log))
+		}
+	}
+	if _, err := linuxWindowDo("sagi", "left"); err == nil {
+		t.Error("Sagi moved herself")
+	}
+	if _, err := linuxWindowDo("mousepad", "screen"); err == nil {
+		t.Error("the other screen is not done on Linux yet, and must say so")
+	}
+	if _, err := linuxWindowDo("mousepad", "fly"); err == nil {
+		t.Error("an unknown kind was accepted")
+	}
+}
+
 func TestLinuxPasswordsGoToTheKeyring(t *testing.T) {
 	if !linux {
 		t.Skip("Linux only")
