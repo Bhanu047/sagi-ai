@@ -107,9 +107,25 @@ public static class SagiPilot {
   static byte[] Look(string name) {
     IntPtr h = name.Trim() == "" && win != IntPtr.Zero && IsWindow(win) ? win : Find(name);
     Safe(h); win = h; Bar(true);
-    AutomationElement root = AutomationElement.FromHandle(h);
     seen = new List<AutomationElement>(); StringBuilder o = new StringBuilder();
+    AutomationElement root = AutomationElement.FromHandle(h); int pid = root.Current.ProcessId;
+    // An open menu, a "Save As" window or a message from the same program comes first: that is what is in front.
+    try {
+      foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ProcessIdProperty, pid))) {
+        if (top.Current.NativeWindowHandle == h.ToInt32() || top.Current.IsOffscreen) continue;
+        ControlType ct = top.Current.ControlType; if (ct != ControlType.Menu && ct != ControlType.Window && ct != ControlType.Pane) continue;
+        if (ct != ControlType.Menu && Money.IsMatch(top.Current.Name ?? "")) throw new Exception("For your safety, Sagi Pilot does not work in banking, payment, password or sign-in windows. Please do this part yourself.");
+        o.Append(ct == ControlType.Menu ? "Open menu" : "Window: " + top.Current.Name).Append(":\n"); Walk(top, o);
+      }
+      // A menu that is open inside the window itself
+      foreach (AutomationElement m in root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Menu))) { if (m.Current.IsOffscreen) continue; o.Append("Open menu:\n"); Walk(m, o); }
+    } catch (ElementNotAvailableException) { }
     o.Append("Window: ").Append(Title(h)).Append(" (").Append(Program(h)).Append(")\n");
+    Walk(root, o);
+    if (seen.Count == 0) o.Append("Nothing in this window can be read. It may draw everything itself, like a game.\n");
+    return Out(new { ok = true, title = Title(h), text = o.ToString(), count = seen.Count });
+  }
+  static void Walk(AutomationElement root, StringBuilder o) {
     Queue<KeyValuePair<AutomationElement, int>> q = new Queue<KeyValuePair<AutomationElement, int>>(); q.Enqueue(new KeyValuePair<AutomationElement, int>(root, 0));
     TreeWalker w = TreeWalker.ControlViewWalker; int looked = 0;
     while (q.Count > 0 && seen.Count < 180 && looked < 2500) {
@@ -120,7 +136,7 @@ public static class SagiPilot {
           AutomationElement.AutomationElementInformation i = c.Current;
           if (!i.IsOffscreen && !i.BoundingRectangle.IsEmpty && i.BoundingRectangle.Width > 1) {
             if (Useful.Contains(i.ControlType) && (i.Name.Trim() != "" || i.ControlType == ControlType.Edit || i.ControlType == ControlType.Document || i.ControlType == ControlType.ComboBox)) {
-              if (i.ControlType == ControlType.Text && (i.Name.Length < 2 || seen.Count > 150)) { } else {
+              if (i.ControlType == ControlType.Text && (i.Name.Length < 2 || seen.Count > 150) || seen.Any(x => Automation.Compare(x, c))) { } else {
                 seen.Add(c); string val = "";
                 if (i.IsPassword) val = " (a password box: Sagi never types here)";
                 else { object vp; if (c.TryGetCurrentPattern(ValuePattern.Pattern, out vp)) { string v = ((ValuePattern)vp).Current.Value ?? ""; if (v != "" && v != i.Name) val = " = \"" + Short(v, 80) + "\""; } }
@@ -135,8 +151,6 @@ public static class SagiPilot {
         try { c = w.GetNextSibling(c); } catch { c = null; }
       }
     }
-    if (seen.Count == 0) o.Append("Nothing in this window can be read. It may draw everything itself, like a game.\n");
-    return Out(new { ok = true, title = Title(h), text = o.ToString(), count = seen.Count });
   }
   static string Short(string s, int n) { s = Regex.Replace(s, @"\s+", " ").Trim(); return s.Length > n ? s.Substring(0, n) + "..." : s; }
 
@@ -222,9 +236,9 @@ public static class SagiPilot {
     watcher = new Thread(() => {
       DateTime first = DateTime.MinValue; bool down = false;
       while (true) {
-        Thread.Sleep(40);
-        bool now = (GetAsyncKeyState(27) & 0x8000) != 0;
-        if (now && !down) { if ((DateTime.Now - first).TotalMilliseconds < 1000) { stopped = turn; Bar(false); first = DateTime.MinValue; } else first = DateTime.Now; }
+        Thread.Sleep(25);
+        short k = GetAsyncKeyState(27); bool now = (k & 0x8000) != 0;
+        if (now && !down || (k & 1) != 0 && !now) { // the low bit: pressed since the last look, even if already let go if ((DateTime.Now - first).TotalMilliseconds < 1000) { stopped = turn; Bar(false); first = DateTime.MinValue; } else first = DateTime.Now; }
         down = now;
         if (barOn && (DateTime.Now - lastUse).TotalSeconds > 25) Bar(false);
       }
