@@ -238,7 +238,8 @@ public static class SagiPilot {
       while (true) {
         Thread.Sleep(25);
         short k = GetAsyncKeyState(27); bool now = (k & 0x8000) != 0;
-        if (now && !down || (k & 1) != 0 && !now) { // the low bit: pressed since the last look, even if already let go if ((DateTime.Now - first).TotalMilliseconds < 1000) { stopped = turn; Bar(false); first = DateTime.MinValue; } else first = DateTime.Now; }
+        // The low bit: pressed since the last look, even if already let go.
+        if (now && !down || (k & 1) != 0 && !now) { if ((DateTime.Now - first).TotalMilliseconds < 1000) { stopped = turn; Bar(false); first = DateTime.MinValue; } else first = DateTime.Now; }
         down = now;
         if (barOn && (DateTime.Now - lastUse).TotalSeconds > 25) Bar(false);
       }
