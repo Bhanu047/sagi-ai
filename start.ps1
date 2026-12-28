@@ -137,6 +137,10 @@ function Start-Update {
 function Invoke-Act([string]$op, [string]$body) {
   if ($op -eq 'update') { Start-Update; return ,[Text.Encoding]::UTF8.GetBytes('{"ok":true}') }
   if ($op -eq 'app') { return ,[Text.Encoding]::UTF8.GetBytes((Start-App $body)) }
+  if ($op -like 'pilot_*') {
+    if (-not ('SagiPilot' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Pilot.cs') -ReferencedAssemblies System, System.Core, System.Web.Extensions, System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase }
+    return ,[SagiPilot]::Do($op, $body)
+  }
   if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, System.Drawing, System.Management, Microsoft.VisualBasic }
   return ,[SagiAct]::Do($op, $body, $PSScriptRoot)
 }

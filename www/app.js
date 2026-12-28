@@ -129,6 +129,7 @@ const Speed=(()=>{let l=[],gpu=null;
   return Lag.words()+'The AI alone: loading '+f(x.load)+' s, reading '+f(x.read)+' s ('+x.n+' tokens), writing '+f(x.write)+' s ('+f(w)+' tokens each second). '+(gpu==null?'':gpu+'% of the AI is on the graphics card. ')+'AI: '+x.m+'.\n\n'+why}
  return{note,words,get list(){return l}}})();
 async function send(text,spoken,bg){
+ if(!bg)globalThis.TURN=Date.now(); /* one request of the owner: Esc twice in Pilot stops this one only */
  const L0=typeof Lock!=='undefined'?Lock:null;if(!bg&&L0?.on())return L0.lock();if(!bg&&L0?.has()&&/^\W*(?:(?:hey |ok |okay )?sagi,? )?(?:please )?lock (?:sagi|yourself|the app|this app|the sagi app|sagi app)\W*$/i.test(text)){L0.lock();return}
  if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();const aloud=bg?bg.aloud&&!L0?.on():spoken; /* while locked, a daily job says nothing aloud */let said=0;
  const speakNew=end=>{if(!aloud||j.gone||want&&!again&&!end&&a.c.length<30)return;
@@ -188,7 +189,7 @@ async function send(text,spoken,bg){
   if(!a.c&&a.acts?.length)a.c=a.acts.at(-1).no?'Okay.':'Done.';
   if(!a.c)a.err='Sagi did not give an answer. Please send your message again.';
  }catch(e){if(e.name==='AbortError')a.stop=true;else{a.err=e instanceof TypeError?'Sagi lost its connection to Ollama. Open the Ollama app, then send your message again.':trouble(e.message);check()}}
- delete a.live;delete a.wait;job=null;if(!bg&&conv&&aloud&&a.c&&!a.err&&!plain(a.c))say('It is on the screen.');Act.shorten(a);if(!j.gone)saveChat(chat);
+ delete a.live;delete a.wait;job=null;if(!bg)try{Pilot.done()}catch{}if(!bg&&conv&&aloud&&a.c&&!a.err&&!plain(a.c))say('It is on the screen.');Act.shorten(a);if(!j.gone)saveChat(chat);
  if(cur===chat){const s=$('scroll'),near=s.scrollHeight-s.scrollTop-s.clientHeight<160;if(j.node)fill(j.node,a);if(near)s.scrollTop=1e9}list();button();return a}
 
 function notice(t,cmd){const n=$('notice');n.hidden=!t;n.textContent=t||'';if(cmd)n.append(el('br'),el('code','',cmd))}

@@ -320,3 +320,7 @@ show me the pdfs in my downloads => "kind":"pdf"
 open the last file I downloaded => "first":true
 find my resume => my_files
 where is my phone => AI
+
+# a day and a time said with a space
+wake me up monday 6 30 => 6:30 AM
+set an alarm for friday at 7 45 => 7:45 AM

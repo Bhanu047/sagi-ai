@@ -143,6 +143,9 @@ jobs:
           node tests/mail-server.mjs c.pem k.pem sent &
           curl -fsS http://localhost:8765/ping || powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper2.log 2>&1 &
           node tests/check-act.mjs sent && node tests/check-pc.mjs
+      - name: Sagi Pilot works in Notepad
+        shell: bash
+        run: node tests/check-pilot.mjs
 
   # When every check has passed on main, this becomes the version everyone gets.
   linux:
