@@ -26,14 +26,14 @@ Press and hold the Sagi icon and choose **Talk to Sagi**. You can drag it to the
 
 Left alone, Sagi is a face. Touched, it is your control deck.
 
-![The four living looks: Gold, Robot, Dots and Mercury](deck-looks.webp)
+![Cat, Dog, Astro, Jelly, Ghost and Robot, at rest and with their keys](deck-looks.webp)
 
-![Buddy, Face and Flip board](deck-first.webp)
+![Buddy, Face, Flip board, Dots and Mercury](deck-first.webp)
 
 1. Open Sagi. It asks for your name and town, your computer, and how it should look. You can skip everything.
 2. Put the phone on a stand, upright or sideways, and plug it in.
 
-**Seven looks:** Buddy, Face, Flip board, Gold, Robot, Dots and Mercury. Tap the two squares to change. They follow your finger, are glad when you stroke them, and feel every key. There you also choose when the face comes back: after 30 seconds, 1 minute, 5 minutes or never.
+**Eleven looks:** Buddy, Face, Flip board, Robot, Cat, Dog, Jelly, Astro, Ghost, Dots and Mercury. Tap the two squares to change. They follow your finger, are glad when you stroke them, and feel every key. There you also choose when the face comes back: after 30 seconds, 1 minute, 5 minutes or never.
 
 ### A work laptop: nothing to install
 
@@ -60,6 +60,23 @@ On the computer, open **Sagi on my phone** and press **Turn on**. On the phone c
 - **My keys:** 18 keys of your own. Tap, tap twice and hold can each do something. Put "then" between steps: "Open Teams then set the volume to 40".
 
 The list of all apps, the keys of the program in front and the live state of the computer need the newest Sagi on the computer.
+
+### The keys
+
+- **It tells you if it worked:** a turning ring while it works, a green tick when it is done, a red mark when it did not work.
+- **Three jobs:** tap, tap twice, hold.
+- **Change a key:** tap the pencil, then the key. Give it a name, a picture and a color.
+- **Move a key:** tap the pencil, then drag the key onto another one. They change places.
+- **Folders:** in My keys, make a key a folder. It holds 17 more keys.
+- **Mic:** in a call it switches the mic of the call. Without a call it switches the microphone of the whole computer (needs the newest Sagi there).
+
+![Your own keys, with colors and a folder](deck-mine.webp)
+
+### The sign on your desk
+
+![In a meeting, Free, Away, and Focus on the flip board](deck-sign.webp)
+
+People who come to your desk see in large letters if you are free, busy, in a meeting, on a call, away, at lunch or gone for today. Tap **Status** on the Work page, choose how long, or write your own words. "By itself" shows it during a focus, a break, and a call on your own computer. It is a sign on the phone: it does not change your status inside Teams or Zoom.
 
 ### Your day
 
