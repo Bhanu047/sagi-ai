@@ -465,7 +465,10 @@ html[data-motion=still] #homes .o-sats .sat.rise{opacity:var(--o,1)!important}
 #homes.chatting .view.on>*:not(.c-bg):not(.stars){filter:blur(3px) brightness(.55);transition:filter .3s}
 #homes .hchatp>main{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 6px 10px}
 #homes .hchatp #scroll{padding:0 16px}#homes .hchatp #welcome{display:none!important}
-#homes .hx{position:absolute;right:12px;top:10px;z-index:3;width:34px;height:34px;border-radius:50%;font:400 22px/1 var(--body);color:#dfe7f7;background:#ffffff12;border:1px solid #ffffff22}
+#homes .hchead{position:absolute;right:12px;top:10px;z-index:3;display:flex;gap:8px;align-items:center}
+#homes .hnew{height:34px;padding:0 14px;border-radius:99px;font:600 13px var(--body);color:#dfe7f7;background:#ffffff12;border:1px solid #ffffff22}#homes .hnew:hover{background:#ffffff22;color:#fff}
+#homes[data-v=daylight] .hnew{color:#1d2433;background:#f3ead8;border-color:#e6dccb}#homes[data-v=terminal] .hnew{border-radius:2px;color:#7dffa4;background:none;border-color:#2f7a49;font-family:var(--mono)}
+#homes .hx{width:34px;height:34px;border-radius:50%;font:400 22px/1 var(--body);color:#dfe7f7;background:#ffffff12;border:1px solid #ffffff22}
 #homes .hx:hover{background:#ffffff22;color:#fff}
 #homes[data-v=centre] .hchatp{border-radius:0;clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);border-color:#4fd8e044;background:linear-gradient(160deg,#142447ee,#0a1328f2)}
 #homes[data-v=orbit] .hchatp{border-radius:32px;border-color:#f2c14e33}

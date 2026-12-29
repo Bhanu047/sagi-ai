@@ -12,7 +12,7 @@ const Homes = (() => {
   const ALL = tool('All tools', 'grid');
   const HINTS = ['Say "Hey Sagi", or type here…', '"What is on my calendar tomorrow?"', '"Remind me to call Priya at 9"', '"Read my new email"', '"Put Chrome on the left"', '"Close everything except Chrome"'];
   const HTML = `
-<div class="hsky" aria-hidden="true"></div><div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hchatp" role="region" aria-label="Chat"><button type="button" class="hx" aria-label="Close the chat" title="Back to the home">×</button></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
+<div class="hsky" aria-hidden="true"></div><div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hchatp" role="region" aria-label="Chat"><div class="hchead"><button type="button" class="hnew hlist">Chats</button><button type="button" class="hnew hplus">+ New chat</button><button type="button" class="hx" aria-label="Close the chat" title="Back to the home">×</button></div></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
 <section class="view" id="h-centre">
   <div class="c-bg"></div><svg class="c-wires" aria-hidden="true"></svg>
   <div class="c-grid">
@@ -451,7 +451,10 @@ const Homes = (() => {
     if (root) return; root = document.createElement('div'); root.id = 'homes'; root.hidden = true; root.dataset.s = 'rest'; root.innerHTML = HTML; document.body.append(root);
     root.addEventListener('click', e => {
       // A click outside the chat panel closes it, back to the home.
-      if (root.classList.contains('chatting') && !e.target.closest('.hchatp')) { e.preventDefault(); e.stopPropagation(); closed = true; sync(); return; }
+      // A click outside the chat panel closes it. On a design button, that button still does its job.
+      if (root.classList.contains('chatting') && !e.target.closest('.hchatp')) { closed = true; sync(); if (!e.target.closest('[data-hgo],button,input,a')) { e.preventDefault(); return; } }
+      if (e.target.closest('.hlist')) { $('menu').click(); return; }
+      if (e.target.closest('.hplus')) { closed = false; $('new').click(); return; }
       const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { tools(b); return; } q('.hall').hidden = true; $(b.dataset.hgo)?.click(); return; }
       if (!e.target.closest('.hall')) q('.hall').hidden = true;
       if (e.target.closest('.hy')) { if (e.isTrusted) Act.answer('yes'); return; } if (e.target.closest('.hn')) { if (e.isTrusted) Act.answer('no'); return; }
@@ -466,7 +469,7 @@ const Homes = (() => {
     $('new').addEventListener('click', () => { skip = false; stay = false; closed = false; setTimeout(sync, 30); });
     // Typing in the chat panel, or picking an old chat, opens the panel again.
     $('form').addEventListener('submit', () => { closed = false; setTimeout(sync, 30); }, true);
-    $('side')?.addEventListener('click', () => { closed = false; setTimeout(sync, 60); });
+    $('side')?.addEventListener('click', e => { if (e.target.closest('#list a,#list button,#new')) { closed = false; setTimeout(sync, 60); } });
     root.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input.ph'); if (i) { const t = i.value; i.value = ''; ask(t); } });
     const tip = q('.htip');
     root.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.opacity = 0; return; } tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.top - h - 10; if (y < 8) y = r.bottom + 10; if (t.closest('.o-rail')) { x = r.left - w - 12; y = r.top + r.height / 2 - h / 2; } tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1; });

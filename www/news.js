@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [254, ['The chat panel has its own Chats and New chat buttons', 'With the chat open, a click on a design button closes the chat and does what you clicked']],
     [253, ['Click outside the chat, or press Esc, to close it and go back to the home']],
     [252, ['The chat opens inside your design now, as a panel in its own style. No more switching to another screen. Press × to go back to the home']],
     [251, ['In every design except the Command centre, the chat is a clean column in the design\'s own style, without the cockpit side panels', 'Typing "hwy" or "hii" now means hello']],
