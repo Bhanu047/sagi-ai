@@ -288,3 +288,6 @@ body.locked #main,body.locked aside,body.locked main,body.locked #dock,body.lock
 .homes{display:grid;gap:6px;margin-top:8px}.homes label{cursor:pointer}.homes input{position:absolute;opacity:0}
 .homes span{display:block;padding:10px 12px;border:1px solid var(--line);background:var(--chip);font-size:13px;color:var(--mute);line-height:1.35}.homes span b{display:block;color:var(--ink);font-size:14px;font-weight:600;margin-bottom:2px}
 .homes input:checked+span{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}.homes input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+/* Shorter screens: the left side keeps what matters, so nothing hides below the tool bar */
+@media(max-height:860px){#lp .more{display:none}#lp{gap:9px}#lp .pn{padding-top:10px;padding-bottom:10px}#lp .dayh{margin-bottom:0}}
+@media(max-height:720px){#pnSagi dl.kv dt:nth-of-type(n+4),#pnSagi dl.kv dd:nth-of-type(n+4){display:none}}

@@ -151,11 +151,11 @@ const Deck = (() => {
     b.textContent = ai.on ? 'Local AI · ready' : 'Local AI · off'; b.classList.toggle('off', !ai.on);
     if (!ai.on) return u.append(empty('The AI engine (Ollama) is not running. Open Ollama from ' + OS.menu + '.'));
     const me = ai.p.find(x => x.name.replace(/:latest$/, '') === set.model) || ai.p[0], s = Speed.list.at(-1), w = s?.write ? s.w / s.write / 1.3 : 0, gpu = me?.size ? Math.round((me.size_vram || 0) / me.size * 100) : null;
-    const dl = el('dl', 'kv'), add = (k, v, c = '') => dl.append(el('dt', '', k), el('dd', c, v));
+    const dl = el('dl', 'kv'), add = (k, v, c = '', more) => dl.append(el('dt', more ? 'more' : '', k), el('dd', c + (more ? ' more' : ''), v));
     add('Engine', 'Ollama, running', 'g'); add('Brain', (set.model || 'sagi') + (me?.details?.parameter_size ? ' · ' + me.details.parameter_size : ''));
-    add('In memory', me ? (me.size / 1e9).toFixed(1) + ' GB' : 'Not loaded yet', me ? '' : 'f');
-    add('Writing speed', w ? '~' + Math.round(w) + ' words/s' : 'Not measured yet', w ? '' : 'f');
-    add('Online AI', 'Off', 'g'); u.append(dl);
+    add('In memory', me ? (me.size / 1e9).toFixed(1) + ' GB' : 'Not loaded yet', me ? '' : 'f', true);
+    add('Writing speed', w ? '~' + Math.round(w) + ' words/s' : 'Not measured yet', w ? '' : 'f', true);
+    add('Online AI', 'Off', 'g', true); u.append(dl);
     if (gpu != null) { const g = el('div', 'ggs'); g.style.marginTop = '12px'; g.append(gauge('On graphics card', gpu / 100, gpu + '%', gpu < 60)); u.append(g); }
   }
   function mail() {
