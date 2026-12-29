@@ -25,7 +25,7 @@ Press and hold the Sagi icon and choose **Talk to Sagi**. You can drag it to the
 ## Turn an old phone into a companion for your desk
 
 1. Open Sagi's settings and type your town, for the weather.
-2. Go back and tap the four squares at the top. Buddy appears, and is there again the next time you start Sagi.
+2. Sagi starts as your companion, on the whole screen. The first time it asks for your name and town, and scans the code of Sagi on your computer. The speech bubble opens the chat, and Back brings the companion again.
 3. Put the phone on a stand, upright or sideways, and plug it in.
 
 **Your day with Buddy**

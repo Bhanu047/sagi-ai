@@ -65,6 +65,7 @@ public final class Main extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
+        WindowManager.LayoutParams wide = getWindow().getAttributes(); wide.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(wide); // up to the camera hole; edges() keeps clear of it
         web = new WebView(this); web.setBackgroundColor(getColor(R.color.paper)); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setMediaPlaybackRequiresUserGesture(false); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return page(r.getUrl().toString()); }
@@ -122,6 +123,12 @@ public final class Main extends Activity {
         @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
         @JavascriptInterface public String model() { return Main.this.model(); }
         @JavascriptInterface public void started() { up = true; ui.post(() -> { nat("wake", 0, start()); web.requestApplyInsets(); }); }
+        // The companion fills the whole screen and turns with the phone on its stand. A swipe from the edge shows the bars for a moment.
+        @JavascriptInterface public void full(boolean on) { ui.post(() -> {
+            setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            if (Build.VERSION.SDK_INT >= 30) { android.view.WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return; if (on) { c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); } else c.show(WindowInsets.Type.systemBars()); }
+            else { int f = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY, now = getWindow().getDecorView().getSystemUiVisibility(); getWindow().getDecorView().setSystemUiVisibility(on ? now | f : now & ~f); }
+        }); }
         // Keys of the desk companion: music, volume, and a way out to the settings of the phone.
         @JavascriptInterface public void media(int key) { if (key != 85 && key != 87 && key != 88) return; android.media.AudioManager a = getSystemService(android.media.AudioManager.class); a.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key)); }
         @JavascriptInterface public void louder(boolean up) { getSystemService(android.media.AudioManager.class).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, up ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); }
