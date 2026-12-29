@@ -348,7 +348,9 @@ const Homes = (() => {
     if (talking) { const you = $('cvYou').textContent.trim(), me = $('cvSagi').textContent.trim(); return { you, me, ask, talking }; }
     if (!stay || typeof cur === 'undefined' || !cur?.m?.length) return ask ? { you: '', me: '', ask } : null;
     const m = cur.m, a = [...m].reverse().find(x => x.r === 'assistant'), u = [...m].reverse().find(x => x.r === 'user');
-    return { you: String(u?.c || '').trim(), me: String(a?.c || '').replace(/[*#`_>]+/g, '').trim(), ask };
+    // Photos, tables, links, files and cards can only be seen in the chat itself.
+    const node = [...document.querySelectorAll('#msgs .a')].pop(), rich = !!node?.querySelector('img:not([alt=Sagi]),table,video,iframe,.pics,.src a,.files,.ask,canvas');
+    return { you: String(u?.c || '').trim(), me: String(a?.c || '').replace(/[*#`_>]+/g, '').trim(), ask, rich, done: !a?.live, id: m.length };
   }
   function talkWords() {
     const L = live(), els = sec() ? [...sec().querySelectorAll('.sub')] : []; if (!L) return false;
@@ -356,7 +358,9 @@ const Homes = (() => {
     const who = L.ask ? 'Waiting for your Yes' : st === 'listen' ? 'You' : 'Sagi', text = L.ask || (st === 'listen' ? L.you || 'I am listening…' : L.me);
     const dots = !L.ask && st === 'think' && !L.me ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
     const btn = L.ask && !L.talking ? '<span class="hask"><button type="button" class="hy">Yes</button><button type="button" class="hn">No</button><button type="button" class="hs">Show</button></span>' : '';
-    const more = !L.ask && !L.talking && L.me.length > 260 ? '<button type="button" class="hchat">Open the chat ›</button>' : '';
+    const more = !L.ask && !L.talking && (L.me || L.rich) ? '<button type="button" class="hchat">' + (L.rich ? 'See it in the chat ›' : 'Open the chat ›') + '</button>' : '';
+    // An answer with photos or a table: go to the chat at once, so it is really seen.
+    if (L.rich && L.done && !L.talking && !L.ask && talkWords.opened !== L.id) { talkWords.opened = L.id; setTimeout(() => { if (root && !root.hidden && view) { skip = true; stay = false; hide(); } }, 900); }
     els.forEach(e => { e.innerHTML = '<span class="who">' + esc(who) + '</span>' + (dots || '<span class="hl">' + esc(text) + '</span>') + btn + more; e.classList.add('live'); });
     return true;
   }
