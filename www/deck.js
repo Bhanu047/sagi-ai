@@ -203,21 +203,34 @@ const Deck = (() => {
     add('Your data', 'Stays on this computer', 'g');
     u.append(dl);
   }
+  // The same facts for the home designs (homes.js): only what is really known on this computer.
+  function data() {
+    const now = Date.now(), end = new Date().setHours(24, 0, 0, 0), next = [];
+    for (const t of set.tasks || []) if (!t.done && !t.bill && t.due && t.due >= now && t.due < end) next.push({ at: t.due, title: t.text, sub: t.rep ? 'Repeats' : 'Reminder' });
+    for (const e of calList || []) if (!e.day && +e.start >= now && +e.start < end) next.push({ at: +e.start, title: e.title, sub: e.place || 'Calendar' });
+    next.sort((a, b) => a.at - b.at);
+    const late = (set.tasks || []).filter(t => !t.done && !t.bill && t.due && t.due < now).length, card = Act.pending?.()?.isConnected ? 1 : 0;
+    const d0 = new Date().setHours(0, 0, 0, 0), done = log().filter(x => x.t >= d0);
+    const me = ai?.on ? ai.p.find(x => x.name.replace(/:latest$/, '') === set.model) || ai.p[0] : null;
+    return { next, open: (set.tasks || []).filter(t => !t.done && !t.due && !t.bill).length, yes: late + card, late, done, mail: { accounts: (Act.readable?.() || []).length, items: Mail.last?.items || [] },
+      sys, disk, os: OS.name || '', ai: ai ? { on: !!ai.on, name: set.model || 'sagi', size: me?.details?.parameter_size || '', gpu: me?.size ? Math.round((me.size_vram || 0) / me.size * 100) : null } : null, clock };
+  }
   let drawing = 0;
-  function draw() { if (drawing) return; drawing = requestAnimationFrame(() => { drawing = 0; for (const f of [today, yes, acts, local, mail, computer, sagi]) try { f(); } catch (e) { console.warn('panel', e); } }); }
+  function draw() { if (drawing) return; drawing = requestAnimationFrame(() => { drawing = 0; for (const f of [today, yes, acts, local, mail, computer, sagi]) try { f(); } catch (e) { console.warn('panel', e); } try { if (typeof Homes !== 'undefined') Homes.draw(); } catch (e) { console.warn('homes', e); } }); }
 
   // ---- the Look: light, color, background, motion, panels. Saved in the settings.
-  const LOOK = { core: 'pulse', tint: 'gold', sky: 'soft', motion: 'full', big: false, off: [] };
+  const LOOK = { core: 'pulse', tint: 'gold', sky: 'soft', motion: 'full', big: false, off: [], home: 'centre' };
   const look = () => ({ ...LOOK, ...(set.look || {}) });
   function apply() {
     const L = look(), r = document.documentElement; r.dataset.tint = L.tint; r.dataset.sky = L.sky; r.dataset.motion = L.motion; L.big ? r.dataset.big = 1 : delete r.dataset.big;
     for (const p of ['pnToday', 'pnYes', 'pnAct', 'pnMail']) $(p).hidden = L.off.includes(p);
     $('rp').hidden = ['pnToday', 'pnYes', 'pnAct', 'pnMail'].every(p => L.off.includes(p));
+    if (typeof Homes !== 'undefined') Homes.draw();
   }
   function save(k, v) { set.look = { ...look(), [k]: v }; saveSet(); apply(); }
   function form() {
     const L = look(); document.querySelectorAll('#pLook input[name=lmode]').forEach(i => i.checked = i.value === (set.theme || 'dark'));
-    for (const k of ['tint', 'sky', 'motion']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.checked = i.value === L[k]);
+    for (const k of ['tint', 'sky', 'motion', 'home']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.checked = i.value === L[k]);
     document.querySelectorAll('#pLook [data-pn]').forEach(i => i.checked = !L.off.includes(i.dataset.pn)); $('bigText').checked = !!L.big;
     picker(); document.querySelectorAll('#corePick input').forEach(i => i.checked = i.value === L.core);
   }
@@ -235,7 +248,7 @@ const Deck = (() => {
     new MutationObserver(() => { dd ||= setTimeout(() => { dd = 0; draw(); }, 400); }).observe($('msgs'), { childList: true, subtree: true });
     $('openLook').onclick = () => { document.body.classList.remove('nav'); form(); $('pLook').showModal(); }; $('closeLook').onclick = () => $('pLook').close();
     document.querySelectorAll('#pLook input[name=lmode]').forEach(i => i.onchange = () => { set.theme = i.value; set.themeSet = 1; saveSet(); More.theme?.(); document.querySelectorAll('#mem input[name=theme]').forEach(x => x.checked = x.value === i.value); });
-    for (const k of ['tint', 'sky', 'motion']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.onchange = () => { save(k, i.value); });
+    for (const k of ['tint', 'sky', 'motion', 'home']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.onchange = () => { save(k, i.value); });
     document.querySelectorAll('#pLook [data-pn]').forEach(i => i.onchange = () => { const off = look().off.filter(p => p !== i.dataset.pn); save('off', i.checked ? off : [...off, i.dataset.pn]); });
     $('bigText').onchange = e => save('big', e.target.checked);
     $('lookReset').onclick = () => { set.look = { ...LOOK }; set.theme = 'dark'; saveSet(); More.theme?.(); apply(); form(); };
@@ -246,6 +259,6 @@ const Deck = (() => {
   }
   // Ctrl + Alt + Space in any program: Talk starts, or stops when it is on.
   const talk = () => { if (Lock.on?.()) return; if ($('cv').open) { $('cvEnd').click(); return; } document.querySelectorAll('dialog[open]').forEach(d => d.id !== 'lockD' && d.close()); converse(); };
-  return { begin, did, draw, direct, talk, canUndo: () => !!newest(), get log() { return log(); } };
+  return { begin, did, draw, direct, talk, data, look, canUndo: () => !!newest(), get log() { return log(); } };
 })();
 Deck.begin();

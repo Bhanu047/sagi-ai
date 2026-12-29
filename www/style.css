@@ -284,3 +284,7 @@ body.locked #main,body.locked aside,body.locked main,body.locked #dock,body.lock
 .starts{display:none}#welcome .core{width:min(420px,44vh,64vw)}
 #cue{margin:4px 0 0;font:500 12px/1 var(--mono);letter-spacing:.28em;text-transform:uppercase;color:var(--acc);opacity:.85}
 #cue::before,#cue::after{content:"";display:inline-block;width:28px;height:1px;margin:0 12px;vertical-align:middle;background:linear-gradient(90deg,transparent,var(--acc))}#cue::after{background:linear-gradient(90deg,var(--acc),transparent)}
+/* Look: the home designs (homes.js) */
+.homes{display:grid;gap:6px;margin-top:8px}.homes label{cursor:pointer}.homes input{position:absolute;opacity:0}
+.homes span{display:block;padding:10px 12px;border:1px solid var(--line);background:var(--chip);font-size:13px;color:var(--mute);line-height:1.35}.homes span b{display:block;color:var(--ink);font-size:14px;font-weight:600;margin-bottom:2px}
+.homes input:checked+span{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}.homes input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
