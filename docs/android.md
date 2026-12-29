@@ -22,30 +22,55 @@ The app does not stop after 7 days. To get a newer version, install the new file
 
 Press and hold the Sagi icon and choose **Talk to Sagi**. You can drag it to the home screen.
 
-## Turn an old phone into a companion for your desk
+## Turn an old phone into a control deck for your desk
 
-1. Open Sagi's settings and type your town, for the weather.
-2. Sagi starts as your companion, on the whole screen. The first time it asks for your name and town, and scans the code of Sagi on your computer. The speech bubble opens the chat, and Back brings the companion again.
-3. Put the phone on a stand, upright or sideways, and plug it in.
+Left alone, Sagi is a face. Touched, it is your control deck.
 
-**Your day with Buddy**
+![The four living looks: Gold, Robot, Dots and Mercury](deck-looks.webp)
 
-- **Morning:** on workdays, the first touch asks for the one thing that matters today. It stays in sight.
-- **Focus:** choose 15 to 60 minutes. The window goes dark, a lamp slowly empties, and Buddy works beside you.
-- **5 minutes before** a reminder in Sagi is due, Buddy looks up and counts down.
-- **After 5 PM** it asks to wrap up: your focus time, what you finished, and what comes first tomorrow.
-- **Silence:** lay the phone on its face. Pick it up and Buddy is back. Reminders of the phone can still ring.
+![Buddy, Face and Flip board](deck-first.webp)
 
-Buddy does not speak by itself. None of this needs Sagi's AI or a computer. "Talk" and free questions need the AI.
+1. Open Sagi. It asks for your name and town, your computer, and how it should look. You can skip everything.
+2. Put the phone on a stand, upright or sideways, and plug it in.
 
-**Three themes:** tap the two squares to choose Buddy (a companion in his window), Face (two eyes on orange) or Flip board (letters on flaps, like in a station). All three do the same things.
+**Seven looks:** Buddy, Face, Flip board, Gold, Robot, Dots and Mercury. Tap the two squares to change. They follow your finger, are glad when you stroke them, and feel every key. There you also choose when the face comes back: after 30 seconds, 1 minute, 5 minutes or never.
 
-**Change a key:** tap the pencil, then the key. Each key can do three things: tap, tap twice, hold. Put "then" between steps to do several things with one press: "Open Teams then set the volume to 40 then work mode".
+### A work laptop: nothing to install
 
-**Four decks:** Work, Computer, Meeting and My keys. My keys has 18 empty keys for you. Computer and Meeting need Sagi open on a computer, connected in the settings.
+The phone can be a Bluetooth keyboard and mouse. The laptop sees an ordinary keyboard called "Sagi".
 
-**Meetings:** mic, camera, hand, share and leave work in Teams, Zoom and Google Meet, while the meeting is open on the computer. They switch: press once for off, again for on, so look at the meeting to see which it is. Google Meet has no key for sharing or leaving. On a Mac, bring the meeting to the front first. Leaving always asks for a Yes. When a meeting comes to the front on the computer, the Meeting deck opens by itself.
+1. On the phone: **Computer**, then **Work laptop**, then **Start**. Say yes to the questions.
+2. On the laptop: Bluetooth, **Add device**, and choose **Sagi**.
 
-**Start the phone as Sagi:** in the settings of the phone, open Apps, Default apps, Home app, and choose Sagi. To go back, hold the clock in Sagi: it opens the settings of the phone.
+Apps, shortcuts, meetings, sound, brightness, lock, your saved texts and the trackpad work this way. A keyboard can only press: Sagi reads nothing from that laptop, so there is no email, calendar or list of its apps. Pick your apps yourself with **Add**. If your company does not allow Bluetooth keyboards, ask IT first.
+
+### Your own computer with Sagi
+
+On the computer, open **Sagi on my phone** and press **Turn on**. On the phone choose **Computer**, then **My own computer**, and scan the code.
+
+![The Apps page](deck-apps.webp)
+
+**Six pages:** swipe, or tap a name.
+
+- **Work:** your one thing for today, focus, breaks, to-do, notes, weather, news, music.
+- **Apps:** every app of the computer. The ones you use most come first. Hold one to keep it at the front.
+- **Computer:** email, calendar, screenshot, brightness, volume, lock.
+- **In front:** keys for the program you work in, such as Excel, Word, a browser or VS Code.
+- **Meeting:** mic, camera, hand, share and leave in Teams, Zoom and Google Meet. The mic and camera keys switch, so look at the meeting to see if they are on. Google Meet has no key for sharing or leaving.
+- **My keys:** 18 keys of your own. Tap, tap twice and hold can each do something. Put "then" between steps: "Open Teams then set the volume to 40".
+
+The list of all apps, the keys of the program in front and the live state of the computer need the newest Sagi on the computer.
+
+### Your day
+
+- **Morning:** on workdays, the first touch asks for the one thing that matters today.
+- **Focus:** choose 15 to 60 minutes. Sagi works beside you and shows how much is left.
+- **5 minutes before** a reminder is due, it looks up and counts down.
+- **After 5 PM** it asks to wrap up.
+- **Silence:** lay the phone on its face.
+
+It does not speak by itself. "Talk" and free questions need Sagi's AI; the rest does not.
+
+**Start the phone as Sagi:** in the settings of the phone, open Apps, Default apps, Home app, and choose Sagi. To go back, hold the clock in Sagi.
 
 **Stay safe:** keep the phone cool. If the back starts to bulge, unplug it and stop using it. An old phone may no longer get security updates, so do not use it for banking.

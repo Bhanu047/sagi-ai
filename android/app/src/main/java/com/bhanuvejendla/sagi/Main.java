@@ -59,6 +59,7 @@ import org.json.JSONObject;
 public final class Main extends Activity {
     private static final String HOME = "https://sagi.internal/";
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile Hands hands;
     private final ExecutorService net = Executors.newCachedThreadPool();
     private WebView web; private SpeechRecognizer ear; private TextToSpeech mouth; private boolean mouthOk, up; private int hearing, saying; private PermissionRequest camera; private Runnable afterAsk;
 
@@ -92,7 +93,7 @@ public final class Main extends Activity {
     }
     private WebResourceResponse page(String u) {
         String n = u.startsWith(HOME) ? u.substring(HOME.length()) : ""; Map<String, String> none = Collections.singletonMap("Cache-Control", "no-store");
-        String t = n.endsWith(".html") ? "text/html" : n.endsWith(".js") ? "text/javascript" : n.endsWith(".css") ? "text/css" : n.endsWith(".svg") ? "image/svg+xml" : n.endsWith(".png") ? "image/png" : "font/woff2";
+        String t = n.endsWith(".html") ? "text/html" : n.endsWith(".js") ? "text/javascript" : n.endsWith(".css") ? "text/css" : n.endsWith(".svg") ? "image/svg+xml" : n.endsWith(".png") ? "image/png" : n.endsWith(".webp") ? "image/webp" : "font/woff2";
         try { if (!n.matches("[\\w-]+\\.\\w+")) throw new java.io.IOException(); return new WebResourceResponse(t, "utf-8", 200, "OK", none, getAssets().open(n)); } catch (java.io.IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", none, new java.io.ByteArrayInputStream(new byte[0])); }
     }
     private void js(String s) { ui.post(() -> { if (web != null) web.evaluateJavascript(s, null); }); }
@@ -109,7 +110,9 @@ public final class Main extends Activity {
     private String start() { boolean t = getIntent() != null && "com.bhanuvejendla.sagi.TALK".equals(getIntent().getAction()); if (t) setIntent(new Intent(Intent.ACTION_MAIN)); return t ? "talk" : ""; }
     @Override public void onBackPressed() { nat("back", 0, ""); }
     @Override protected void onStop() { super.onStop(); if (ear != null) ear.cancel(); if (hearing != 0) { int k = hearing; hearing = 0; nat("ok", k, ""); } }
-    @Override protected void onDestroy() { if (ear != null) ear.destroy(); mouth.shutdown(); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
+    // Bluetooth was off and is on now, or a computer may find this phone.
+    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 9 && hands != null) { if (hands.on()) hands.adapter().setName("Sagi"); hands.start(""); if (r == RESULT_CANCELED) nat("hands", 0, "{\"s\":\"shy\"}"); } }
+    @Override protected void onDestroy() { if (hands != null) hands.close(); if (ear != null) ear.destroy(); mouth.shutdown(); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
 
     private static final java.util.Set<String> SITES = new java.util.HashSet<>(java.util.Arrays.asList("news.google.com", "en.wikipedia.org", "api.open-meteo.com", "geocoding-api.open-meteo.com"));
     private static final String AT_HOME = "http://(10|127|192\\.168|172\\.(1[6-9]|2\\d|3[01])|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))(\\.\\d{1,3}){1,3}:\\d{2,5}/p/(send|read)";
@@ -129,6 +132,16 @@ public final class Main extends Activity {
             if (Build.VERSION.SDK_INT >= 30) { android.view.WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return; if (on) { c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); } else c.show(WindowInsets.Type.systemBars()); }
             else { int f = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY, now = getWindow().getDecorView().getSystemUiVisibility(); getWindow().getDecorView().setSystemUiVisibility(on ? now | f : now & ~f); }
         }); }
+        // A keyboard and mouse over Bluetooth, for a computer where nothing can be installed. "find" lets a new computer see this phone for five minutes.
+        @JavascriptInterface public void hands(String how, String address) { ui.post(() -> {
+            if ("stop".equals(how)) { if (hands != null) hands.close(); hands = null; return; } if ("forget".equals(how)) { if (hands != null) hands.forget(); return; }
+            Runnable go = () -> { if (Build.VERSION.SDK_INT >= 31 && !has(Manifest.permission.BLUETOOTH_CONNECT)) { nat("hands", 0, "{\"s\":\"no\"}"); return; }
+                if (hands == null) hands = new Hands(Main.this, s -> nat("hands", 0, s)); hands.start(address); if (!"find".equals(how) || !hands.has()) return;
+                try { if (hands.on()) hands.adapter().setName("Sagi"); startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(android.bluetooth.BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300), 9); } catch (Exception e) { nat("hands", 0, "{\"s\":\"no\"}"); } };
+            if (Build.VERSION.SDK_INT < 31) go.run(); else need(Manifest.permission.BLUETOOTH_CONNECT, () -> { if ("find".equals(how) && has(Manifest.permission.BLUETOOTH_CONNECT)) need(Manifest.permission.BLUETOOTH_ADVERTISE, go); else go.run(); });
+        }); }
+        @JavascriptInterface public boolean press(String steps) { Hands h = hands; return h != null && h.play(steps); }
+        @JavascriptInterface public void mouse(int x, int y, int buttons, int wheel) { Hands h = hands; if (h != null) h.mouse(x, y, buttons, wheel); }
         // Keys of the desk companion: music, volume, and a way out to the settings of the phone.
         @JavascriptInterface public void media(int key) { if (key != 85 && key != 87 && key != 88) return; android.media.AudioManager a = getSystemService(android.media.AudioManager.class); a.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key)); }
         @JavascriptInterface public void louder(boolean up) { getSystemService(android.media.AudioManager.class).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, up ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); }
