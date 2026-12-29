@@ -329,10 +329,10 @@
 #homes .tl-tools{display:flex;gap:4px}#homes .tl-tools button{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:var(--mute)}#homes .tl-tools button:hover{color:var(--acc);background:#ffffff10}
 @media(max-width:900px){#homes .tl-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "core" "river" "say"}#homes .tl-side{display:none}#homes .tl-tools button:nth-child(n+3):not([data-hgo=all]){display:none}#homes .tl-clock{display:none}}
 /* Talk inside the design: the design fills the Talk screen; only its End and Done buttons stay, where the typing bar was */
-#cv.hd{background:transparent;padding:0}
-#cv.hd>.cvm>.moon,#cv.hd>.cvm>#cvState,#cv.hd>.cvm>#cvYou,#cv.hd>.cvm>#cvSagi,#cv.hd>.cvm>#cvHint{display:none}
+#cv.hd,html[data-home] #cv{background:transparent;padding:0}
+#cv.hd>.cvm>.moon,#cv.hd>.cvm>#cvState,#cv.hd>.cvm>#cvYou,#cv.hd>.cvm>#cvSagi,#cv.hd>.cvm>#cvHint,html[data-home] #cv>.cvm>:is(.moon,#cvState,#cvYou,#cvSagi,#cvHint){display:none}
 #cv.hd>.cvm{position:fixed;left:50%;bottom:clamp(14px,3vh,26px);translate:-50% 0;z-index:70;display:flex;flex-direction:column;align-items:center;gap:10px;width:min(560px,92vw)}
-#cv.hd #homes form,#cv.hd #homes .orn,#cv.hd #homes .d-tools,#cv.hd #homes .tm-keys,#cv.hd #homes .t-bar,#cv.hd #homes .o-rail,#cv.hd #homes .hl-tools,#cv.hd #homes .h-hdr{visibility:hidden}
+#cv.hd #homes form,#cv.hd #homes .orn,#cv.hd #homes .d-tools,#cv.hd #homes .tm-keys,#cv.hd #homes .t-bar,#cv.hd #homes .o-rail,#cv.hd #homes .hl-tools,#cv.hd #homes .h-hdr,#cv.hd #homes .c-dock{visibility:hidden}
 #cv.hd #cvAsk .card{background:#0b1226f2;border-radius:14px}
 #homes .sub.live .hl{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #homes .hask{display:flex;gap:8px;justify-content:center;margin-top:10px}#homes .hask button{padding:7px 18px;border-radius:99px;font:600 14px var(--body);background:#ffffff14;border:1px solid #ffffff26}#homes .hask .hy{background:var(--acc);color:#1a1204;border-color:transparent}
@@ -356,3 +356,105 @@ body.locked #homes{visibility:hidden!important}
 @media(max-width:1100px){#cv.hd #h-bento .tile:not(.t-core){display:none}#cv.hd #h-bento .grid{grid-template-rows:minmax(0,1fr);padding-bottom:96px;min-height:100%;height:100%}#cv.hd #h-bento .t-core{grid-row:auto;min-height:0}}
 @media(max-width:980px){#cv.hd #h-hud .h-voice{visibility:hidden}}
 #cv.hd #h-bento .grid{padding-bottom:96px}
+/* A result during Talk (a list, a reminder, an email) opens in a panel above the design; the design stays */
+#cv.hd.win[open]{display:block}
+#cv.hd #cvWin:not([hidden]){position:fixed;right:clamp(14px,3vw,40px);top:50%;translate:0 -50%;z-index:71;width:min(46vw,540px);max-height:78vh;overflow:auto;background:#0b1226;border:1px solid #ffffff22;border-radius:18px;box-shadow:0 30px 60px -20px #000}
+html[data-home] #cv[open]::backdrop{background:#04060d}
+/* ================= 0. COMMAND CENTRE: numbered glass panels wired to the core, a round dock ================= */
+#homes #h-centre{background:radial-gradient(60% 70% at 50% 46%,#10224a,#070d1e 55%,#03060e)}
+#homes .c-bg{position:absolute;inset:0;background-image:radial-gradient(circle,#4fd8e014 1px,transparent 1.4px);background-size:26px 26px;-webkit-mask:radial-gradient(70% 70% at 50% 48%,#000,transparent 80%);mask:radial-gradient(70% 70% at 50% 48%,#000,transparent 80%)}
+#homes .c-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#homes .c-wires .w{fill:none;stroke-opacity:.22;stroke-width:1.2}#homes .c-wires .wf{fill:none;stroke-opacity:.8;stroke-width:1.6;stroke-dasharray:6 60;animation:h-cflow 2.6s linear infinite;filter:drop-shadow(0 0 3px currentColor)}#homes .c-wires .wd{animation:h-blink 2.2s infinite}
+@keyframes h-cflow{to{stroke-dashoffset:-66}}
+#homes .c-grid{position:absolute;inset:0;z-index:4;padding:var(--top) clamp(18px,2.4vw,40px) 12px;display:grid;gap:10px clamp(18px,3vw,56px);
+  grid-template-columns:minmax(250px,320px) minmax(0,1fr) minmax(250px,320px);grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:"top top top" "left core right" "words words words" "say say say" "dock dock dock"}
+#homes .c-top{grid-area:top;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+#homes .c-brand,#homes .c-stat{font:500 11px var(--mono);letter-spacing:.24em;color:var(--mute);display:flex;align-items:center;gap:10px;white-space:nowrap}#homes .c-stat{justify-self:end}
+#homes .c-brand i{width:10px;height:10px;transform:rotate(45deg);border:1.5px solid var(--acc)}#homes .c-stat i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:h-blink 2s infinite}
+#homes .c-clock{text-align:center}#homes .c-clock b{display:block;font:200 clamp(36px,4.2vw,64px)/1 var(--thin);letter-spacing:-.03em}#homes .c-clock b small{font-size:.32em;color:var(--acc);margin-left:6px}#homes .c-clock .dte{font:500 11px var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+#homes .c-col{display:flex;flex-direction:column;justify-content:safe center;overflow:hidden;gap:clamp(10px,1.6vh,16px);min-height:0;min-width:0}#homes .c-left{grid-area:left}#homes .c-right{grid-area:right}
+#homes .c-pn{position:relative;padding:12px 16px 14px;background:linear-gradient(160deg,#142447d9,#0a1328e6);border:1px solid color-mix(in srgb,var(--k) 30%,#ffffff10);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);box-shadow:inset 0 1px 0 #ffffff12;min-width:0}
+#homes .c-pn::before{content:"";position:absolute;left:0;top:0;width:36%;height:2px;background:linear-gradient(90deg,var(--k),transparent)}
+#homes .c-pn h4{margin:0 0 10px;display:flex;align-items:baseline;gap:10px;font:600 12px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:#dfe7f7}#homes .c-pn h4 em{font-style:normal;color:var(--k)}#homes .c-pn h4 small{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;text-transform:none;color:var(--k);white-space:nowrap}
+#homes .c-kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:13px}#homes .c-kv dt{color:var(--mute)}#homes .c-kv dd{margin:0;text-align:right;font:500 12.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#homes .c-kv .g{color:var(--ok)}#homes .c-kv .f{color:var(--faint)}
+#homes .c-bars{display:grid;gap:8px}#homes .c-b{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px}#homes .c-b span{color:var(--mute)}#homes .c-b b{font:500 12.5px var(--mono)}
+#homes .c-b i{grid-column:1/-1;height:5px;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 8px) 0/calc(var(--v)*100%) 100% no-repeat,repeating-linear-gradient(90deg,#ffffff14 0 6px,transparent 6px 8px);transition:background-size 1s}
+#homes .c-spark{height:24px;margin-top:8px;display:block;width:100%}
+#homes .c-tl{display:grid;gap:9px}#homes .c-tl>div{display:grid;grid-template-columns:auto 1fr;gap:0 10px;min-width:0}#homes .c-tl time{grid-row:span 2;font:500 11.5px var(--mono);color:var(--cy);padding-top:2px}#homes .c-tl b{font:600 14px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#homes .c-tl span{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#homes .c-tl .nx b{color:var(--acc)}
+#homes .c-big{margin:0;font:600 22px var(--disp);color:var(--ask)}#homes .c-big.ok{color:var(--ok)}#homes .c-em{margin:4px 0 0;font-size:13px;color:var(--mute)}
+#homes .c-mail{display:grid;gap:8px}#homes .c-mail div{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:8px;min-width:0;font-size:13px}#homes .c-mail i{width:7px;height:7px;border-radius:50%;background:#ffffff26}#homes .c-mail i.u{background:var(--cy);box-shadow:0 0 8px var(--cy)}#homes .c-mail b{white-space:nowrap}#homes .c-mail span{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#homes .c-core{grid-area:core;position:relative;min-height:0;container-type:size}#homes .c-host{position:absolute;inset:0}
+#homes .c-rings{position:absolute;left:50%;top:50%;width:min(100cqw,100cqh);height:min(100cqw,100cqh);translate:-50% -50%;overflow:visible}
+#homes .c-rings .r1{animation:h-spin 80s linear infinite;transform-origin:0 0}#homes .c-rings .r2{animation:h-spin 140s linear infinite reverse;transform-origin:0 0}
+#homes .c-words{grid-area:words;text-align:center;justify-self:center;width:min(760px,100%)}
+#homes .c-say{grid-area:say;justify-self:center;width:min(680px,100%);display:flex;align-items:center;gap:12px;padding:7px 7px 7px 22px;border-radius:99px;background:#0b1530e6;border:1px solid #4fd8e033;box-shadow:0 0 30px -14px #4fd8e0}#homes .c-say .ph{flex:1;min-width:0}
+#homes .c-dock{grid-area:dock;justify-self:center;display:flex;gap:clamp(6px,1.2vw,16px)}
+#homes .c-dock button{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#bcd0f0;border:1px solid #4fd8e040;background:radial-gradient(circle at 50% 30%,#1b2d57,#0b1430);box-shadow:0 0 18px -8px #4fd8e0;transition:.2s}
+#homes .c-dock button:hover{color:var(--acc);border-color:var(--acc);box-shadow:0 0 22px -4px var(--acc);transform:translateY(-3px)}
+@media(max-width:1200px){#homes .c-grid{grid-template-columns:minmax(230px,280px) minmax(0,1fr);grid-template-areas:"top top" "left core" "words words" "say say" "dock dock"}#homes .c-right{display:none}}
+@media(max-width:820px){#homes .c-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "core" "words" "say" "dock"}#homes .c-left{display:none}#homes .c-brand,#homes .c-stat{display:none}#homes .c-top{grid-template-columns:1fr}#homes .c-dock{flex-wrap:wrap;justify-content:center}}
+#homes .c-pn[hidden]{display:none}
+@media(max-height:900px){#homes .c-pn{padding:9px 14px 11px}#homes .c-pn h4{margin-bottom:7px}#homes .c-kv{gap:3px 12px}#homes .c-bars{gap:5px}#homes .c-spark{display:none}#homes .c-clock b{font-size:clamp(32px,3.6vw,52px)}}
+@media(max-height:660px){#homes .c-dock{display:none}}
+/* ===== All tools: each design draws the panel in its own language ===== */
+#homes .hallL{counter-reset:t}#homes .hallL button{counter-increment:t;transition:.18s}#homes .hall{animation:h-pop .22s ease-out}
+@keyframes h-pop{from{opacity:0;transform:translateY(6px) scale(.97)}}
+/* Command centre: a numbered cut-corner instrument panel */
+#homes[data-v=centre] .hall{border-radius:0;background:linear-gradient(160deg,#142447f7,#0a1328fa);border:1px solid #4fd8e044;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}
+#homes[data-v=centre] .hall::before{content:"";position:absolute;left:0;top:0;width:40%;height:2px;background:linear-gradient(90deg,#4fd8e0,transparent)}
+#homes[data-v=centre] .hall>b{color:#4fd8e0}#homes[data-v=centre] .hallL button{position:relative;border-radius:0;border:1px solid #ffffff0d;background:#ffffff05}
+#homes[data-v=centre] .hallL button::before{content:counter(t,decimal-leading-zero);position:absolute;left:6px;top:4px;font:500 9px var(--mono);color:#f2c14e}#homes[data-v=centre] .hallL button:hover{border-color:#4fd8e0;color:#4fd8e0;background:#4fd8e010}
+/* Orbit: round moons around a dark disc */
+#homes[data-v=orbit] .hall{border-radius:28px;background:radial-gradient(120% 120% at 50% 0%,#14244af7,#070b18fa);border-color:#f2c14e33}
+#homes[data-v=orbit] .hallL button{border-radius:50%;aspect-ratio:1;justify-content:center;padding:4px;border:1px solid #f2c14e2e;background:radial-gradient(circle at 50% 30%,#1b2d57,#0b1430);font-size:10.5px}#homes[data-v=orbit] .hallL svg{width:22px;height:22px}#homes[data-v=orbit] .hallL button:hover{box-shadow:0 0 18px -4px #f2c14e;border-color:#f2c14e}
+/* Bento: little coloured tiles */
+#homes[data-v=bento] .hall{border-radius:24px;background:#0c1427fa}#homes[data-v=bento] .hallL{gap:8px}
+#homes[data-v=bento] .hallL button{border-radius:16px;align-items:flex-start;padding:12px;background:#ffffff0a;border:1px solid #ffffff10}#homes[data-v=bento] .hallL button:nth-child(4n+1){background:#f2c14e17}#homes[data-v=bento] .hallL button:nth-child(4n+2){background:#4fd8e014}#homes[data-v=bento] .hallL button:nth-child(4n+3){background:#a98bff17}#homes[data-v=bento] .hallL button:nth-child(4n){background:#5be39a14}
+#homes[data-v=bento] .hallL button:hover{transform:translateY(-2px);border-color:#ffffff33}
+/* HUD: bracketed cockpit readout */
+#homes[data-v=hud] .hall{border-radius:0;background:#02101ef5;border:0;outline:1px solid #6ef2ff26;box-shadow:inset 0 0 40px #6ef2ff0d,0 30px 60px -20px #000;
+  background-image:linear-gradient(#6ef2ff,#6ef2ff),linear-gradient(#6ef2ff,#6ef2ff),linear-gradient(#6ef2ff,#6ef2ff),linear-gradient(#6ef2ff,#6ef2ff);background-size:18px 2px,2px 18px,18px 2px,2px 18px;background-position:0 0,0 0,100% 100%,100% 100%;background-repeat:no-repeat;background-color:#02101ef5}
+#homes[data-v=hud] .hall>b{color:#6ef2ff;letter-spacing:.4em}#homes[data-v=hud] .hallL button{border-radius:0;font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#9fe9f5}#homes[data-v=hud] .hallL button:hover{background:#6ef2ff14;color:#fff;text-shadow:0 0 8px #6ef2ff}
+/* Spatial: frosted floating glass */
+#homes[data-v=spatial] .hall{border-radius:30px;background:#ffffff14;border:1px solid #ffffff38;backdrop-filter:blur(30px) saturate(1.5);box-shadow:inset 0 1px 0 #ffffff40,0 40px 80px -20px #000a}
+#homes[data-v=spatial] .hall>b{color:#ffffffb0;letter-spacing:.06em;text-transform:none;font:500 14px var(--body)}#homes[data-v=spatial] .hallL button{border-radius:20px;color:#fff}#homes[data-v=spatial] .hallL button:hover{background:#ffffff1f;color:#fff}
+#homes[data-v=spatial] .hallL svg{padding:8px;width:40px;height:40px;border-radius:50%;background:#ffffff1a;box-shadow:inset 0 1px 0 #ffffff33}
+/* Daylight: a paper card */
+#homes[data-v=daylight] .hall{border-radius:18px;background:#fffdf8;border:1px solid #e6dccb;box-shadow:0 1px 0 #fff inset,0 24px 50px -18px #6b553066;backdrop-filter:none}
+#homes[data-v=daylight] .hall>b{color:#8a6d2f;text-transform:none;letter-spacing:0;font:600 15px var(--disp)}#homes[data-v=daylight] .hallL button{color:#1d2433;border-radius:12px}#homes[data-v=daylight] .hallL svg{color:#c98a12}#homes[data-v=daylight] .hallL button:hover{background:#f6ecd7;color:#1d2433}
+/* Terminal: a green menu, one command per line */
+#homes[data-v=terminal] .hall{border-radius:4px;background:#010a05fa;border:1px solid #2f7a49;box-shadow:0 0 30px -10px #7dffa4;width:min(320px,92vw)}
+#homes[data-v=terminal] .hall>b{color:#7dffa4;text-transform:none;letter-spacing:0;font:500 13px var(--mono)}#homes[data-v=terminal] .hallL{grid-template-columns:1fr;gap:0}
+#homes[data-v=terminal] .hallL button{flex-direction:row;justify-content:flex-start;gap:10px;padding:5px 8px;border-radius:0;color:#b6ffc9;font:400 13px var(--mono)}#homes[data-v=terminal] .hallL button::before{content:"[" counter(t) "]";color:#4fbf73;width:28px;text-align:left}
+#homes[data-v=terminal] .hallL svg{width:16px;height:16px;color:#4fbf73}#homes[data-v=terminal] .hallL button:hover{background:#7dffa4;color:#010a05}#homes[data-v=terminal] .hallL button:hover svg,#homes[data-v=terminal] .hallL button:hover::before{color:#010a05}
+/* Holo table: glowing projected grid */
+#homes[data-v=holo] .hall{border-radius:14px;background:linear-gradient(#0a1a3cf2,#050b1ef7),repeating-linear-gradient(0deg,#5fd0ff10 0 1px,transparent 1px 4px);background-blend-mode:screen;border:1px solid #5fd0ff55;box-shadow:0 0 40px -8px #5fd0ff88,inset 0 0 30px #5fd0ff14}
+#homes[data-v=holo] .hall>b{color:#8fe3ff;letter-spacing:.35em;text-shadow:0 0 8px #5fd0ff}#homes[data-v=holo] .hallL button{color:#bfefff;text-shadow:0 0 6px #5fd0ff88}#homes[data-v=holo] .hallL svg{filter:drop-shadow(0 0 5px #5fd0ff)}#homes[data-v=holo] .hallL button:hover{background:#5fd0ff1c;color:#fff}
+/* Timeline: stops along a line */
+#homes[data-v=timeline] .hall{border-radius:16px;background:#0a1124fa;width:min(300px,92vw)}#homes[data-v=timeline] .hallL{grid-template-columns:1fr;gap:2px;position:relative;padding-left:16px}
+#homes[data-v=timeline] .hallL::before{content:"";position:absolute;left:6px;top:8px;bottom:8px;width:2px;background:linear-gradient(#f2c14e,#4fd8e0,#a98bff)}
+#homes[data-v=timeline] .hallL button{flex-direction:row;justify-content:flex-start;gap:12px;padding:7px 10px;border-radius:10px;font-size:13.5px;position:relative}#homes[data-v=timeline] .hallL button::before{content:"";position:absolute;left:-14px;width:8px;height:8px;border-radius:50%;background:#0a1124;border:2px solid #f2c14e}
+#homes[data-v=timeline] .hallL svg{width:20px;height:20px}#homes[data-v=timeline] .hallL button:hover{background:#ffffff0d}
+#homes .hall:not([hidden])~.htip{display:none!important}
+/* ===== Look › Background works in every design ===== */
+/* Stars: a fine star field over the design's own sky (never on paper) */
+#homes .hsky{position:fixed;inset:0;z-index:3;pointer-events:none;display:none;mix-blend-mode:screen;opacity:.75;background-size:520px 420px;
+  background-image:radial-gradient(1.2px 1.2px at 12% 18%,#fff9,transparent),radial-gradient(1px 1px at 28% 72%,#fff7,transparent),radial-gradient(1.4px 1.4px at 66% 22%,#fffa,transparent),radial-gradient(1px 1px at 84% 64%,#fff8,transparent),radial-gradient(1.2px 1.2px at 46% 88%,#fff6,transparent),radial-gradient(1px 1px at 92% 12%,#fff8,transparent),radial-gradient(1px 1px at 6% 52%,#fff7,transparent),radial-gradient(1.3px 1.3px at 56% 48%,#fff5,transparent)}
+html[data-sky=stars] #homes:not([data-v=daylight]) .hsky{display:block}
+html[data-sky=stars] #homes[data-v=terminal] .hsky{filter:sepia(1) hue-rotate(70deg) saturate(3)}
+/* Plain: one flat colour, no glow, no grid */
+html[data-sky=plain] #homes #h-centre{background:#070d1e}html[data-sky=plain] #homes #h-orbit{background:#070b18}html[data-sky=plain] #homes #h-bento{background:#0a1020}html[data-sky=plain] #homes #h-hud{background:#030a14}
+html[data-sky=plain] #homes #h-spatial{background:#05060c}html[data-sky=plain] #homes #h-daylight{background:#f6f0e6}html[data-sky=plain] #homes #h-terminal{background:#010603}html[data-sky=plain] #homes #h-holo{background:#050914}html[data-sky=plain] #homes #h-timeline{background:#080d1a}
+html[data-sky=plain] #homes .c-bg,html[data-sky=plain] #homes #h-orbit .stars{display:none}
+/* ===== Motion "Still" (or Windows animation effects off): every part is simply there, never stuck invisible ===== */
+html[data-motion=still] #homes .rise,html[data-motion=still] #homes .sub .w{opacity:1!important;translate:none!important;filter:none!important}
+html[data-motion=still] #homes .o-sats .sat.rise{opacity:var(--o,1)!important}
+@media(prefers-reduced-motion:reduce){#homes .rise,#homes .sub .w{opacity:1!important;translate:none!important;filter:none!important}#homes .o-sats .sat.rise{opacity:var(--o,1)!important}}
+#cv.hd:has(#h-centre.on) .cvb button:not(#cvTap){border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+/* Talk buttons in each design's own shape */
+#cv.hd:has(#h-orbit.on) .cvb button:not(#cvTap){clip-path:none;border-radius:99px;border:1px solid #f2c14e66;background:#0b1430e6;color:#ffe9b0}
+#cv.hd:has(#h-bento.on) .cvb button:not(#cvTap){clip-path:none;border-radius:16px;background:#1b2a4d;color:#fff}
+#cv.hd:has(#h-spatial.on) .cvb button:not(#cvTap){clip-path:none;border-radius:99px;background:#ffffff1f;border:1px solid #ffffff38;color:#fff;backdrop-filter:blur(20px)}
+#cv.hd:has(#h-timeline.on) .cvb button:not(#cvTap){clip-path:none;border-radius:10px;background:#0e1730;border-bottom:2px solid #4fd8e0;color:#e8eefc}
+#cv.hd:has(#h-hud.on) .cvb button:not(#cvTap){border-radius:0;clip-path:none;background:#02101e;border:1px solid #6ef2ff66;color:#9fe9f5;font:500 12px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+#cv.hd:has(#h-holo.on) .cvb button:not(#cvTap){clip-path:none;border-radius:12px;background:#0a1a3ccc;border:1px solid #5fd0ff77;color:#bfefff;box-shadow:0 0 18px -4px #5fd0ff}

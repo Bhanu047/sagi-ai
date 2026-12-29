@@ -8,11 +8,31 @@ const Homes = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const IC = n => '<svg class="ic"><use href="#hi-' + n + '"/></svg>';
   const TOOLS = { Chats: 'menu', 'To-do': 'openTodo', Email: 'openMail', Calendar: 'openCal', Files: 'openPc', 'Meeting notes': 'openMeet', Look: 'openLook', Settings: 'openMem' };
-  const tool = (name, icon) => '<button data-tip="' + name + '" data-hgo="' + (TOOLS[name] || 'all') + '">' + IC(icon) + '</button>';
+  const tool = (name, icon) => '<button type="button" data-tip="' + name + '" data-hgo="' + (TOOLS[name] || 'all') + '">' + IC(icon) + '</button>';
   const ALL = tool('All tools', 'grid');
   const HINTS = ['Say "Hey Sagi", or type here…', '"What is on my calendar tomorrow?"', '"Remind me to call Priya at 9"', '"Read my new email"', '"Put Chrome on the left"', '"Close everything except Chrome"'];
   const HTML = `
-<div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
+<div class="hsky" aria-hidden="true"></div><div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
+<section class="view" id="h-centre">
+  <div class="c-bg"></div><svg class="c-wires" aria-hidden="true"></svg>
+  <div class="c-grid">
+    <header class="c-top rise" style="--d:0"><span class="c-brand"><i></i>SAGI · COMMAND CENTRE</span><div class="c-clock"><b class="clk"></b><span class="dte"></span></div><span class="c-stat"><i></i><span class="cAiS">LOCAL AI</span></span></header>
+    <div class="c-col c-left">
+      <section class="c-pn rise" style="--d:1;--k:#4fd8e0" data-n="01"><h4><em>01</em>Sagi<small class="cSt">Ready</small></h4><dl class="c-kv cSagi"></dl></section>
+      <section class="c-pn rise" style="--d:2;--k:#f2c14e" data-n="02"><h4><em>02</em>This computer<small class="os"></small></h4><div class="c-bars cPc"></div><svg class="spark c-spark" viewBox="0 0 200 30" preserveAspectRatio="none"></svg></section>
+      <section class="c-pn rise c-more" style="--d:3;--k:#5be39a" data-n="03"><h4><em>03</em>Local AI<small class="aN"></small></h4><dl class="c-kv cAiL"></dl></section>
+    </div>
+    <div class="c-core"><svg class="c-rings" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg><div class="c-host" data-core></div></div>
+    <div class="c-col c-right">
+      <section class="c-pn rise" style="--d:1;--k:#f2c14e" data-n="04"><h4><em>04</em>Coming up<small class="cNn"></small></h4><div class="c-tl cNext"></div></section>
+      <section class="c-pn rise" style="--d:2;--k:#ff8a5c" data-n="05"><h4><em>05</em>Waiting for you<small class="yN"></small></h4><div class="cYes"></div></section>
+      <section class="c-pn rise c-more" style="--d:3;--k:#4fd8e0" data-n="06"><h4><em>06</em>Inbox<small class="mN"></small></h4><div class="c-mail cMail"></div></section>
+    </div>
+    <div class="c-words rise" style="--d:4"><span class="cue">Ready</span><div class="sub"></div></div>
+    <form class="c-say rise" style="--d:5"><input class="ph" aria-label="Message Sagi" autocomplete="off"><button type="button" class="mic" aria-label="Talk">${IC('mic')}</button></form>
+    <nav class="c-dock rise" style="--d:6">${tool('Chats', 'chat')}${tool('To-do', 'check')}${tool('Email', 'mail')}${tool('Calendar', 'cal')}${tool('Files', 'folder')}${tool('Meeting notes', 'wave')}${tool('Look', 'eye')}${tool('Settings', 'set')}${ALL}</nav>
+  </div>
+</section>
 <section class="view" id="h-orbit">
   <div class="stars"></div><svg class="lines" aria-hidden="true"></svg>
   <div class="o-grid">
@@ -46,7 +66,7 @@ const Homes = (() => {
     <div class="h-log rise" style="--d:6"></div>
     <div class="h-center rise" style="--d:5"><div class="cue">Ready</div><div class="sub"></div><form class="h-say"><input class="ph" aria-label="Message Sagi" autocomplete="off"></form></div>
     <div class="h-voice rise" style="--d:7"><canvas></canvas><button type="button" class="hudmic" aria-label="Talk">${IC('mic')}</button></div>
-    <div class="h-hdr rise" style="--d:8"><span><i></i>SAGI ONLINE</span><span class="hAi">LOCAL AI</span><span>PRIVATE</span><button data-tip="All tools" data-hgo="all">ALL TOOLS</button></div>
+    <div class="h-hdr rise" style="--d:8"><span><i></i>SAGI ONLINE</span><span class="hAi">LOCAL AI</span><span>PRIVATE</span><button type="button" data-tip="All tools" data-hgo="all">ALL TOOLS</button></div>
   </div>
 </section>
 <section class="view" id="h-spatial">
@@ -81,7 +101,7 @@ const Homes = (() => {
     <pre class="tm-pane tm-sys rise" style="--d:2"></pre>
     <pre class="tm-pane tm-log rise" style="--d:3"></pre>
     <form class="tm-say rise" style="--d:4"><label class="tmPs"></label><input class="ph" aria-label="Message Sagi" autocomplete="off" spellcheck="false"><button type="button" class="mic tmMic" aria-label="Talk">TALK</button></form>
-    <nav class="tm-keys rise" style="--d:5"><button data-tip="Chats" data-hgo="menu">F1 chats</button><button data-tip="To-do" data-hgo="openTodo">F2 to-do</button><button data-tip="Email" data-hgo="openMail">F3 mail</button><button data-tip="Files" data-hgo="openPc">F4 files</button><button data-tip="Look" data-hgo="openLook">F5 look</button><button data-tip="Settings" data-hgo="openMem">F6 setup</button><button data-tip="All tools" data-hgo="all">F7 all</button></nav>
+    <nav class="tm-keys rise" style="--d:5"><button type="button" data-tip="Chats" data-hgo="menu">F1 chats</button><button type="button" data-tip="To-do" data-hgo="openTodo">F2 to-do</button><button type="button" data-tip="Email" data-hgo="openMail">F3 mail</button><button type="button" data-tip="Files" data-hgo="openPc">F4 files</button><button type="button" data-tip="Look" data-hgo="openLook">F5 look</button><button type="button" data-tip="Settings" data-hgo="openMem">F6 setup</button><button type="button" data-tip="All tools" data-hgo="all">F7 all</button></nav>
   </div>
 </section>
 <section class="view" id="h-holo">
@@ -130,7 +150,7 @@ const Homes = (() => {
   const set1 = (sel, v, html) => qa(sel).forEach(e => { if (html) { if (e.innerHTML !== v) e.innerHTML = v; } else if (e.textContent !== v) e.textContent = v; });
 
   // ---- the core sits inside the space its design gives it. Its picture comes from the one renderer in deck.js.
-  const FILL = { orbit: 1, bento: .98, hud: .62, spatial: .98, daylight: .96, terminal: .92, holo: .9, timeline: .96 };
+  const FILL = { centre: .78, orbit: 1, bento: .98, hud: .62, spatial: .98, daylight: .96, terminal: .92, holo: .9, timeline: .96 };
   function place() {
     if (!root || root.hidden) return; if (view === 'orbit') fit();
     const host = sec()?.querySelector('[data-core]'); if (!host) return; const b = host.getBoundingClientRect(), cv = q('.hcore'), spill = q('.hspill');
@@ -139,6 +159,7 @@ const Homes = (() => {
     const sp = s * 1.8; Object.assign(spill.style, { left: x + s / 2 - sp / 2 + 'px', top: y + s / 2 - sp / 2 + 'px', width: sp + 'px', height: sp + 'px' });
     if (view === 'orbit') ring();
     if (view === 'timeline' && last) river(last);
+    if (view === 'centre') { fitCols(); wires(); }
   }
 
   // ---- Orbit: the cards travel on a real ring around the core, each joined to it by a line
@@ -216,6 +237,24 @@ const Homes = (() => {
     h += `</g><circle r="420" fill="none" stroke="#4fd8e0" stroke-opacity=".1"/><path d="${arc(396, 148 * D, 212 * D)}" stroke="#ffffff10" stroke-width="18" fill="none" stroke-linecap="round"/><path d="${arc(396, -32 * D, 32 * D)}" stroke="#ffffff10" stroke-width="18" fill="none" stroke-linecap="round"/><path d="${arc(356, -122 * D, -58 * D)}" stroke="#f2c14e" stroke-opacity=".5" stroke-width="1.5" fill="none"/><path d="${arc(356, 58 * D, 122 * D)}" stroke="#4fd8e0" stroke-opacity=".5" stroke-width="1.5" fill="none"/>`;
     q('.h-ring svg').innerHTML = '<defs><filter id="hGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="hGa" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffdf8a"/><stop offset="1" stop-color="#f2c14e"/></linearGradient><linearGradient id="hGb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff3f7"/><stop offset="1" stop-color="#4fd8e0"/></linearGradient></defs>' + h + '<g class="hudLive"></g>';
   }
+  // Each column shows as many panels as fit, dropping from the bottom, so nothing ever runs into the clock or the words.
+  function fitCols() {
+    for (const col of qa('#h-centre .c-col')) {
+      const ps = [...col.querySelectorAll('.c-pn')]; ps.forEach(p => p.hidden = false);
+      for (let i = ps.length - 1; i > 0 && col.scrollHeight > col.clientHeight + 1; i--) ps[i].hidden = true;
+    }
+  }
+  // Command centre: every panel is wired to the core with a lit circuit line; the core sits in a slowly turning instrument ring.
+  function wires() {
+    const svg = q('.c-wires'), host = q('#h-centre .c-host'); if (!svg || !host) return; const c = q('.hcore').getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2, R = c.width * .42; let h = '';
+    for (const p of qa('#h-centre .c-pn')) {
+      if (!p.offsetParent) continue; const r = p.getBoundingClientRect(), left = r.right < cx, x = left ? r.right : r.left, y = r.top + Math.min(r.height / 2, 28), k = getComputedStyle(p).getPropertyValue('--k').trim() || '#4fd8e0';
+      const ex = cx + (left ? -1 : 1) * R * Math.cos(Math.asin(Math.max(-.9, Math.min(.9, (y - cy) / R)))), ey = Math.max(cy - R * .9, Math.min(cy + R * .9, y)), mx = x + (ex - x) * .45;
+      h += `<path d="M${x} ${y} H${mx.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" class="w" stroke="${k}"/><path d="M${x} ${y} H${mx.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" class="wf" stroke="${k}"/><circle cx="${x}" cy="${y}" r="3" fill="${k}"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.6" fill="${k}" class="wd"/>`;
+    }
+    svg.innerHTML = h;
+    const rings = q('.c-rings'); if (rings && !rings.childElementCount) { const D = Math.PI / 180; let s2 = '<g class="r1"><circle r="470" fill="none" stroke="#4fd8e0" stroke-opacity=".18" stroke-dasharray="2 10"/>'; for (let i = 0; i < 6; i++) s2 += `<path d="${arc(486, (i * 60 + 8) * D, (i * 60 + 30) * D)}" stroke="#4fd8e0" stroke-opacity=".5" stroke-width="2.5" fill="none"/>`; s2 += '</g><g class="r2">'; for (let i = 0; i < 72; i++) { const a = i * 5 * D, r2 = i % 6 ? 448 : 436; s2 += `<line x1="${(Math.cos(a) * 456).toFixed(1)}" y1="${(Math.sin(a) * 456).toFixed(1)}" x2="${(Math.cos(a) * r2).toFixed(1)}" y2="${(Math.sin(a) * r2).toFixed(1)}" stroke="#f2c14e" stroke-opacity="${i % 6 ? .25 : .7}"/>`; } s2 += `</g><circle r="420" fill="none" stroke="#f2c14e" stroke-opacity=".12"/><path d="${arc(404, 200 * D, 340 * D)}" stroke="#f2c14e" stroke-opacity=".35" stroke-width="1.5" fill="none"/>`; rings.innerHTML = s2; }
+  }
   // Timeline: the day as a river, from 2 hours ago to midnight. Items find a lane where nothing else is.
   function river(d) {
     const box = q('.tl-items'), wrap = q('.tl-river'); if (!box || !wrap.clientWidth) return; const now = Date.now(), t0 = now - 2 * 36e5, t1 = Math.max(new Date().setHours(24, 0, 0, 0), now + 4 * 36e5), W = wrap.clientWidth, X = t => (t - t0) / (t1 - t0) * W;
@@ -271,7 +310,7 @@ const Homes = (() => {
     }
     if (view === 'terminal') {
       const bar = (v, n = 18) => v == null ? '[' + '?'.repeat(n) + ']' : '[' + '#'.repeat(Math.round(v * n * g)) + '.'.repeat(n - Math.round(v * n * g)) + ']';
-      set1('.tmHost', (set.name || 'owner').toLowerCase().replace(/\W+/g, '') + '@sagi · ' + (d.os || 'pc').toLowerCase()); set1('.tmUp', d.sys?.up > 0 ? 'up ' + Math.floor(d.sys.up / 3600) + 'h ' + Math.floor(d.sys.up % 3600 / 60) + 'm' : '');
+      set1('.tmHost', (set.name || 'owner').toLowerCase().replace(/\W+/g, '') + '@sagi · ' + (d.os || 'pc').toLowerCase()); set1('.tmUp', d.sys?.up > 0 ? 'up ' + (d.sys.up >= 86400 ? Math.floor(d.sys.up / 86400) + (d.sys.up >= 172800 ? ' days ' : ' day ') + Math.floor(d.sys.up % 86400 / 3600) + ' h' : Math.floor(d.sys.up / 3600) + ' h ' + Math.floor(d.sys.up % 3600 / 60) + ' min') : '');
       set1('.tmPs', esc((set.name || 'you').toLowerCase().replace(/\W+/g, '')) + '@sagi:~$', true);
       set1('.tm-agenda', '<b>$ sagi today</b>\n' + (d.next.length ? d.next.slice(0, 6).map(x => esc(at2(x).padStart(5)) + '  ' + esc(x.title)).join('\n') : '  nothing else today') + '\n\n<b>$ sagi list</b>\n  ' + d.open + (d.open === 1 ? ' item' : ' items') + ' on your list\n\n<b>$ sagi waiting</b>\n  ' + (d.yes ? d.yes + ' waiting for your yes' : 'all clear'), true);
       set1('.tm-sys', '<b>$ sagi status</b>\ncpu   ' + bar(cpu != null ? cpu / 100 : null) + ' ' + (cpu != null ? String(cpu).padStart(3) + '%' : '') + '\nmem   ' + bar(mem) + ' ' + (mem != null ? String(Math.round(mem * 100)).padStart(3) + '%' : '') + '\ndisk  ' + bar(dsk) + ' ' + (d.disk?.all ? gbs(d.disk.free) + 'G free' : '') + '\n\n<b>$ sagi ai</b>\n  ' + (d.ai?.on ? 'ready · ' + esc([d.ai.name, d.ai.size].filter(Boolean).join(' ')) + '\n  online ai: off\n  your data: this pc' : d.ai ? 'off · open ollama' : 'checking'), true);
@@ -282,9 +321,23 @@ const Homes = (() => {
       set1('.hl-cards', L.map((x, i) => `<button type="button" class="hl-card rise" style="--d:${i + 3};--k:${x[2]}" data-hgo="${x[3]}"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></button>`).join(''), true);
     }
     if (view === 'timeline') { set1('.hello', hello()); river(d); set1('.tl-facts', `<div><b>${d.yes || 'All'}</b><span>${d.yes ? 'waiting for you' : 'clear'}</span></div><div><b>${d.done.length}</b><span>done today</span></div><div><b>${cpu ?? '–'}${cpu != null ? '%' : ''}</b><span>processor</span></div><div><b>${aiTxt}</b><span>local AI</span></div>`, true); }
+    if (view === 'centre') {
+      set1('.cAiS', d.ai?.on ? 'LOCAL AI · ' + (d.ai.size || d.ai.name).toUpperCase() : 'LOCAL AI · OFF'); set1('.cSt', { rest: 'Ready', listen: 'Hearing you', think: 'Thinking', talk: 'Speaking' }[st]);
+      const kv = rows => rows.map(([k, v, c]) => `<dt>${esc(k)}</dt><dd class="${c || ''}">${esc(v)}</dd>`).join('');
+      set1('.cSagi', kv([['Wake word', set.wake ? '"Hey Sagi" on' : 'Off', set.wake ? 'g' : 'f'], ['Asks first', 'Before any change', 'g'], ['Online AI', 'Off', 'g'], ['Your data', 'This computer', 'g']]), true);
+      const bar = (k, v, t, col) => `<div class="c-b"><span>${k}</span><b>${esc(t)}</b><i style="--v:${v == null ? 0 : (Math.max(0, Math.min(1, v)) * g).toFixed(3)};--c:${col}"></i></div>`;
+      set1('.os', d.os); set1('.cPc', bar('Processor', cpu != null ? cpu / 100 : null, cpu != null ? cpu + '%' : '–', '#f2c14e') + bar('Memory', mem, mem != null ? gbs(d.sys.mem) + ' / ' + gbs(d.sys.memAll) + ' GB' : '–', '#4fd8e0') + bar('Disk', dsk, d.disk?.all ? gbs(d.disk.free) + ' GB free' : '–', '#5be39a') + (d.sys?.bat >= 0 ? bar('Battery', d.sys.bat / 100, d.sys.bat + '%' + (d.sys.plug ? ' · charging' : ''), '#a98bff') : ''), true);
+      if (hist.length > 1) { const pts = hist.map((v, i) => (i / (hist.length - 1) * 200).toFixed(1) + ',' + (30 - v / 100 * 27 * g).toFixed(1)).join(' '); set1('.c-spark', `<polyline points="${pts}" fill="none" stroke="#f2c14e" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`, true); }
+      set1('.aN', d.ai?.on ? 'ready' : 'off'); set1('.cAiL', kv([['Engine', d.ai?.on ? 'Ollama, running' : d.ai ? 'Not running' : 'Checking', d.ai?.on ? 'g' : 'f'], ['Brain', [d.ai?.name, d.ai?.size].filter(Boolean).join(' · ') || '–'], ['On graphics card', d.ai?.gpu != null ? d.ai.gpu + '%' : '–']]), true);
+      set1('.cNn', d.next.length ? d.next.length + (d.next.length > 1 ? ' things' : ' thing') : '');
+      set1('.cNext', d.next.length ? d.next.slice(0, 4).map((x, i) => `<div class="${i ? '' : 'nx'}"><time>${esc(hm(new Date(x.at)))}</time><b>${esc(x.title)}</b><span>${i ? esc(x.sub) : 'in ' + esc(inMin(x.at)) + ' · ' + esc(x.sub)}</span></div>`).join('') : `<p class="c-em">Nothing else today.${d.open ? ' ' + d.open + ' on your list.' : ''}</p>`, true);
+      set1('.yN', d.yes ? d.yes + ' waiting' : 'all clear'); set1('.cYes', d.yes ? `<p class="c-big">${d.yes} waiting</p><p class="c-em">${d.late ? d.late + (d.late > 1 ? ' reminders are' : ' reminder is') + ' late.' : 'Sagi waits for your Yes.'}</p>` : '<p class="c-big ok">All clear</p><p class="c-em">Sagi asks here before she sends, deletes or changes anything.</p>', true);
+      const un = d.mail.items.filter(e => !e.seen).length; set1('.mN', d.mail.accounts ? (un ? un + ' new' : 'up to date') : 'off');
+      set1('.cMail', d.mail.accounts ? d.mail.items.length ? d.mail.items.slice(0, 3).map(e => `<div><i class="${e.seen ? '' : 'u'}"></i><b>${esc(e.who || e.from || 'Email')}</b><span>${esc(e.subject || '')}</span></div>`).join('') : '<p class="c-em">Say "Check my email".</p>' : '<p class="c-em">No email yet. Press Email to add yours.</p>', true);
+    }
     if (view === 'orbit' && sats(d)) requestAnimationFrame(place);
   }
-  function hello() { const h = new Date().getHours(); return (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (set.name ? ', ' + set.name : ''); }
+  function hello() { const h = new Date().getHours(); return (h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening') + (set.name ? ', ' + set.name : ''); } // after midnight it is still the evening; "good night" sounds like goodbye
   function summary(d) {
     const n = d.next.length; return (n ? (n === 1 ? 'One thing is' : n + ' things are') + ' coming up today' : 'Nothing else is planned today') + (d.yes ? ', and ' + (d.yes === 1 ? 'one thing waits' : d.yes + ' things wait') + ' for your Yes.' : ', and nothing is waiting for your Yes.');
   }
@@ -337,15 +390,17 @@ const Homes = (() => {
   const BARS = ['notice', 'fresh', 'ring', 'meetBar'];
   function bars2(on) { const box = q('.hbars'); for (const id of BARS) { const e = $(id); if (!e) continue; if (on && e.parentElement !== box) box.append(e); else if (!on && e.parentElement === box) $('scroll').before(e); } const dr = $('drop'); if (dr) { if (on && dr.parentElement !== root) root.append(dr); else if (!on && dr.parentElement === root) $('form').after(dr); } document.body.classList.toggle('hd-on', on); }
   function show(v) {
-    bars2(true); view = v; root.hidden = false; qa('.view').forEach(s => { s.classList.toggle('on', s.id === 'h-' + v); s.classList.remove('boot'); }); qa('.o-sats .sat').forEach(e => e.classList.remove('shown'));
+    bars2(true); view = v; root.dataset.v = v; q('.hall').hidden = true; root.hidden = false; qa('.view').forEach(s => { s.classList.toggle('on', s.id === 'h-' + v); s.classList.remove('boot'); }); qa('.o-sats .sat').forEach(e => e.classList.remove('shown'));
     grow = 0; growT = performance.now() + 700; subKey = ''; q('.hcore').style.opacity = 0; q('.hspill').style.opacity = 0;
     if (v === 'hud') hudStatic(); render(last = Deck.data()); words(last); clock();
     requestAnimationFrame(() => { place(); void root.offsetWidth; sec().classList.add('boot'); setTimeout(() => { q('.hcore').style.opacity = 1; q('.hspill').style.opacity = 1; }, 150); setTimeout(place, 1400); });
   }
   function hide() { root.hidden = true; view = ''; clearInterval(subT); bars2(false); }
   function sync() {
-    const want = pick(), cv = $('cv'), talking = cv.open && !cv.classList.contains('win'), locked = typeof Lock !== 'undefined' && Lock.on?.();
-    const home = want !== 'centre' && !failed && !locked && (talking || !skip && (!$('welcome').hidden || stay));
+    const want = pick(), cv = $('cv'), talking = cv.open, locked = typeof Lock !== 'undefined' && Lock.on?.();
+    // Known before Talk opens, so its old look is never drawn, not even for a moment.
+    if (failed) delete document.documentElement.dataset.home; else if (document.documentElement.dataset.home !== want) document.documentElement.dataset.home = want;
+    const home = !failed && !locked && (talking || !skip && (!$('welcome').hidden || stay));
     // Talk happens inside the design: it moves into the Talk screen, which sits above everything.
     const place2 = talking && home ? cv : document.body; if (root.parentElement !== place2) { place2.prepend(root); cv.classList.toggle('hd', place2 === cv); if (home) requestAnimationFrame(place); }
     if (home) { if (root.hidden || view !== want) { try { show(want); } catch (e) { failed = e.message; hide(); toast?.('The home design could not start: ' + e.message); } } } else if (!root.hidden) hide();
@@ -356,9 +411,12 @@ const Homes = (() => {
     requestAnimationFrame(frame); if (!root || root.hidden || document.hidden) return;
     const s = { idle: 'rest', listen: 'listen', think: 'think', speak: 'talk' }[document.body.dataset.s || 'idle'] || 'rest';
     if (s !== st) { st = s; root.dataset.s = s; if (last) words(last); setTimeout(place, 60); }
-    if (now - (frame.t || 0) > 250) { frame.t = now; if (last) words(last); const n = $('chips')?.childElementCount || 0; if (n !== frame.n) { frame.n = n; qa('input.ph').forEach(i => { i.placeholder = n ? (n === 1 ? 'A file is added. Ask about it…' : n + ' files are added. Ask about them…') : HINTS[hint]; }); } }
+    if (now - (frame.t || 0) > 250) { const bh = q('.hbars').offsetHeight, top = bh ? 'calc(' + bh + 'px + 22px)' : ''; if (root.style.getPropertyValue('--top') !== top) { if (top) root.style.setProperty('--top', top); else root.style.removeProperty('--top'); requestAnimationFrame(place); }
+      frame.t = now; if (last) words(last);
+      // Motion "Calm": every endless motion in the design runs at a third of the speed (the S core is slowed by deck.js).
+      const rate = Deck.look?.().motion === 'calm' ? .35 : 1; for (const a of root.getAnimations({ subtree: true })) if (a.effect?.getTiming?.().iterations === Infinity && a.playbackRate !== rate) a.playbackRate = rate; const n = $('chips')?.childElementCount || 0; if (n !== frame.n) { frame.n = n; qa('input.ph').forEach(i => { i.placeholder = n ? (n === 1 ? 'A file is added. Ask about it…' : n + ' files are added. Ask about them…') : HINTS[hint]; }); } }
     if (now > growT && grow < 1) { grow = Math.min(1, grow + .03); if (last) render(last); }
-    if (view === 'orbit' && O.ok) { if (O.spin && !O.hold) O.ph += TAU / 150 / 60; move(now); }
+    if (view === 'orbit' && O.ok) { if (O.spin && !O.hold) O.ph += TAU / 150 / 60 * (Deck.look?.().motion === 'calm' ? .35 : 1); move(now); }
     if (view === 'hud') bars(now / 1000);
     q('.hspill').style.transform = 'scale(' + (1 + (st === 'talk' ? .08 * Math.abs(Math.sin(now / 110)) : st === 'listen' ? .05 * Math.sin(now / 300) : 0)).toFixed(3) + ')';
   }
@@ -371,6 +429,7 @@ const Homes = (() => {
   // All tools: every button of the dock, in a panel inside the design. The design stays.
   function tools(btn) {
     const p = q('.hall'), l = q('.hallL'); if (!p.hidden) { p.hidden = true; return; }
+    q('.hall>b').textContent = { centre: '07 · All tools', terminal: '$ tools --all', hud: 'SYSTEMS', daylight: 'Everything Sagi can do', timeline: 'All tools, any time', holo: 'TOOL ARRAY' }[view] || 'All tools';
     l.textContent = ''; for (const d of document.querySelectorAll('#dock button')) { if (d.hidden || d.id === 'openLook' && false) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.hgo = d.id; b.innerHTML = (d.querySelector('svg')?.outerHTML || '') + '<span>' + esc(d.textContent.trim()) + '</span>'; l.append(b); }
     p.hidden = false; const r = btn.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
     if (btn.closest('.o-rail')) { p.style.left = Math.max(10, r.left - w - 14) + 'px'; p.style.top = Math.max(10, Math.min(innerHeight - h - 10, r.top + r.height / 2 - h + 30)) + 'px'; return; }
@@ -386,6 +445,8 @@ const Homes = (() => {
       if (e.target.closest('.mic,.hudmic')) { if ($('cv').open) $('cvEnd').click(); else $('conv').click(); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && root && !q('.hall').hidden) q('.hall').hidden = true; });
+    // Terminal: the F keys on its bottom line really work (F5 would otherwise reload the page).
+    document.addEventListener('keydown', e => { const m = /^F([1-7])$/.exec(e.key); if (!m || !root || root.hidden || view !== 'terminal' || document.querySelector('dialog[open]:not(#cv)')) return; e.preventDefault(); root.querySelectorAll('.tm-keys button')[m[1] - 1]?.click(); }, true);
     // A new chat, from the chat list or anywhere: back to the design.
     $('new').addEventListener('click', () => { skip = false; stay = false; setTimeout(sync, 30); });
     root.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input.ph'); if (i) { const t = i.value; i.value = ''; ask(t); } });
