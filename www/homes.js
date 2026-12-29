@@ -12,7 +12,7 @@ const Homes = (() => {
   const ALL = tool('All tools', 'grid');
   const HINTS = ['Say "Hey Sagi", or type here…', '"What is on my calendar tomorrow?"', '"Remind me to call Priya at 9"', '"Read my new email"', '"Put Chrome on the left"', '"Close everything except Chrome"'];
   const HTML = `
-<div class="hspill" aria-hidden="true"></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
+<div class="hspill" aria-hidden="true"></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
 <section class="view" id="h-orbit">
   <div class="stars"></div><svg class="lines" aria-hidden="true"></svg>
   <div class="o-grid">
@@ -46,7 +46,7 @@ const Homes = (() => {
     <div class="h-log rise" style="--d:6"></div>
     <div class="h-center rise" style="--d:5"><div class="cue">Ready</div><div class="sub"></div><form class="h-say"><input class="ph" aria-label="Message Sagi" autocomplete="off"></form></div>
     <div class="h-voice rise" style="--d:7"><canvas></canvas><button type="button" class="hudmic" aria-label="Talk">${IC('mic')}</button></div>
-    <div class="h-hdr rise" style="--d:8"><span><i></i>SAGI ONLINE</span><span class="hAi">LOCAL AI</span><span>PRIVATE</span><button data-tip="All tools" data-hgo="all">ALL TOOLS ›</button></div>
+    <div class="h-hdr rise" style="--d:8"><span><i></i>SAGI ONLINE</span><span class="hAi">LOCAL AI</span><span>PRIVATE</span><button data-tip="All tools" data-hgo="all">ALL TOOLS</button></div>
   </div>
 </section>
 <section class="view" id="h-spatial">
@@ -120,7 +120,7 @@ const Homes = (() => {
   <symbol id="hi-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
 </svg>`;
 
-  let root = null, view = '', st = 'rest', skip = false, grow = 0, growT = 0, hint = 0, subKey = '', subT = 0, last = null, hist = [], logged = '';
+  let root = null, view = '', st = 'rest', skip = false, stay = false, failed = '', said = '', grow = 0, growT = 0, hint = 0, subKey = '', subT = 0, last = null, hist = [], logged = '';
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
   const sec = () => q('#h-' + view);
   const pick = () => { const h = Deck.look?.().home; return LIST[h] ? h : 'centre'; };
@@ -289,7 +289,27 @@ const Homes = (() => {
     const n = d.next.length; return (n ? (n === 1 ? 'One thing is' : n + ' things are') + ' coming up today' : 'Nothing else is planned today') + (d.yes ? ', and ' + (d.yes === 1 ? 'one thing waits' : d.yes + ' things wait') + ' for your Yes.' : ', and nothing is waiting for your Yes.');
   }
   // The words under the core: what Sagi is doing, or a short line about the day.
+  // What Sagi hears and says, for Talk and for a typed question: the same words as the chat.
+  function live() {
+    const cv = $('cv'), talking = cv.open, card = Act.pending?.(), ask = card?.isConnected ? (card.querySelector('h4')?.textContent || 'Sagi is waiting for your Yes') : '';
+    if (talking) { const you = $('cvYou').textContent.trim(), me = $('cvSagi').textContent.trim(); return { you, me, ask, talking }; }
+    if (!stay || typeof cur === 'undefined' || !cur?.m?.length) return ask ? { you: '', me: '', ask } : null;
+    const m = cur.m, a = [...m].reverse().find(x => x.r === 'assistant'), u = [...m].reverse().find(x => x.r === 'user');
+    return { you: String(u?.c || '').trim(), me: String(a?.c || '').replace(/[*#`_>]+/g, '').trim(), ask };
+  }
+  function talkWords() {
+    const L = live(), els = sec() ? [...sec().querySelectorAll('.sub')] : []; if (!L) return false;
+    const key = JSON.stringify(L) + st; if (key === said) return true; said = key; subKey = '';
+    const who = L.ask ? 'Waiting for your Yes' : st === 'listen' ? 'You' : 'Sagi', text = L.ask || (st === 'listen' ? L.you || 'I am listening…' : L.me);
+    const dots = !L.ask && st === 'think' && !L.me ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
+    const btn = L.ask && !L.talking ? '<span class="hask"><button type="button" class="hy">Yes</button><button type="button" class="hn">No</button><button type="button" class="hs">Show</button></span>' : '';
+    const more = !L.ask && !L.talking && L.me.length > 260 ? '<button type="button" class="hchat">Open the chat ›</button>' : '';
+    els.forEach(e => { e.innerHTML = '<span class="who">' + esc(who) + '</span>' + (dots || '<span class="hl">' + esc(text) + '</span>') + btn + more; e.classList.add('live'); });
+    return true;
+  }
   function words(d) {
+    qa('.cue').forEach(e => { const w = { rest: 'Ready', listen: 'Listening', think: 'Thinking', talk: 'Speaking' }[st]; if (e.textContent !== w) e.textContent = w; });
+    if (talkWords()) return; qa('.sub.live').forEach(e => e.classList.remove('live')); said = '';
     const quiet = view === 'spatial' && st === 'rest', key = view + st + (st === 'rest' ? summary(d) + hello() : '');
     qa('.cue').forEach(e => { e.textContent = { rest: 'Ready', listen: 'Listening', think: 'Thinking', talk: 'Speaking' }[st]; }); if (key === subKey) return; subKey = key; clearInterval(subT);
     const els = sec() ? [...sec().querySelectorAll('.sub')] : [];
@@ -321,15 +341,19 @@ const Homes = (() => {
   }
   function hide() { root.hidden = true; view = ''; clearInterval(subT); }
   function sync() {
-    const want = pick(), home = !$('welcome').hidden && !skip && !(typeof Lock !== 'undefined' && Lock.on?.());
-    if (want !== 'centre' && home) { if (root.hidden || view !== want) show(want); } else if (!root.hidden) hide();
+    const want = pick(), cv = $('cv'), talking = cv.open && !cv.classList.contains('win'), locked = typeof Lock !== 'undefined' && Lock.on?.();
+    const home = want !== 'centre' && !failed && !locked && (talking || !skip && (!$('welcome').hidden || stay));
+    // Talk happens inside the design: it moves into the Talk screen, which sits above everything.
+    const place2 = talking && home ? cv : document.body; if (root.parentElement !== place2) { place2.prepend(root); cv.classList.toggle('hd', place2 === cv); if (home) requestAnimationFrame(place); }
+    if (home) { if (root.hidden || view !== want) { try { show(want); } catch (e) { failed = e.message; hide(); toast?.('The home design could not start: ' + e.message); } } } else if (!root.hidden) hide();
   }
   // Type here, and it goes to Sagi the same way as the box below the chat.
-  function ask(text) { text = text.trim(); if (!text) return; $('box').value = text; $('box').dispatchEvent(new Event('input', { bubbles: true })); $('form').requestSubmit(); }
+  function ask(text) { text = text.trim(); if (!text) return; stay = true; skip = false; $('box').value = text; $('box').dispatchEvent(new Event('input', { bubbles: true })); $('form').requestSubmit(); }
   function frame(now) {
     requestAnimationFrame(frame); if (!root || root.hidden || document.hidden) return;
     const s = { idle: 'rest', listen: 'listen', think: 'think', speak: 'talk' }[document.body.dataset.s || 'idle'] || 'rest';
     if (s !== st) { st = s; root.dataset.s = s; if (last) words(last); setTimeout(place, 60); }
+    if (now - (frame.t || 0) > 250) { frame.t = now; if (last) words(last); }
     if (now > growT && grow < 1) { grow = Math.min(1, grow + .03); if (last) render(last); }
     if (view === 'orbit' && O.ok) { if (O.spin && !O.hold) O.ph += TAU / 150 / 60; move(now); }
     if (view === 'hud') bars(now / 1000);
@@ -341,19 +365,32 @@ const Homes = (() => {
     for (let i = 0; i < n; i++) { const u = i / (n - 1), env = Math.pow(Math.sin(Math.PI * u), .7), v = (.25 + .75 * Math.abs(Math.sin(t * (4 + i % 5) + i * 1.7) * Math.sin(t * 2.3 + i * .6))) * env * amp, bh = Math.max(3, v * h * .9); x.globalAlpha = .35 + .65 * env; x.fillRect(i * (w / n) + 2, h / 2 - bh / 2, w / n - 5, bh); }
     x.globalAlpha = 1;
   }
+  // All tools: every button of the dock, in a panel inside the design. The design stays.
+  function tools(btn) {
+    const p = q('.hall'), l = q('.hallL'); if (!p.hidden) { p.hidden = true; return; }
+    l.textContent = ''; for (const d of document.querySelectorAll('#dock button')) { if (d.hidden || d.id === 'openLook' && false) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.hgo = d.id; b.innerHTML = (d.querySelector('svg')?.outerHTML || '') + '<span>' + esc(d.textContent.trim()) + '</span>'; l.append(b); }
+    p.hidden = false; const r = btn.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+    if (btn.closest('.o-rail')) { p.style.left = Math.max(10, r.left - w - 14) + 'px'; p.style.top = Math.max(10, Math.min(innerHeight - h - 10, r.top + r.height / 2 - h + 30)) + 'px'; return; }
+    p.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px'; p.style.top = (r.top - h - 12 > 10 ? r.top - h - 12 : Math.min(innerHeight - h - 10, r.bottom + 12)) + 'px';
+  }
   function begin() {
     if (root) return; root = document.createElement('div'); root.id = 'homes'; root.hidden = true; root.dataset.s = 'rest'; root.innerHTML = HTML; document.body.append(root);
     root.addEventListener('click', e => {
-      const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { skip = true; hide(); $('box').focus(); } else $(b.dataset.hgo)?.click(); return; }
-      if (e.target.closest('.mic,.hudmic')) $('conv').click();
+      const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { tools(b); return; } q('.hall').hidden = true; if (b.dataset.hgo === 'menu') { skip = true; stay = false; hide(); $('menu').click(); } else $(b.dataset.hgo)?.click(); return; }
+      if (!e.target.closest('.hall')) q('.hall').hidden = true;
+      if (e.target.closest('.hy')) { if (e.isTrusted) Act.answer('yes'); return; } if (e.target.closest('.hn')) { if (e.isTrusted) Act.answer('no'); return; }
+      if (e.target.closest('.hs,.hchat')) { skip = true; stay = false; hide(); Act.pending?.()?.scrollIntoView({ block: 'center' }); return; }
+      if (e.target.closest('.mic,.hudmic')) { if ($('cv').open) $('cvEnd').click(); else $('conv').click(); }
     });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && root && !q('.hall').hidden) q('.hall').hidden = true; });
     root.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input.ph'); if (i) { const t = i.value; i.value = ''; ask(t); } });
-    root.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('input')) { skip = true; hide(); } });
     const tip = q('.htip');
     root.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.opacity = 0; return; } tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.top - h - 10; if (y < 8) y = r.bottom + 10; if (t.closest('.o-rail')) { x = r.left - w - 12; y = r.top + r.height / 2 - h / 2; } tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1; });
     root.addEventListener('mousemove', e => { if (view !== 'spatial' && view !== 'bento') return; const px = e.clientX / innerWidth * 2 - 1, py = e.clientY / innerHeight * 2 - 1; if (view === 'spatial') { sec().style.setProperty('--px', px.toFixed(3)); sec().style.setProperty('--py', py.toFixed(3)); } else qa('.tile').forEach(t => { const b = t.getBoundingClientRect(); t.style.transform = `rotateY(${((e.clientX - b.left - b.width / 2) / innerWidth * -6).toFixed(2)}deg) rotateX(${((e.clientY - b.top - b.height / 2) / innerHeight * 6).toFixed(2)}deg)`; }); });
     // Back to the home screen (a new chat): the design shows again.
-    new MutationObserver(() => { if ($('welcome').hidden) skip = false; sync(); }).observe($('welcome'), { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { if (!$('welcome').hidden) { skip = false; stay = false; } sync(); }).observe($('welcome'), { attributes: true, attributeFilter: ['hidden'] });
+    // After Talk the design stays, with the last words in it.
+    new MutationObserver(() => { if (!$('cv').open && root.parentElement === $('cv') && pick() !== 'centre') stay = true; sync(); }).observe($('cv'), { attributes: true, attributeFilter: ['open', 'class'] });
     addEventListener('resize', () => requestAnimationFrame(place));
     // The words under the core can take one line or three: the ring is measured again whenever its room changes.
     let ro = 0; new ResizeObserver(() => { ro ||= requestAnimationFrame(() => { ro = 0; place(); }); }).observe(q('#h-orbit .o-stage'));

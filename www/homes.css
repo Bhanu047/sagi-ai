@@ -328,3 +328,20 @@
 #homes .tl-say{grid-area:say;display:flex;align-items:center;gap:12px;padding:7px 7px 7px 22px;border-radius:99px;background:#0d1530;border:1px solid #ffffff1c}#homes .tl-say .ph{flex:1;min-width:0}
 #homes .tl-tools{display:flex;gap:4px}#homes .tl-tools button{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:var(--mute)}#homes .tl-tools button:hover{color:var(--acc);background:#ffffff10}
 @media(max-width:900px){#homes .tl-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "core" "river" "say"}#homes .tl-side{display:none}#homes .tl-tools button:nth-child(n+3):not([data-hgo=all]){display:none}#homes .tl-clock{display:none}}
+/* Talk inside the design: the design fills the Talk screen; only its End and Done buttons stay, where the typing bar was */
+#cv.hd{background:transparent;padding:0}
+#cv.hd>.cvm>.moon,#cv.hd>.cvm>#cvState,#cv.hd>.cvm>#cvYou,#cv.hd>.cvm>#cvSagi,#cv.hd>.cvm>#cvHint{display:none}
+#cv.hd>.cvm{position:fixed;left:50%;bottom:clamp(14px,3vh,26px);translate:-50% 0;z-index:70;display:flex;flex-direction:column;align-items:center;gap:10px;width:min(560px,92vw)}
+#cv.hd #homes form,#cv.hd #homes .orn,#cv.hd #homes .d-tools,#cv.hd #homes .tm-keys,#cv.hd #homes .t-bar,#cv.hd #homes .o-rail,#cv.hd #homes .hl-tools,#cv.hd #homes .h-hdr button{visibility:hidden}
+#cv.hd #cvAsk .card{background:#0b1226f2;border-radius:14px}
+#homes .sub.live .hl{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#homes .hask{display:flex;gap:8px;justify-content:center;margin-top:10px}#homes .hask button{padding:7px 18px;border-radius:99px;font:600 14px var(--body);background:#ffffff14;border:1px solid #ffffff26}#homes .hask .hy{background:var(--acc);color:#1a1204;border-color:transparent}
+#homes .hchat{display:block;margin:8px auto 0;font:500 12px var(--mono);letter-spacing:.12em;color:var(--acc)}
+#homes #h-daylight .hask button{background:#fff;border-color:#e0d5c2;color:var(--ink)}#homes #h-daylight .hask .hy{background:var(--acc);color:#fff}
+#homes #h-terminal .hask button{border-radius:0;background:none;border-color:#1f5c36;color:var(--ink);font-family:var(--mono)}#homes #h-terminal .hask .hy{background:var(--acc);color:#04170c}
+#cv.hd:has(#h-daylight.on) .cvb button:not(#cvTap){color:#1d2433;background:#fff;border:1px solid #d8cdb9}
+#cv.hd:has(#h-terminal.on) .cvb button{border-radius:0;font-family:Mono,monospace}
+#homes .hall{position:fixed;z-index:75;width:min(440px,92vw);padding:14px;border-radius:20px;background:#0b1226f5;border:1px solid #ffffff22;box-shadow:0 30px 60px -20px #000;backdrop-filter:blur(18px)}
+#homes .hall>b{display:block;margin:0 4px 10px;font:500 11px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+#homes .hallL{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#homes .hallL button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;color:#dfe7f7;font:500 12px var(--body)}
+#homes .hallL button:hover{background:#ffffff12;color:var(--acc)}#homes .hallL svg{width:26px;height:26px}
