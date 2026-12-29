@@ -141,7 +141,7 @@ function Invoke-Act([string]$op, [string]$body) {
     if (-not ('SagiPilot' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Pilot.cs') -ReferencedAssemblies System, System.Core, System.Web.Extensions, System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase }
     return ,[SagiPilot]::Do($op, $body)
   }
-  if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, System.Drawing, System.Management, Microsoft.VisualBasic }
+  if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs'), (Join-Path $PSScriptRoot 'act\Control.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, System.Drawing, System.Management, Microsoft.VisualBasic }
   return ,[SagiAct]::Do($op, $body, $PSScriptRoot)
 }
 function Read-Body($request) { (New-Object IO.StreamReader($request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() }

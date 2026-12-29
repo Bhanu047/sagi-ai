@@ -10,8 +10,54 @@ const Quick = (() => {
     let m; if (m = /^type (?!of\b|in\b|here\b|(?:theory|systems?|inference|checking|conversion|casting|safety|errors?|hints?|\d) ?|[\s\S]*\b(?:explained|meaning)$)([\s\S]+?)(?: (?:in|into|on) (?:the |my )?(notepad|word|excel|powerpoint|outlook|chrome|brave|edge|firefox|slack|teams|whatsapp|discord|notes|textedit|pages))?$/i.exec(text.replace(/^\W*(?:(?:hey|ok|okay|now|please|and|sagi)[ ,.!]+)*/i, '').replace(/^(?:can|could) you (?:please )?/i, '').trim())) return { name: 'type_text', args: { text: m[1], app: m[2] || '' }, reply: 'Typed.' };
     return null;
   }
+  // ---- the whole PC: any key or shortcut, the mouse, closing many programs, Wi-Fi, Bluetooth, dark mode, the wallpaper, one program's volume
+  const TIMES = { once: 1, twice: 2, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20 };
+  const KEYWORD = { enter: 'enter', return: 'enter', tab: 'tab', escape: 'escape', esc: 'escape', space: 'space', spacebar: 'space', 'space bar': 'space', backspace: 'backspace', 'back space': 'backspace', delete: 'delete', del: 'delete', insert: 'insert', home: 'home', end: 'end', 'page up': 'page_up', 'page down': 'page_down', pgup: 'page_up', pgdn: 'page_down', up: 'up', down: 'down', left: 'left', right: 'right', 'up arrow': 'up', 'down arrow': 'down', 'left arrow': 'left', 'right arrow': 'right', 'arrow up': 'up', 'arrow down': 'down', 'arrow left': 'left', 'arrow right': 'right', 'print screen': 'print_screen' };
+  // "control shift t", "ctrl+alt+tab", "command q", "f 5", "the windows key" → "ctrl+shift+t". Null when it is no key.
+  function combo(w) {
+    w = w.toLowerCase().replace(/[+-]/g, ' ').replace(/\b(?:and|then|plus|the|key|keys|button)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (!w) return null;
+    const mods = [], MOD = { control: 'ctrl', ctrl: 'ctrl', ctl: 'ctrl', shift: 'shift', alt: 'alt', option: 'alt', opt: 'alt', windows: 'win', win: 'win', super: 'win', command: typeof MAC !== 'undefined' && MAC ? 'win' : 'ctrl', cmd: typeof MAC !== 'undefined' && MAC ? 'win' : 'ctrl' };
+    let x = w; for (;;) { const m = /^(control|ctrl|ctl|shift|alt|option|opt|windows|win|super|command|cmd) ?/.exec(x); if (!m) break; const k = MOD[m[1]]; if (!x.slice(m[0].length)) break; if (mods.includes(k)) return null; mods.push(k); x = x.slice(m[0].length); }
+    x = x.trim(); let k = KEYWORD[x] || (/^f ?([1-9]|1[0-9]|2[0-4])$/.exec(x) ? 'f' + /\d+/.exec(x)[0] : /^[a-z0-9]$/.test(x) ? x : /^(?:the )?letter ([a-z])$/.exec(x)?.[1] || /^number ([0-9])$/.exec(x)?.[1] || (mods.length === 0 && MOD[x] ? MOD[x] : null));
+    if (!k) return null;
+    return [...mods, k].join('+');
+  }
+  const APPS = '(?:google )?chrome|brave|edge|microsoft edge|firefox|opera|vivaldi|safari|spotify|vlc|zoom|teams|microsoft teams|discord|slack|whatsapp|telegram|skype|steam|obs|itunes|apple music|music|youtube music|netflix|prime video';
+  function pc(t, text) {
+    let m;
+    // Keys. "press enter", "save" and the like stay with type_text below.
+    if ((m = /^(?:press|hit|push|tap|do)(?: the)? (.{1,40}?)(?: (?:key|keys|button|shortcut))?(?: (?:(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twenty) times?|(once|twice)))?(?: (?:in|on) (?:the |my )?([\p{L}\p{N} .+-]{2,30}?))?$/u.exec(t)) && !(!m[2] && !m[3] && !m[4] && /^(?:enter|return|tab|escape|esc|backspace|save|copy|paste|undo|select all|control s|ctrl s)$/.test(m[1]))) {
+      const k = combo(m[1]), n = m[2] || m[3]; if (k) return { name: 'press_keys', args: { keys: k, times: n ? +n || TIMES[n] : 1, app: m[4] || '' }, reply: '' };
+    }
+    if ((m = /^(?:press|hit) (up|down|left|right|tab|enter|backspace|delete)(?: (?:arrow|key))? (\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twenty) times$/.exec(t))) return { name: 'press_keys', args: { keys: KEYWORD[m[1]], times: +m[2] || TIMES[m[2]] }, reply: '' };
+    // The mouse, where it is now.
+    if ((m = /^(?:(left|right|double|middle)[ -]?)?click(?: (?:the |my )?mouse)?(?: (?:here|there|it|now|on it))?$|^(?:do a |make a )?(right|double)[ -]click$/.exec(t))) { const k = m[1] || m[2] || 'click'; return { name: 'mouse', args: { action: k === 'left' ? 'click' : k }, reply: '' }; }
+    if ((m = /^scroll(?: the page| it)? (up|down|left|right)(?: (a lot|a little|a bit|more|(\d{1,2}|two|three|four|five|ten) times))?$/.exec(t))) return { name: 'mouse', args: { action: 'scroll_' + m[1], times: m[3] ? +m[3] || TIMES[m[3]] : m[2] === 'a lot' ? 6 : /little|bit/.test(m[2] || '') ? 1 : 2 }, reply: '' };
+    // Many programs at once.
+    if ((m = /^(?:close|quit|shut|exit) (?:down )?(?:all|everything|every (?:app|program|window)|all (?:the |my |of my |open )*(?:apps|programs|windows|applications))(?: (?:that (?:is|are) )?open)?(?: (?:except|but|other than|apart from|besides|but not|leave|keep)(?: for)? (?:the |my )?(.{2,60}?)(?: open)?)?$/.exec(t))) return { name: 'close_all', args: { keep: (m[1] || '').replace(/ (?:app|apps|program|window)s?\b/g, '') }, reply: '' };
+    // Wi-Fi and Bluetooth.
+    if ((m = /^(?:turn|switch|put) (on|off) (?:the |my )?(wi-?fi|wireless|bluetooth)$|^(?:turn|switch|put) (?:the |my )?(wi-?fi|wireless|bluetooth) (on|off)$|^(wi-?fi|bluetooth) (on|off)$|^(enable|disable|connect|disconnect) (?:the |my )?(wi-?fi|bluetooth)$/.exec(t))) {
+      const what = /blue/.test(t) ? 'bluetooth' : 'wifi', on = /\bon$|^(?:turn|switch|put) on|^enable|^connect/.test(t); return { name: 'pc_switch', args: { what: what + (on ? '_on' : '_off') }, reply: '' };
+    }
+    // The computer's own dark mode. Plain "dark mode" is Sagi's own look.
+    const PC = '(?:my |the |this )?(?:computer|pc|laptop|windows|mac|system|desktop|whole computer|operating system)';
+    if ((m = new RegExp('^(?:turn|switch|put) (on|off) (?:the )?(dark|light|night) (?:mode|theme) (?:on|for|of|in) ' + PC + '$|^(?:make|set|switch|change|put|turn) ' + PC + ' (?:to |into )?(dark|light)(?: mode| theme)?$|^' + PC + ' (?:in |to )?(dark|light) mode$|^(?:use|switch to|change to|turn on|enable) (dark|light) mode (?:on|for|in) ' + PC + '$').exec(t))) {
+      const dk = (m[2] || m[3] || m[4] || m[5]) !== 'light' !== (m[1] === 'off'); return { name: 'pc_switch', args: { what: dk ? 'dark_on' : 'dark_off' }, reply: '' };
+    }
+    // The wallpaper.
+    if ((m = /^(?:set|make|use|put) (.{2,60}?) as (?:my |the )?(?:wallpaper|background|desktop (?:picture|background|wallpaper))$|^(?:set|change|make) (?:my |the )?(?:wallpaper|desktop (?:picture|background)|desktop background) (?:to|into) (.{2,60})$/.exec(t))) return { name: 'pc_switch', args: { what: 'wallpaper', picture: m[1] || m[2] }, reply: '' };
+    // One program's volume.
+    const A = '(' + APPS + ')';
+    if ((m = new RegExp('^(?:turn|make|put) (?:the )?' + A + '(?: volume| sound)? (up|down|louder|quieter|softer|lower|higher)$|^(?:turn|make) (?:the )?(?:volume|sound) (?:of|in|on) (?:the )?' + A + ' (up|down|louder|quieter|softer|lower|higher)$|^(?:turn|make) (up|down) (?:the )?' + A + '$').exec(t))) {
+      const app = m[1] || m[3] || m[6], way = m[2] || m[4] || m[5]; return { name: 'app_volume', args: { app, change: /up|louder|higher/.test(way) ? 'up' : 'down' }, reply: '' };
+    }
+    if ((m = new RegExp('^(mute|unmute|un mute|silence) (?:the |my )?' + A + '$').exec(t))) return { name: 'app_volume', args: { app: m[2], change: /un/.test(m[1]) ? 'unmute' : 'mute' }, reply: '' };
+    if ((m = new RegExp('^(?:set|put|make|change|turn) (?:the )?' + A + '(?: volume| sound)? (?:to|at) (\\d{1,3})(?: ?%| percent)?$|^(?:set|put|change|turn) (?:the )?(?:volume|sound) (?:of|for|in) (?:the )?' + A + ' (?:to|at) (\\d{1,3})(?: ?%| percent)?$').exec(t)) && +(m[2] || m[4]) <= 100) return { name: 'app_volume', args: { app: m[1] || m[3], change: 'set', percent: +(m[2] || m[4]) }, reply: '' };
+    return null;
+  }
   function direct(text) {
     const t = text.toLowerCase().replace(/[.!?]+$/, '').replace(/^\W*(?:(?:hey|ok|okay|uh|um|so|now|please|well|yes|just|and|sagi|saghi|sagy)[ ,.!]+)*/, '').replace(/^(?:how )?(?:can|could|will|would) you (?:please |now )?/, '').replace(/^(?:please|just|now) /, '').replace(/[ ,]+(?:please|for me|now|sagi|right now)$/g, '').trim(); if (t.length > 70) return Routine.match(t) || See.match(t, text) || typed(text);
+    const pcx = pc(t, text); if (pcx) return pcx;
     const go = (action, reply, percent) => ({ args: { action, ...percent == null ? {} : { percent } }, reply }), V = '(?:the |my |your )?(?:volume|sound)'; let m;
     // "Make my message sound more polite: ..." is about words, not the speakers.
     if (/\b(?:volume|sound)\b/.test(t) && !/:|\bsounds?\b(?: (?:a (?:bit|little)|much|very|so))? (?:more|less|like|better|nicer|polite|professional|formal|natural|human|good|great|friendly|smart|confident|clear|right|correct|rude|bad|kind|warm)\b|\b(?:message|text|email|e-mail|mail|letter|sentence|paragraph|reply|essay|post|caption|answer|words?)\b/.test(t) && /^(?:set|turn|put|make|change|raise|increase|lower|reduce|decrease|bring|keep|volume|sound|full|max|maximum)\b/.test(t)) {
@@ -86,6 +132,70 @@ const Quick = (() => {
       const p = Math.min(100, Math.max(0, Math.round(+a.percent))); if (/^set_/.test(k) && isNaN(p)) throw Error('How much? Give percent, 0 to 100.');
       const pw = POWER[k];
       return { quiet: !pw, ask: pw?.[0], rows: pw && k !== 'sleep' ? [['Note', 'You have one minute to save your work or to say "Cancel".']] : [], yes: pw?.[1], doing: 'One moment...', done: { volume_up: 'Louder', volume_down: 'Softer', mute: 'Sound on or off', set_volume: 'Volume ' + p + '%', play_pause: 'Play or pause', next_song: 'Next song', previous_song: 'Previous song', lock: 'Locked', brightness_up: 'Brighter', brightness_down: 'Darker', set_brightness: 'Brightness ' + p + '%', sleep: 'Going to sleep', screen_off: 'Screen off', shut_down: 'Shutting down in one minute', restart: 'Restarting in one minute', cancel_shut_down: 'Not shutting down', screenshot: 'Saved a screenshot' }[k], run: async () => { const w = k === 'screenshot' ? window.chrome?.webview : null; let r; w?.postMessage('away'); try { if (w) await new Promise(r => setTimeout(r, 700)); r = await json('control', { kind: k, count: /^set_/.test(k) ? p + 1 : 0 }); } finally { w?.postMessage('front'); } return k === 'screenshot' ? 'I saved the screenshot: ' + r.path : pw ? pw[2] : 'Done. Say so in a few words.'; } };
+    }
+  };
+  // ---- the whole PC
+  // Sagi steps aside first, so the keys and clicks reach the program the owner was using.
+  async function aside(f) { const w = window.chrome?.webview; w?.postMessage('away'); try { await new Promise(r => setTimeout(r, w ? 500 : 0)); return await f(); } finally { w?.postMessage('front'); } }
+  // Shortcuts that close something or delete something always ask first.
+  const RISKY = /^(?:alt\+f4|ctrl\+w|ctrl\+shift\+w|ctrl\+q|win\+q|win\+w|ctrl\+f4|delete|shift\+delete|win\+delete|ctrl\+d|win\+d|win\+l|enter|ctrl\+enter|win\+backspace|ctrl\+shift\+delete)$/;
+  const keyName = k => k.split('+').map(x => ({ ctrl: 'Ctrl', shift: 'Shift', alt: MAC ? 'Option' : 'Alt', win: MAC ? 'Command' : 'Windows key', page_up: 'Page Up', page_down: 'Page Down', print_screen: 'Print Screen' }[x] || (x.length === 1 ? x.toUpperCase() : x[0].toUpperCase() + x.slice(1)))).join(' + ');
+  Act.T.press_keys = {
+    about: 'Press any key or keyboard shortcut in the program the owner used before Sagi (or a named open app), one or more times. Examples: "ctrl+t", "ctrl+shift+t", "alt+tab", "down", "f5", "page_down", "win+d". Modifiers: ctrl, shift, alt, win (win is Command on a Mac). Never in a terminal.',
+    args: { keys: str('The shortcut, like ctrl+shift+t or down'), times: { type: 'integer', description: 'How many times, 1 to 30' }, app: str('Only if the owner named one, like Chrome') }, must: ['keys'],
+    async plan(a, x) {
+      const k = combo(String(a.keys || '').replace(/\+/g, ' ')); if (!k) throw Error('Sagi cannot press "' + a.keys + '". Use keys like ctrl+t, alt+tab, down or f5.');
+      const n = Math.min(30, Math.max(1, Math.round(+a.times) || 1)), app = String(a.app || '').trim(), risky = RISKY.test(k), said = /\b(?:press|hit|push|tap)\b/i.test(x.text);
+      return { quiet: !risky && said, ask: 'Press ' + keyName(k) + (n > 1 ? ' ' + n + ' times' : '') + '?', rows: [app && ['In', app], risky && ['Note', /delete/.test(k) ? 'This can delete what is selected.' : /enter/.test(k) ? 'In a chat or a form, Enter can send it.' : /\+l$/.test(k) ? 'This locks the screen.' : 'This can close a window or a tab.']], yes: 'Yes, press it', doing: 'Pressing...', done: 'Pressed ' + keyName(k) + (n > 1 ? ' ' + n + ' times' : ''),
+        run: (_, sig) => aside(async () => { const r = await json('press', { kind: k, name: app, count: n }, sig); return 'I pressed ' + keyName(k) + (n > 1 ? ' ' + n + ' times' : '') + ' in ' + r.title.slice(0, 60) + '.'; }) };
+    }
+  };
+  Act.T.mouse = {
+    about: 'Use the mouse where it is now: click, right-click, double-click, or scroll up, down, left or right. Use it for "click", "scroll down".',
+    args: { action: { type: 'string', enum: ['click', 'double', 'right', 'middle', 'scroll_up', 'scroll_down', 'scroll_left', 'scroll_right'] }, times: { type: 'integer', description: 'For scrolling: how far, 1 to 20' } }, must: ['action'],
+    async plan(a) {
+      const k = String(a.action || ''); if (!/^(?:click|double|right|middle|scroll_(?:up|down|left|right))$/.test(k)) throw Error('Use click, double, right, middle or scroll_up/down/left/right.');
+      const n = Math.min(20, Math.max(1, Math.round(+a.times) || 2));
+      return { quiet: true, doing: 'One moment...', done: { click: 'Clicked', double: 'Double-clicked', right: 'Right-clicked', middle: 'Middle-clicked' }[k] || 'Scrolled ' + k.slice(7),
+        run: (_, sig) => aside(async () => { await json('mouse', { kind: k, count: n }, sig); return ({ click: 'Clicked.', double: 'Double-clicked.', right: 'Right-clicked.', middle: 'Clicked the middle button.' }[k] || 'Scrolled ' + k.slice(7) + '.'); }) };
+    }
+  };
+  Act.T.close_all = {
+    about: 'Close every open program at once, except the ones the owner wants to keep (like "everything except Chrome"). Programs close like their X button: one with unsaved work asks first. Terminals stay open.',
+    args: { keep: str('The programs to keep open, separated by commas. Empty to close all') },
+    async plan(a, x) {
+      const keep = String(a.keep || '').trim(), l = (await json('closeall', { name: keep }, x.signal)).items || [];
+      if (!l.length) return { quiet: true, doing: '', done: '', run: async () => 'Nothing else is open' + (keep ? ' besides ' + keep : '') + '.' };
+      return { ask: 'Close ' + (l.length === 1 ? 'this program' : 'these ' + l.length + ' programs') + '?', rows: [...l.slice(0, 12).map(w => ['Close', w.name.slice(0, 70)]), l.length > 12 && ['And', (l.length - 12) + ' more'], keep && ['Keep open', keep], ['Note', 'A program with unsaved work asks you to save first.']], yes: 'Yes, close them', doing: 'Closing...', done: 'Closed ' + l.length + (l.length === 1 ? ' program' : ' programs'),
+        run: async (_, sg) => { const r = await json('closeall', { name: keep, words: l.map(w => w.id).join(',') }, sg); return r.closed === l.length ? 'I closed ' + (l.length === 1 ? 'it' : 'all ' + l.length) + '. A program that asks you to save stays open until you answer.' : 'I closed ' + r.closed + ' of ' + l.length + '. The others had already closed.'; } };
+    }
+  };
+  const SW = { wifi_on: 'Wi-Fi is on', wifi_off: 'Wi-Fi is off', bluetooth_on: 'Bluetooth is on', bluetooth_off: 'Bluetooth is off', dark_on: 'The computer is in dark mode', dark_off: 'The computer is in light mode', wallpaper: 'New wallpaper' };
+  Act.T.pc_switch = {
+    about: 'Switch Wi-Fi or Bluetooth on or off, put the whole computer in dark or light mode, or make a picture the wallpaper. For Sagi\'s own look, this is not it. For the wallpaper, give the picture\'s path or its name.',
+    args: { what: { type: 'string', enum: Object.keys(SW) }, picture: str('For wallpaper: the picture\'s path, or words from its name') }, must: ['what'],
+    async plan(a, x) {
+      const sig = x.signal, k = String(a.what || ''); if (!SW[k]) throw Error('Use one of: ' + Object.keys(SW).join(', ') + '.');
+      if (k === 'wallpaper') {
+        const w = String(a.picture || '').trim().replace(/^(?:the |my |this |that )?(?:picture|photo|image|pic)(?: (?:of|called|named))? ?/i, '').replace(/\.(?:jpe?g|png|heic|webp|bmp)$/i, m => m);
+        let path = /[\\/]/.test(w) ? w : '';
+        if (!path) { const last = typeof Found !== 'undefined' && Found.last?.items?.find(f => /\.(?:jpe?g|png|bmp|heic|webp)$/i.test(f.path)); if (!w || /^(?:it|this|that|this one|that one)$/i.test(w)) path = last?.path || ''; else { const r = await json('find', { words: w }, sig); path = (r.items || []).find(f => /\.(?:jpe?g|png|bmp|heic|webp)$/i.test(f.path))?.path || ''; } }
+        if (!path) throw Error('No picture called "' + w + '" was found. Ask the owner for its name.');
+        return { ask: 'Make this picture your wallpaper?', rows: [['Picture', path.split(/[\\/]/).pop()]], yes: 'Yes, use it', doing: 'Changing the wallpaper...', done: 'New wallpaper: ' + path.split(/[\\/]/).pop(), run: async (_, sg) => { await json('switch', { kind: 'wallpaper', path }, sg); return 'Your wallpaper is changed.'; } };
+      }
+      const off = /_off$/.test(k) && /^(?:wifi|bluetooth)/.test(k);
+      return { quiet: !off, ask: { wifi_off: 'Turn off Wi-Fi?', bluetooth_off: 'Turn off Bluetooth?' }[k], rows: off ? [['Note', k === 'wifi_off' ? 'The internet stops on this computer until you turn it on again.' : 'Bluetooth headphones, mice and keyboards stop working.']] : [], yes: 'Yes, turn it off', doing: 'One moment...', done: SW[k],
+        run: async (_, sg) => { await json('switch', { kind: k }, sg); return SW[k] + ' now.'; } };
+    }
+  };
+  Act.T.app_volume = {
+    about: 'Change the volume of one program only, like Spotify or Chrome: up, down, mute, unmute, or a set percent. For the whole computer use control_pc instead.',
+    args: { app: str('The program, like Spotify'), change: { type: 'string', enum: ['up', 'down', 'mute', 'unmute', 'set'] }, percent: { type: 'integer', description: 'For set: 0 to 100' } }, must: ['app', 'change'],
+    async plan(a) {
+      const app = String(a.app || '').trim(), k = String(a.change || ''), p = Math.min(100, Math.max(0, Math.round(+a.percent))); if (!app) throw Error('Which program?'); if (!/^(?:up|down|mute|unmute|set)$/.test(k)) throw Error('Use up, down, mute, unmute or set.'); if (k === 'set' && isNaN(p)) throw Error('How loud? Give percent, 0 to 100.');
+      const nm = app.replace(/(^| )\p{L}/gu, c => c.toUpperCase());
+      return { quiet: true, doing: 'One moment...', done: { up: nm + ' louder', down: nm + ' softer', mute: nm + ' muted', unmute: nm + ' sound on', set: nm + ' at ' + p + '%' }[k],
+        run: async (_, sig) => { await json('appvol', { name: app, kind: k, count: k === 'set' ? p + 1 : 0 }, sig); return { up: nm + ' is louder now.', down: nm + ' is softer now.', mute: nm + ' is muted.', unmute: nm + ' has sound again.', set: nm + ' is at ' + p + ' percent.' }[k]; } };
     }
   };
   // Some browsers open a video but do not start it. Listen for sound; when it stays quiet, press play in the video once.

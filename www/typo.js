@@ -12,7 +12,7 @@ const Typo = (() => {
   const like = (from, to) => /^[A-Z]/.test(from) && from.length > 1 ? to[0].toUpperCase() + to.slice(1) : to;
   // Words that people write after "that", "to call ..." or in quotes stay: only the order in front is read. Names like "Cal" stay too.
   // People do not speak like they write: "Uh, okay so can you, um, set set an alarm at 6, please". Only the order stays.
-  const START = /^(?:(?:hey|hi|hello|ok|okay|so|well|alright|all right|right|yeah|yep|now|then|please|kindly|sagi|saggy|shaggy|jarvis|listen|actually|basically|like|you know|i mean|let'?s see|go ahead and|just|quickly|(?:can|could|would|will) you(?: please| just| also| quickly)?|(?:i|we)(?: just| also)? (?:want|need|would like|wanted|wanna have) you to|i'?d like you to|i (?:want|need|would like|wanted) to know|i wanna know|do you know|can you tell me|could you tell me)(?:[ ,.!]+|$))+/i;
+  const START = /^(?:(?:hey|hi|hello|ok|okay|so|well|alright|all right|right(?![ -]?click)|yeah|yep|now|then|please|kindly|sagi|saggy|shaggy|jarvis|listen|actually|basically|like|you know|i mean|let'?s see|go ahead and|just|quickly|(?:can|could|would|will) you(?: please| just| also| quickly)?|(?:i|we)(?: just| also)? (?:want|need|would like|wanted|wanna have) you to|i'?d like you to|i (?:want|need|would like|wanted) to know|i wanna know|do you know|can you tell me|could you tell me)(?:[ ,.!]+|$))+/i;
   const END = /(?:,? *, *sagi|[ ,.]+(?:please|thanks|thank you|okay|ok|for me|if you can|if possible|real quick|quickly|you know))+[ .!?]*$/i;
   function spoken(text) {
     if (!/[a-z]/i.test(text)) return text;

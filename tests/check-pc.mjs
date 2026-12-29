@@ -38,3 +38,23 @@ await step('smart home', async () => { // a small stand-in for Home Assistant
     await act('homedel'); assert.equal((await act('homehas')).j.ok, false); return '5 orders, 5 refused';
   } finally { s.close(); }
 });
+// The whole PC: keys, mouse, closing many programs, switches, one program's volume.
+// A test computer may have no Wi-Fi, no sound or no permission; then a clear sentence is the right answer.
+const clear = /Accessibility|did not allow|no Wi-Fi|no Bluetooth|did not switch|let Sagi|only you|not playing|No program is playing|no speakers|needs|Wayland|one volume for all apps|is not open|did not change/;
+const okOr = async (op, body) => { const r = await act(op, body); if (r.s !== 200) assert.match(r.t, clear, op + ' ' + JSON.stringify(body) + ': ' + r.t); return op + ' ' + r.s + ' ' + r.t.slice(0, 90); };
+await step('shortcuts that are no keys, or only for the owner, are refused', async () => { for (const k of ['ctrl+alt+delete', 'ctrl+banana', '', 'rm -rf', 'ctrl+ctrl+t']) { const r = await act('press', { kind: k }); assert.equal(r.s, 400, k); } return '5 refused'; });
+await step('press a key', () => okOr('press', { kind: 'end', name: WIN ? 'notepad' : 'TextEdit' }));
+await step('scroll the mouse', () => okOr('mouse', { kind: 'scroll_down', count: 1 }));
+await step('mouse orders that do not exist are refused', async () => { assert.equal((await act('mouse', { kind: 'wiggle' })).s, 400); });
+await step('list what "close everything" would close, without closing', async () => { const r = await act('closeall', { name: 'nothing here' }); if (r.s !== 200) { assert.match(r.t, clear); return r.t; } assert.ok(Array.isArray(r.j.items)); assert.ok(!r.j.items.some(w => /^(?:cmd|powershell|pwsh|windowsterminal|terminal|iterm2?)$/i.test(w.app)), 'a terminal is on the list'); return r.j.items.length + ' open: ' + r.j.items.map(w => w.app).join(', ').slice(0, 80); });
+await step('closing ids that were not listed closes nothing', async () => { const r = await act('closeall', { name: '', words: '123456789' }); if (r.s !== 200) { assert.match(r.t, clear); return r.t; } assert.equal(r.j.closed, 0); });
+await step('volume of one program', () => okOr('appvol', { name: 'spotify', kind: 'down' }));
+await step('Wi-Fi on', () => okOr('switch', { kind: 'wifi_on' }));
+await step('dark mode on and off again', async () => (await okOr('switch', { kind: 'dark_on' })) + ' / ' + (await okOr('switch', { kind: 'dark_off' })));
+await step('switches that do not exist are refused', async () => { assert.equal((await act('switch', { kind: 'fly' })).s, 400); });
+await step('wallpaper: only a picture, never a protected place', async () => {
+  const d = path.join(os.homedir(), 'Pictures'), f = path.join(d, 'Sagi wallpaper test.png'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(f, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  assert.equal((await act('switch', { kind: 'wallpaper', path: WIN ? 'C:/Windows/win.ini' : '/etc/passwd' })).s, 400); assert.equal((await act('switch', { kind: 'wallpaper', path: 'Pictures/none.png' })).s, 400);
+  return okOr('switch', { kind: 'wallpaper', path: 'Pictures/Sagi wallpaper test.png' });
+});

@@ -52,7 +52,7 @@ const More=(()=>{
   else if(mer==='a')at=mk(h%12);else if(mer==='p')at=mk(h%12+12);else if(mer==='x'||h>12||h===0)at=mk(h);
   else if(part)at=mk(part==='morning'?h%12:h===12&&part!=='afternoon'?0:h%12+12);
   else if(day&&day>now)at=mk(h<7?h+12:h);
-  else{const c=[mk(h%12),mk(h%12+12)].filter(x=>x>now);at=c.find(x=>x.getHours()>=7&&x.getHours()<23)||(day?c[0]:null)||(()=>{const x=mk(h<7?h+12:h);if(x<=now)x.setDate(x.getDate()+1);return x})()}
+  else{const c=[mk(h%12),mk(h%12+12)].filter(x=>x>now);at=c.find(x=>x.getHours()>=7&&x.getHours()<23)||(day?c[0]:null)||(()=>{const x=mk(h<7?h+12:h);/* "Monday at 8" late on a Monday is next Monday, not tomorrow */if(x<=now)x.setDate(x.getDate()+(day?.week?7:1));return x})()}
   if(at<=now){if(day?.week)at.setDate(at.getDate()+7);else if(!day)at.setDate(at.getDate()+1)}
   return{at,rest:t}}
  const tidy=s=>{s=s.replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').replace(/^[\s,.]*(?:(?:to|that|about|for|of)\s+){0,2}/i,'').replace(/[\s,.!]+(?:at|by|please)?[\s,.!]*$/i,'').trim();return s.replace(/^./,c=>c.toUpperCase())};

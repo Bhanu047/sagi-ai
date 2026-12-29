@@ -331,7 +331,45 @@ func linuxFront(name string) (string, error) {
 	if err != nil {
 		return "", errors.New("Sagi could not see which program is in front.")
 	}
-	return strings.TrimSpace(string(b)), nil
+	t := strings.TrimSpace(string(b))
+	if shells.MatchString(activeProgram()) {
+		return "the terminal " + t, nil // the title may not say so; its program does
+	}
+	return t, nil
+}
+
+// The class and the program of the window in front, like "xterm.XTerm xterm". A title can be anything.
+func activeProgram() string {
+	id, err := exec.Command("xdotool", "getactivewindow").Output()
+	if err != nil {
+		return ""
+	}
+	return programOf(strings.TrimSpace(string(id)))
+}
+
+// The class and the program of one window (its number as xdotool gives it).
+func programOf(id string) string {
+	n, _ := strconv.ParseInt(id, 10, 64)
+	out := ""
+	if b, err := exec.Command("wmctrl", "-lx").Output(); err == nil {
+		for _, line := range strings.Split(string(b), "\n") {
+			f := strings.Fields(line)
+			if len(f) >= 3 {
+				if v, err := strconv.ParseInt(strings.TrimPrefix(f[0], "0x"), 16, 64); err == nil && v == n {
+					out = f[2]
+				}
+			}
+		}
+	}
+	if b, err := exec.Command("xprop", "-id", id, "WM_CLASS").Output(); err == nil {
+		out += " " + string(b)
+	}
+	if p, err := exec.Command("xdotool", "getwindowpid", id).Output(); err == nil {
+		if c, err := os.ReadFile("/proc/" + strings.TrimSpace(string(p)) + "/comm"); err == nil {
+			out += " " + strings.TrimSpace(string(c))
+		}
+	}
+	return out
 }
 
 func linuxType(text, name, key string) ([]byte, error) {

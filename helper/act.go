@@ -464,6 +464,16 @@ func act(op string, body []byte) ([]byte, error) {
 		return power(a.Kind, a.Count)
 	case "window":
 		return window(a.Name, a.Kind)
+	case "press":
+		return pressKeys(a.Kind, a.Name, a.Count)
+	case "mouse":
+		return mouse(a.Kind, a.Count)
+	case "closeall":
+		return closeAll(a.Name, a.Words)
+	case "switch":
+		return toggle(a.Kind, a.Path)
+	case "appvol":
+		return appVolume(a.Name, a.Kind, a.Count-1)
 	case "stats":
 		return json.Marshal(stats())
 	case "space":

@@ -42,7 +42,7 @@ fi
 # Small programs Sagi uses for the desktop: windows, typing, the clipboard, music, notifications and the keyring.
 # All come from Linux Mint's own software list.
 need=()
-for p in wmctrl:wmctrl xdotool:xdotool xclip:xclip playerctl:playerctl notify-send:libnotify-bin secret-tool:libsecret-tools pactl:pulseaudio-utils gio:libglib2.0-bin curl:curl; do
+for p in wmctrl:wmctrl xdotool:xdotool xprop:x11-utils xclip:xclip playerctl:playerctl notify-send:libnotify-bin secret-tool:libsecret-tools pactl:pulseaudio-utils gio:libglib2.0-bin curl:curl; do
   command -v "${p%%:*}" >/dev/null 2>&1 || need+=("${p#*:}")
 done
 # Sagi's window, and reading websites, need a browser of the Chromium kind. Firefox cannot be an app window.

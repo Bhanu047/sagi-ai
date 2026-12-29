@@ -20,7 +20,7 @@ using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
-public static class SagiAct {
+public static partial class SagiAct {
   static string data; // where the email list is kept
   static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
   static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
@@ -75,6 +75,11 @@ public static class SagiAct {
       case "target": return Out(new { title = Title(Target(S(a, "name"))) });
       case "settings": return Settings(S(a, "name"));
       case "control": return Control(S(a, "kind"), N(a, "count", 0, 101));
+      case "press": return PressKeys(S(a, "kind"), S(a, "name"), N(a, "count", 1, 30));
+      case "mouse": return MouseDo(S(a, "kind"), N(a, "count", 1, 20));
+      case "closeall": return CloseAll(S(a, "name"), S(a, "words"));
+      case "switch": return Switch(S(a, "kind"), S(a, "path"));
+      case "appvol": return AppVolume(S(a, "name"), S(a, "kind"), N(a, "count", 0, 101) - 1);
     }
     throw new Exception("Sagi does not know how to do that.");
   }

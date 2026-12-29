@@ -29,7 +29,7 @@ var (
 		"date": "com.apple.Date-Time-Settings.extension", "background": "com.apple.Wallpaper-Settings.extension", "colors": "com.apple.Appearance-Settings.extension", "storage": "com.apple.settings.Storage",
 		"notifications": "com.apple.Notifications-Settings.extension", "vpn": "com.apple.NetworkExtensionSettingsUI.NESettingsUIExtension",
 	}
-	shells = regexp.MustCompile(`(?i)terminal|iterm|console|warp|kitty|alacritty|ghostty|1password|bitwarden|keepass|keychain`)
+	shells = regexp.MustCompile(`(?i)terminal|iterm|console|konsole|\bwarp\b|kitty|alacritty|ghostty|wezterm|\bu?xterm\b|rxvt|tilix|terminator|\bfoot\b|tilda|guake|yakuake|sakura|terminology|st-256color|tmux|1password|bitwarden|keepass|keychain`)
 )
 
 const askAccess = "Your Mac did not allow it. Turn on Sagi in System Settings, Privacy & Security, Accessibility, and ask again."
