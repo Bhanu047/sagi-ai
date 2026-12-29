@@ -4,7 +4,7 @@ A free, private AI assistant that runs on your own Windows PC, Mac or Linux comp
 
 ![Sagi's home: this computer on the left, her living core in the middle, your day on the right](docs/home.png)
 
-![Talking with Sagi](docs/conversation.png)
+![Talk happens inside your design: Orbit, Terminal, Daylight and Command centre](docs/conversation.png)
 
 ![Sagi shows the list and waits for a Yes before she closes programs](docs/asks-first.png)
 

@@ -450,6 +450,8 @@ const Homes = (() => {
   function begin() {
     if (root) return; root = document.createElement('div'); root.id = 'homes'; root.hidden = true; root.dataset.s = 'rest'; root.innerHTML = HTML; document.body.append(root);
     root.addEventListener('click', e => {
+      // A click outside the chat panel closes it, back to the home.
+      if (root.classList.contains('chatting') && !e.target.closest('.hchatp')) { e.preventDefault(); e.stopPropagation(); closed = true; sync(); return; }
       const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { tools(b); return; } q('.hall').hidden = true; $(b.dataset.hgo)?.click(); return; }
       if (!e.target.closest('.hall')) q('.hall').hidden = true;
       if (e.target.closest('.hy')) { if (e.isTrusted) Act.answer('yes'); return; } if (e.target.closest('.hn')) { if (e.isTrusted) Act.answer('no'); return; }
@@ -457,7 +459,7 @@ const Homes = (() => {
       if (e.target.closest('.hx')) { closed = true; sync(); return; }
       if (e.target.closest('.mic,.hudmic')) { if ($('cv').open) $('cvEnd').click(); else $('conv').click(); }
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && root && !q('.hall').hidden) q('.hall').hidden = true; });
+    document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !root) return; if (!q('.hall').hidden) { q('.hall').hidden = true; return; } if (root.classList.contains('chatting') && !document.querySelector('dialog[open]')) { closed = true; sync(); } });
     // Terminal: the F keys on its bottom line really work (F5 would otherwise reload the page).
     document.addEventListener('keydown', e => { const m = /^F([1-7])$/.exec(e.key); if (!m || !root || root.hidden || view !== 'terminal' || document.querySelector('dialog[open]:not(#cv)')) return; e.preventDefault(); root.querySelectorAll('.tm-keys button')[m[1] - 1]?.click(); }, true);
     // A new chat, from the chat list or anywhere: back to the design.

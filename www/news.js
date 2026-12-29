@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [253, ['Click outside the chat, or press Esc, to close it and go back to the home']],
     [252, ['The chat opens inside your design now, as a panel in its own style. No more switching to another screen. Press × to go back to the home']],
     [251, ['In every design except the Command centre, the chat is a clean column in the design\'s own style, without the cockpit side panels', 'Typing "hwy" or "hii" now means hello']],
     [250, ['Answers with photos or a table open the chat by themselves, and every answer has an "Open the chat" link', 'Look is simpler: the Background and Motion choices are gone. Each design has its own look, and Sagi moves less when Windows animation effects are off']],
