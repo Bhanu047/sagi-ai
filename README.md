@@ -10,6 +10,8 @@ A free, private AI assistant that runs on your own Windows PC, Mac or Linux comp
 
 ![Look: pick one of 11 living cores](docs/look.png)
 
+![Nine home designs to choose from in Look](docs/designs.jpg)
+
 *The answers in these pictures are sample text.*
 
 ## What Sagi can do
@@ -22,7 +24,7 @@ A free, private AI assistant that runs on your own Windows PC, Mac or Linux comp
   - Change the volume of one program: "Turn Spotify down", "Mute Chrome"
   - Windows by name: "Maximize Chrome", "Put Word on the left", "Move Chrome to the other screen"
   - Sagi never presses keys, clicks or closes anything in a terminal or a password manager
-- A home that shows your day: this computer on the left, Sagi's living core in the middle, what waits for your Yes and what is coming up on the right
+- Pick your home design in Look: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table or Timeline. Each one shows your real day, this computer and Sagi's AI, and you can type or talk right there
 - Pick one of 11 living cores in Look, Night or Day, and four colors
 - "Undo that" takes back a file Sagi moved, renamed or made, or a reminder she set
 - Lock Sagi with a PIN
