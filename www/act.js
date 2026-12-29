@@ -130,8 +130,8 @@ const Act = (() => {
       }
     },
     sagi_app: {
-      about: "Open a part of the Sagi app itself, or change how Sagi looks. The owner may call these parts tabs, apps, panels or pages: chats, to-do (reminders), email, calendar, files (files and apps), daily (daily jobs), meeting (meeting notes), writing (writing helper), jobs (job helper), phone (connect the Sagi phone app by scanning a code), look (home design, background, motion), settings. Also use it to change the home design (centre, orbit, bento, hud, spatial, daylight, terminal, holo, timeline), the background (soft, stars, plain) or the motion (full, calm, still).",
-      args: { part: str('chats, todo, email, calendar, files, daily, meeting, writing, jobs, phone, look or settings'), design: str('centre, orbit, bento, hud, spatial, daylight, terminal, holo or timeline'), background: str('soft, stars or plain'), motion: str('full, calm or still') },
+      about: "Open a part of the Sagi app itself, or change how Sagi looks. The owner may call these parts tabs, apps, panels or pages: chats, to-do (reminders), email, calendar, files (files and apps), daily (daily jobs), meeting (meeting notes), writing (writing helper), jobs (job helper), phone (connect the Sagi phone app by scanning a code), look (home design), settings. Also use it to change the home design (centre, orbit, bento, hud, spatial, daylight, terminal, holo, timeline).",
+      args: { part: str('chats, todo, email, calendar, files, daily, meeting, writing, jobs, phone, look or settings'), design: str('centre, orbit, bento, hud, spatial, daylight, terminal, holo or timeline') },
       async plan(a) { const r = SagiApp.act(a); return { quiet: true, safe: true, ask: 'Change Sagi?', rows: [['Change', r]], yes: 'Yes', doing: r, done: r, run: async () => SagiApp.run(a) }; }
     },
     open_app: {

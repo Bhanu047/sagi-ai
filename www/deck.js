@@ -220,7 +220,7 @@ const Deck = (() => {
 
   // ---- the Look: light, color, background, motion, panels. Saved in the settings.
   const LOOK = { core: 'pulse', tint: 'gold', sky: 'soft', motion: 'full', big: false, off: [], home: 'centre' };
-  const look = () => ({ ...LOOK, ...(set.look || {}) });
+  const look = () => ({ ...LOOK, ...(set.look || {}), sky: 'soft', motion: 'full' }); // Background and Motion choices were removed: each design has its own look, and Windows' own animation setting is followed.
   function apply() {
     const L = look(), r = document.documentElement; r.dataset.tint = L.tint; r.dataset.sky = L.sky; r.dataset.motion = L.motion; L.big ? r.dataset.big = 1 : delete r.dataset.big;
     for (const p of ['pnToday', 'pnYes', 'pnAct', 'pnMail']) $(p).hidden = L.off.includes(p);
