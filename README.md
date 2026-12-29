@@ -129,7 +129,7 @@ The phone page is off until you turn it on. Use the home code only on Wi-Fi that
 
 ### An old phone as a control deck (test version)
 
-![Sagi on an old phone beside the computer: a face when you leave it alone, keys when you touch it](docs/deck-looks.webp)
+![Six faces of Sagi on an old phone, at rest and with their keys](docs/deck-looks.webp)
 
 Left alone it is a face, touched it is a deck of keys: your apps, shortcuts for the program in front, meetings, sound and focus. For a work laptop where nothing may be installed, the phone becomes an ordinary Bluetooth keyboard and mouse. How it works: [Android](https://github.com/Bhanu047/sagi-ai/blob/android/docs/android.md).
 
