@@ -4,7 +4,7 @@
 // a design only shows them differently. Every number comes from this computer (Deck.data); nothing is made up.
 // Nothing may cover anything else, at any window size: Orbit puts its cards on a ring that grows and shrinks with the room.
 const Homes = (() => {
-  const LIST = { centre: 'Command centre', orbit: 'Orbit', bento: 'Bento', hud: 'HUD', spatial: 'Spatial' };
+  const LIST = { centre: 'Command centre', orbit: 'Orbit', bento: 'Bento', hud: 'HUD', spatial: 'Spatial', daylight: 'Daylight', terminal: 'Terminal', holo: 'Holo Table', timeline: 'Timeline' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const IC = n => '<svg class="ic"><use href="#hi-' + n + '"/></svg>';
   const TOOLS = { Chats: 'menu', 'To-do': 'openTodo', Email: 'openMail', Calendar: 'openCal', Files: 'openPc', 'Meeting notes': 'openMeet', Look: 'openLook', Settings: 'openMem' };
@@ -61,6 +61,48 @@ const Homes = (() => {
     <div class="win orn rise" style="--d:4">${tool('Chats', 'chat')}${tool('To-do', 'check')}<button type="button" class="mic" aria-label="Talk">${IC('mic')}</button>${tool('Email', 'mail')}${tool('Files', 'folder')}${ALL}</div>
   </div>
 </section>
+<section class="view" id="h-daylight">
+  <div class="d-sun"></div>
+  <div class="d-grid">
+    <header class="d-top rise" style="--d:0"><b class="clk1"></b><span class="dte"></span><span class="town"></span></header>
+    <aside class="d-day rise" style="--d:2"><h3>Today</h3><ol class="dAg"></ol></aside>
+    <div class="d-mid"><div class="d-core" data-core></div><h1 class="hello rise" style="--d:1"></h1><div class="sub rise" style="--d:3"></div><span class="cue">Ready</span></div>
+    <aside class="d-side rise" style="--d:4"><div class="d-card dYes"></div><div class="d-card dMail"></div><div class="d-card dPc"></div><div class="d-card dAi"></div></aside>
+    <form class="d-say rise" style="--d:5"><input class="ph" aria-label="Message Sagi" autocomplete="off"><button type="button" class="mic" aria-label="Talk">${IC('mic')}</button></form>
+    <nav class="d-tools rise" style="--d:6">${tool('Chats', 'chat')}${tool('To-do', 'check')}${tool('Email', 'mail')}${tool('Calendar', 'cal')}${tool('Files', 'folder')}${tool('Look', 'eye')}${tool('Settings', 'set')}${ALL}</nav>
+  </div>
+</section>
+<section class="view" id="h-terminal">
+  <div class="t-scan"></div>
+  <div class="tm-grid">
+    <div class="tm-bar rise" style="--d:0"><span>SAGI OS</span><span class="tmHost"></span><span class="tmUp"></span><b class="clkS"></b></div>
+    <pre class="tm-pane tm-agenda rise" style="--d:1"></pre>
+    <div class="tm-core"><div class="tm-box" data-core></div><div class="cue">Ready</div><div class="sub"></div></div>
+    <pre class="tm-pane tm-sys rise" style="--d:2"></pre>
+    <pre class="tm-pane tm-log rise" style="--d:3"></pre>
+    <form class="tm-say rise" style="--d:4"><label class="tmPs"></label><input class="ph" aria-label="Message Sagi" autocomplete="off" spellcheck="false"><button type="button" class="mic tmMic" aria-label="Talk">TALK</button></form>
+    <nav class="tm-keys rise" style="--d:5"><button data-tip="Chats" data-hgo="menu">F1 chats</button><button data-tip="To-do" data-hgo="openTodo">F2 to-do</button><button data-tip="Email" data-hgo="openMail">F3 mail</button><button data-tip="Files" data-hgo="openPc">F4 files</button><button data-tip="Look" data-hgo="openLook">F5 look</button><button data-tip="Settings" data-hgo="openMem">F6 setup</button><button data-tip="All tools" data-hgo="all">F7 all</button></nav>
+  </div>
+</section>
+<section class="view" id="h-holo">
+  <div class="hl-floor"><i></i></div>
+  <div class="hl-grid">
+    <header class="hl-top rise" style="--d:0"><b class="clk"></b><span class="dte"></span><nav class="hl-tools">${tool('Chats', 'chat')}${tool('To-do', 'check')}${tool('Email', 'mail')}${tool('Calendar', 'cal')}${tool('Files', 'folder')}${tool('Look', 'eye')}${tool('Settings', 'set')}${ALL}</nav></header>
+    <div class="hl-stage"><div class="hl-core" data-core></div><div class="hl-beam"></div><div class="hl-shadow"></div></div>
+    <div class="hl-words rise" style="--d:2"><span class="cue">Ready</span><div class="sub"></div></div>
+    <div class="hl-cards"></div>
+    <form class="hl-say rise" style="--d:7"><input class="ph" aria-label="Message Sagi" autocomplete="off"><button type="button" class="mic" aria-label="Talk">${IC('mic')}</button></form>
+  </div>
+</section>
+<section class="view" id="h-timeline">
+  <div class="tl-grid">
+    <header class="tl-top rise" style="--d:0"><div><h1 class="hello"></h1><div class="sub"></div></div><div class="tl-clock"><b class="clk"></b><span class="dte"></span></div></header>
+    <div class="tl-core" data-core></div>
+    <div class="tl-side rise" style="--d:3"><span class="cue">Ready</span><div class="tl-facts"></div></div>
+    <div class="tl-river rise" style="--d:2"><div class="tl-track"><i class="tl-flow"></i></div><div class="tl-ticks"></div><div class="tl-now"><span>NOW</span></div><div class="tl-items"></div><div class="tl-more"></div></div>
+    <form class="tl-say rise" style="--d:4"><input class="ph" aria-label="Message Sagi" autocomplete="off"><div class="tl-tools">${tool('Chats', 'chat')}${tool('To-do', 'check')}${tool('Email', 'mail')}${tool('Calendar', 'cal')}${tool('Look', 'eye')}${ALL}</div><button type="button" class="mic" aria-label="Talk">${IC('mic')}</button></form>
+  </div>
+</section>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="hi-chat" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 015.5 4h13A1.5 1.5 0 0120 5.5v9a1.5 1.5 0 01-1.5 1.5H9l-5 4z"/></symbol>
   <symbol id="hi-check" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></symbol>
@@ -88,7 +130,7 @@ const Homes = (() => {
   const set1 = (sel, v, html) => qa(sel).forEach(e => { if (html) { if (e.innerHTML !== v) e.innerHTML = v; } else if (e.textContent !== v) e.textContent = v; });
 
   // ---- the core sits inside the space its design gives it. Its picture comes from the one renderer in deck.js.
-  const FILL = { orbit: 1, bento: .98, hud: .62, spatial: .98 };
+  const FILL = { orbit: 1, bento: .98, hud: .62, spatial: .98, daylight: .96, terminal: .92, holo: .9, timeline: .96 };
   function place() {
     if (!root || root.hidden) return; if (view === 'orbit') fit();
     const host = sec()?.querySelector('[data-core]'); if (!host) return; const b = host.getBoundingClientRect(), cv = q('.hcore'), spill = q('.hspill');
@@ -96,6 +138,7 @@ const Homes = (() => {
     Object.assign(cv.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' });
     const sp = s * 1.8; Object.assign(spill.style, { left: x + s / 2 - sp / 2 + 'px', top: y + s / 2 - sp / 2 + 'px', width: sp + 'px', height: sp + 'px' });
     if (view === 'orbit') ring();
+    if (view === 'timeline' && last) river(last);
   }
 
   // ---- Orbit: the cards travel on a real ring around the core, each joined to it by a line
@@ -173,6 +216,18 @@ const Homes = (() => {
     h += `</g><circle r="420" fill="none" stroke="#4fd8e0" stroke-opacity=".1"/><path d="${arc(396, 148 * D, 212 * D)}" stroke="#ffffff10" stroke-width="18" fill="none" stroke-linecap="round"/><path d="${arc(396, -32 * D, 32 * D)}" stroke="#ffffff10" stroke-width="18" fill="none" stroke-linecap="round"/><path d="${arc(356, -122 * D, -58 * D)}" stroke="#f2c14e" stroke-opacity=".5" stroke-width="1.5" fill="none"/><path d="${arc(356, 58 * D, 122 * D)}" stroke="#4fd8e0" stroke-opacity=".5" stroke-width="1.5" fill="none"/>`;
     q('.h-ring svg').innerHTML = '<defs><filter id="hGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="hGa" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffdf8a"/><stop offset="1" stop-color="#f2c14e"/></linearGradient><linearGradient id="hGb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff3f7"/><stop offset="1" stop-color="#4fd8e0"/></linearGradient></defs>' + h + '<g class="hudLive"></g>';
   }
+  // Timeline: the day as a river, from 2 hours ago to midnight. Items find a lane where nothing else is.
+  function river(d) {
+    const box = q('.tl-items'), wrap = q('.tl-river'); if (!box || !wrap.clientWidth) return; const now = Date.now(), t0 = now - 2 * 36e5, t1 = Math.max(new Date().setHours(24, 0, 0, 0), now + 4 * 36e5), W = wrap.clientWidth, X = t => (t - t0) / (t1 - t0) * W;
+    const ticks = []; for (let h = new Date(t0).setMinutes(0, 0, 0) + 36e5; h < t1; h += 36e5) ticks.push(`<i style="left:${X(h).toFixed(1)}px"><span>${new Date(h).toLocaleTimeString('en-US', { hour: 'numeric' }).replace(' ', '').toLowerCase()}</span></i>`);
+    set1('.tl-ticks', ticks.join(''), true); q('.tl-now').style.left = X(now).toFixed(1) + 'px'; q('.tl-flow').style.width = X(now).toFixed(1) + 'px';
+    const items = [...d.done.filter(x => x.t >= t0).map(x => ({ at: x.t, title: x.line, past: 1 })), ...d.next.filter(x => x.at < t1)].sort((a, b) => a.at - b.at);
+    const html = items.map(x => `<div class="tl-it${x.past ? ' past' : ''}"><time>${esc(hm(new Date(x.at)))}</time><b>${esc(x.title)}</b></div>`).join('');
+    if (box.dataset.h !== html + W) { box.dataset.h = html + W; box.innerHTML = html; }
+    const lanes = [], max = innerHeight < 700 ? 2 : 3; let hid = 0;
+    [...box.children].forEach((e, i) => { const w = e.offsetWidth, x = Math.min(W - w, Math.max(0, X(items[i].at) - 9)); let l = lanes.findIndex(r => r + 12 <= x); if (l < 0 && lanes.length < max) { lanes.push(-1e9); l = lanes.length - 1; } if (l < 0) { e.hidden = true; hid++; return; } e.hidden = false; lanes[l] = x + w; e.style.left = x.toFixed(1) + 'px'; e.style.top = (l * 54) + 'px'; });
+    box.style.height = Math.max(1, lanes.length) * 54 + 'px'; set1('.tl-more', hid ? '+' + hid + ' more · say "What is on today?"' : '');
+  }
   function render(d) {
     const g = Math.min(1, grow), cpu = d.sys?.cpu >= 0 ? d.sys.cpu : null, mem = d.sys?.memAll > 0 ? d.sys.mem / d.sys.memAll : null, dsk = d.disk?.all ? 1 - d.disk.free / d.disk.all : null;
     const n = d.next[0], aiTxt = d.ai?.on ? 'Ready' : d.ai ? 'Off' : 'Checking';
@@ -205,6 +260,28 @@ const Homes = (() => {
       set1('.sDone', d.done.length ? d.done.slice(0, 3).map(x => `<div><span>${esc(x.line)}</span><small>${esc(hm(new Date(x.t)).replace(/ [AP]M/, ''))}</small></div>`).join('') : '<div><span>Nothing yet today</span></div>', true);
       set1('.hello', hello());
     }
+    const at2 = x => hm(new Date(x.at)).replace(/ [AP]M/, ''), ago = x => hm(new Date(x.t)).replace(/ [AP]M/, '');
+    if (view === 'daylight') {
+      set1('.hello', hello()); set1('.dAg', d.next.length ? d.next.slice(0, 6).map((x, i) => `<li class="${i ? '' : 'nx'}"><time>${esc(hm(new Date(x.at)))}</time><b>${esc(x.title)}</b><span>${i ? esc(x.sub) : 'in ' + esc(inMin(x.at)) + ' · ' + esc(x.sub)}</span></li>`).join('') : `<li class="nx"><b>Nothing else today</b><span>${d.open ? d.open + ' on your list' : 'Say "Remind me at 5 to call Mom"'}</span></li>`, true);
+      const card = (k, t, v, n) => `<small>${k}</small><b>${esc(t)}</b><span>${esc(v)}</span>` + (n == null ? '' : `<i style="--w:${(Math.max(0, Math.min(1, n)) * 100 * g).toFixed(0)}%"></i>`);
+      set1('.dYes', card('Waiting for you', d.yes ? d.yes + ' waiting' : 'All clear', d.yes ? 'Sagi waits for your Yes.' : 'Nothing is waiting.'), true);
+      const un = d.mail.items.filter(e => !e.seen).length; set1('.dMail', card('Inbox', d.mail.accounts ? un ? un + ' new' : 'Up to date' : 'Not connected', d.mail.items[0] ? (d.mail.items[0].who || '') + ': ' + (d.mail.items[0].subject || '') : d.mail.accounts ? 'Say "Check my email".' : 'Press Email to add yours.'), true);
+      set1('.dPc', card('This computer', cpu != null ? 'CPU ' + cpu + '%' : '…', d.disk?.all ? gbs(d.disk.free) + ' GB free' + (mem != null ? ' · memory ' + Math.round(mem * 100) + '%' : '') : '', cpu != null ? cpu / 100 : null), true);
+      set1('.dAi', card('Local AI', aiTxt, d.ai?.on ? [d.ai.name, d.ai.size].filter(Boolean).join(' · ') + ' · private' : 'Open Ollama to start it.'), true);
+    }
+    if (view === 'terminal') {
+      const bar = (v, n = 18) => v == null ? '[' + '?'.repeat(n) + ']' : '[' + '#'.repeat(Math.round(v * n * g)) + '.'.repeat(n - Math.round(v * n * g)) + ']';
+      set1('.tmHost', (set.name || 'owner').toLowerCase().replace(/\W+/g, '') + '@sagi · ' + (d.os || 'pc').toLowerCase()); set1('.tmUp', d.sys?.up > 0 ? 'up ' + Math.floor(d.sys.up / 3600) + 'h ' + Math.floor(d.sys.up % 3600 / 60) + 'm' : '');
+      set1('.tmPs', esc((set.name || 'you').toLowerCase().replace(/\W+/g, '')) + '@sagi:~$', true);
+      set1('.tm-agenda', '<b>$ sagi today</b>\n' + (d.next.length ? d.next.slice(0, 6).map(x => esc(at2(x).padStart(5)) + '  ' + esc(x.title)).join('\n') : '  nothing else today') + '\n\n<b>$ sagi list</b>\n  ' + d.open + (d.open === 1 ? ' item' : ' items') + ' on your list\n\n<b>$ sagi waiting</b>\n  ' + (d.yes ? d.yes + ' waiting for your yes' : 'all clear'), true);
+      set1('.tm-sys', '<b>$ sagi status</b>\ncpu   ' + bar(cpu != null ? cpu / 100 : null) + ' ' + (cpu != null ? String(cpu).padStart(3) + '%' : '') + '\nmem   ' + bar(mem) + ' ' + (mem != null ? String(Math.round(mem * 100)).padStart(3) + '%' : '') + '\ndisk  ' + bar(dsk) + ' ' + (d.disk?.all ? gbs(d.disk.free) + 'G free' : '') + '\n\n<b>$ sagi ai</b>\n  ' + (d.ai?.on ? 'ready · ' + esc([d.ai.name, d.ai.size].filter(Boolean).join(' ')) + '\n  online ai: off\n  your data: this pc' : d.ai ? 'off · open ollama' : 'checking'), true);
+      set1('.tm-log', '<b>$ tail sagi.log</b>\n' + (Deck.log.slice(0, 5).reverse().map(x => esc(new Date(x.t).toTimeString().slice(0, 5)) + '  ' + esc(x.line)).join('\n') || '  nothing yet'), true);
+    }
+    if (view === 'holo') {
+      const L = [[d.next[0] ? d.next[0].title : 'Nothing else today', d.next[0] ? 'in ' + inMin(d.next[0].at) : d.open + ' on your list', '#f2c14e', 'openTodo'], [d.yes ? d.yes + ' waiting' : 'All clear', 'Waiting for your Yes', '#ff8a5c', 'menu'], [d.mail.accounts ? (d.mail.items.filter(e => !e.seen).length || 'No') + ' new' : 'No email', 'Inbox', '#4fd8e0', 'openMail'], [cpu != null ? cpu + '%' : '…', 'Processor' + (d.disk?.all ? ' · ' + gbs(d.disk.free) + ' GB free' : ''), '#5be39a', 'openPc'], [aiTxt, 'Local AI' + (d.ai?.size ? ' · ' + d.ai.size : ''), '#a98bff', 'openMem']];
+      set1('.hl-cards', L.map((x, i) => `<button type="button" class="hl-card rise" style="--d:${i + 3};--k:${x[2]}" data-hgo="${x[3]}"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></button>`).join(''), true);
+    }
+    if (view === 'timeline') { set1('.hello', hello()); river(d); set1('.tl-facts', `<div><b>${d.yes || 'All'}</b><span>${d.yes ? 'waiting for you' : 'clear'}</span></div><div><b>${d.done.length}</b><span>done today</span></div><div><b>${cpu ?? '–'}${cpu != null ? '%' : ''}</b><span>processor</span></div><div><b>${aiTxt}</b><span>local AI</span></div>`, true); }
     if (view === 'orbit' && sats(d)) requestAnimationFrame(place);
   }
   function hello() { const h = new Date().getHours(); return (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (set.name ? ', ' + set.name : ''); }
@@ -218,7 +295,7 @@ const Homes = (() => {
     const els = sec() ? [...sec().querySelectorAll('.sub')] : [];
     if (quiet) return els.forEach(e => { e.innerHTML = '<span style="color:#c9d3ea">' + esc(summary(d)) + '</span>'; });
     if (st === 'think') return els.forEach(e => { e.innerHTML = '<span class="who">Sagi</span><span class="dots"><i></i><i></i><i></i></span>'; });
-    const line = st === 'rest' ? hello() + '. ' + summary(d) : st === 'listen' ? 'I am listening.' : 'Speaking…';
+    const own = !!sec()?.querySelector('.hello'), line = st === 'rest' ? (own ? summary(d) : hello() + '. ' + summary(d)) : st === 'listen' ? 'I am listening.' : 'Speaking…';
     if (st === 'rest') return els.forEach(e => { e.innerHTML = '<span>' + esc(line) + '</span>'; });
     els.forEach(e => { e.innerHTML = '<span class="who">' + (st === 'listen' ? 'You' : 'Sagi') + '</span>'; }); const w = line.split(' '); let i = 0;
     subT = setInterval(() => { if (i >= w.length) return clearInterval(subT); els.forEach(e => e.insertAdjacentHTML('beforeend', '<span class="w">' + esc(w[i]) + ' </span>')); i++; }, 240);
@@ -283,6 +360,6 @@ const Homes = (() => {
     setInterval(clock, 1000); setInterval(() => { hint = (hint + 1) % HINTS.length; qa('input.ph').forEach(i => { i.placeholder = HINTS[hint]; }); }, 4200); qa('input.ph').forEach(i => { i.placeholder = HINTS[0]; });
     requestAnimationFrame(frame); draw();
   }
-  return { begin, draw, LIST, get view() { return view; }, phase: p => { if (O.spin) O.ph = p; move(performance.now()); return { ok: O.ok, spin: O.spin, W: O.W, H: O.H, rx: O.rx, ry: O.ry, r: O.r, sz: O.sz }; } };
+  return { begin, draw, LIST, get ink() { return !!root && !root.hidden && view === 'daylight'; }, get view() { return view; }, phase: p => { if (O.spin) O.ph = p; move(performance.now()); return { ok: O.ok, spin: O.spin, W: O.W, H: O.H, rx: O.rx, ry: O.ry, r: O.r, sz: O.sz }; } };
 })();
 Homes.begin();

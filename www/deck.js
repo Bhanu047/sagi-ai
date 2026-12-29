@@ -21,7 +21,7 @@ const Deck = (() => {
     const L = look(), still = L.motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches, s = document.body.dataset.s || 'idle';
     const lv = +getComputedStyle(document.body).getPropertyValue('--lv') || 0, v = s === 'speak' ? .45 + .5 * Math.abs(Math.sin(now / 110)) : s === 'listen' ? lv : 0;
     const t = TINTS[L.tint] || TINTS.gold;
-    const day = document.documentElement.dataset.theme === 'light';
+    const day = document.documentElement.dataset.theme === 'light' || typeof Homes !== 'undefined' && Homes.ink; // Daylight: the core in ink
     GL.tint(...t, day); GL.use(L.core); GL.state(STATE[s] || 'rest'); GL.voice(v);
     const cvs = [...document.querySelectorAll('.core>canvas')].filter(cv => cv.clientWidth && (cv.offsetParent || cv.closest('dialog[open]')));
     const small = now - lastSmall >= 66;
