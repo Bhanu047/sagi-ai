@@ -32,4 +32,4 @@ video{width:100%;border-radius:20px;background:#000;max-height:60vh;object-fit:c
 #tState{color:#ecc96a;margin:0 0 6px;font-size:18px}#tMe{color:#c5c8e6;margin:0;max-height:78px;overflow:hidden}#tSay{flex:1;overflow-y:auto;font:25px/1.4 var(--display);width:100%;padding:12px 0;white-space:pre-wrap}#talk small{color:#b2b5da;margin-top:12px;font-size:15px}
 .two{display:flex;gap:12px;width:100%}.two button{flex:1;border:1px solid #8d92cf;border-radius:28px;min-height:54px;font-weight:600}.two .gold{border:0}
 #ask{position:fixed;inset:0;background:#0c0e2299;z-index:5;display:grid;place-items:center;padding:24px}#ask>div{background:var(--card);border-radius:26px;padding:22px;width:100%;max-width:420px}#aQ{font:400 24px var(--display)}#aRows{white-space:pre-wrap;color:var(--mute);max-height:40vh;overflow:auto}#ask #aNo{border-color:var(--line)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){:root:not(.moves) *{animation:none!important;transition:none!important}}

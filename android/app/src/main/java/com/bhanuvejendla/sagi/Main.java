@@ -61,7 +61,7 @@ public final class Main extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile Hands hands;
     private final ExecutorService net = Executors.newCachedThreadPool();
-    private WebView web; private SpeechRecognizer ear; private TextToSpeech mouth; private boolean mouthOk, up; private int hearing, saying; private PermissionRequest camera; private Runnable afterAsk;
+    private WebView web; private SpeechRecognizer ear, guard; private boolean guards; private int guardBad; private TextToSpeech mouth; private boolean mouthOk, up; private int hearing, saying; private PermissionRequest camera; private Runnable afterAsk;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -87,7 +87,7 @@ public final class Main extends Activity {
     private void edges() {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         web.setOnApplyWindowInsetsListener((v, i) -> {
-            if (Build.VERSION.SDK_INT >= 30) { Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()), k = i.getInsets(WindowInsets.Type.ime()); float d = getResources().getDisplayMetrics().density; js("document.body.style.padding='" + s.top / d + "px " + s.right / d + "px " + Math.max(s.bottom, k.bottom) / d + "px " + s.left / d + "px';document.documentElement.style.setProperty('--top','" + s.top / d + "px');document.documentElement.style.setProperty('--end','" + Math.max(s.bottom, k.bottom) / d + "px')"); }
+            if (Build.VERSION.SDK_INT >= 30) { Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()), k = i.getInsets(WindowInsets.Type.ime()); float d = getResources().getDisplayMetrics().density; js("document.body.style.padding='" + s.top / d + "px " + s.right / d + "px " + Math.max(s.bottom, k.bottom) / d + "px " + s.left / d + "px';document.documentElement.style.setProperty('--top','" + s.top / d + "px');document.documentElement.style.setProperty('--end','" + Math.max(s.bottom, k.bottom) / d + "px');window.kbd&&kbd(" + k.bottom / d + ")"); }
             return i;
         });
     }
@@ -109,7 +109,7 @@ public final class Main extends Activity {
     @Override protected void onResume() { super.onResume(); if (up) nat("wake", 0, start()); }
     private String start() { boolean t = getIntent() != null && "com.bhanuvejendla.sagi.TALK".equals(getIntent().getAction()); if (t) setIntent(new Intent(Intent.ACTION_MAIN)); return t ? "talk" : ""; }
     @Override public void onBackPressed() { nat("back", 0, ""); }
-    @Override protected void onStop() { super.onStop(); if (ear != null) ear.cancel(); if (hearing != 0) { int k = hearing; hearing = 0; nat("ok", k, ""); } }
+    @Override protected void onStop() { super.onStop(); unguard(); if (ear != null) ear.cancel(); if (hearing != 0) { int k = hearing; hearing = 0; nat("ok", k, ""); } }
     // Bluetooth was off and is on now, or a computer may find this phone.
     @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 9 && hands != null) { if (hands.on()) hands.adapter().setName("Sagi"); hands.start(""); if (r == RESULT_CANCELED) nat("hands", 0, "{\"s\":\"shy\"}"); } }
     @Override protected void onDestroy() { if (hands != null) hands.close(); if (ear != null) ear.destroy(); mouth.shutdown(); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
@@ -183,6 +183,7 @@ public final class Main extends Activity {
         @JavascriptInterface public String qr(String gray, int w, int h) { try { byte[] y = android.util.Base64.decode(gray, 0); Map<DecodeHintType, Object> k = new HashMap<>(); k.put(DecodeHintType.TRY_HARDER, true); k.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE)); return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(y, w, h, 0, 0, w, h, false))), k).getText(); } catch (Exception e) { return ""; } }
 
         @JavascriptInterface public void listen(int id, String lang, int quiet, boolean longer) { ui.post(() -> need(Manifest.permission.RECORD_AUDIO, () -> hear(id, lang, quiet))); }
+        @JavascriptInterface public void guard(boolean on, boolean cloud) { ui.post(() -> { if (!on) { unguard(); return; } if (guards) return; need(Manifest.permission.RECORD_AUDIO, () -> { if (!has(Manifest.permission.RECORD_AUDIO)) { nat("guard", 0, "mic"); return; } guards = true; guardBad = 0; watch(cloud); }); }); }
         @JavascriptInterface public void unlisten() { ui.post(() -> { if (hearing != 0 && ear != null) ear.stopListening(); }); }
 
         @JavascriptInterface public String voices() { JSONArray l = new JSONArray(); try { List<Voice> v = new ArrayList<>(mouth.getVoices()); v.removeIf(x -> !"en".equals(x.getLocale().getLanguage()) || x.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)); v.sort((a, b) -> b.getQuality() != a.getQuality() ? b.getQuality() - a.getQuality() : a.getName().compareTo(b.getName())); int n = 0; for (Voice x : v) if (n < 24) l.put(new JSONObject().put("id", x.getName()).put("name", x.getLocale().getDisplayCountry(Locale.US) + " " + ++n + (x.isNetworkConnectionRequired() ? " (online)" : ""))); } catch (Exception ignored) { } return l.toString(); }
@@ -190,11 +191,35 @@ public final class Main extends Activity {
         @JavascriptInterface public void hush() { ui.post(() -> { int k = saying; saying = 0; mouth.stop(); if (k != 0) nat("ok", k, ""); }); }
     }
 
+    // ---- waiting for "Hey Sagi". It hears on this phone. Only when the owner agrees does it use the online ear of the phone.
+    private void unguard() { guards = false; if (guard != null) { try { guard.destroy(); } catch (Exception ignored) { } guard = null; } }
+    private void watch(boolean cloud) {
+        if (!guards) return; boolean here = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
+        if (!here && !cloud) { guards = false; nat("guard", 0, SpeechRecognizer.isRecognitionAvailable(this) ? "cloud" : "none"); return; }
+        if (guard == null) guard = here && !cloud ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this); SpeechRecognizer me = guard;
+        Intent how = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        if (Build.VERSION.SDK_INT >= 33) how.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new ArrayList<>(java.util.Arrays.asList("Hey Sagi", "Sagi")));
+        me.setRecognitionListener(new RecognitionListener() {
+            private void tell(String ev, Bundle b) { ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (guard == me && l != null && !l.isEmpty()) nat(ev, 0, new JSONArray(l).toString()); }
+            private void again(int ms) { ui.postDelayed(() -> { if (guards && guard == me) watch(cloud); }, ms); }
+            @Override public void onReadyForSpeech(Bundle b) { if (guard == me) { guardBad = 0; nat("guard", 0, "on"); } } @Override public void onBeginningOfSpeech() { } @Override public void onBufferReceived(byte[] b) { } @Override public void onEndOfSpeech() { } @Override public void onEvent(int t, Bundle b) { } @Override public void onRmsChanged(float v) { }
+            @Override public void onPartialResults(Bundle b) { tell("near", b); }
+            @Override public void onResults(Bundle b) { tell("nearEnd", b); again(120); }
+            @Override public void onError(int e) {
+                if (guard != me || !guards) return; if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { again(120); return; }
+                if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { unguard(); nat("guard", 0, "mic"); return; }
+                if (e == 12 || e == 13) { if (e == 13 && Build.VERSION.SDK_INT >= 33) try { me.triggerModelDownload(how); } catch (Exception ignored) { } unguard(); nat("guard", 0, "lang"); return; }
+                if (++guardBad > 8) { unguard(); nat("guard", 0, "bad " + e); return; } try { me.destroy(); } catch (Exception ignored) { } guard = null; ui.postDelayed(() -> { if (guards && guard == null) watch(cloud); }, 700L * guardBad);
+            }
+        });
+        try { me.startListening(how); } catch (Exception e) { unguard(); nat("guard", 0, "bad"); }
+    }
+
     // ---- listening and speaking, with what Android already has
     private void hear(int id, String lang, int quiet) {
         if (!has(Manifest.permission.RECORD_AUDIO)) { nat("no", id, "Please allow the microphone for Sagi in the phone settings."); return; }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { nat("no", id, "This phone cannot turn speech into words. Please install the Google app."); return; }
-        if (hearing != 0) { int k = hearing; hearing = 0; nat("ok", k, ""); }
+        unguard(); if (hearing != 0) { int k = hearing; hearing = 0; nat("ok", k, ""); }
         if (ear != null) ear.destroy(); ear = SpeechRecognizer.createSpeechRecognizer(this); hearing = id; String[] got = {""};
         ear.setRecognitionListener(new RecognitionListener() {
             private String best(Bundle b) { ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); return l == null || l.isEmpty() ? "" : l.get(0); }
