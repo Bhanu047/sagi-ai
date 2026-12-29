@@ -24,7 +24,8 @@ A free, private AI assistant that runs on your own Windows PC, Mac or Linux comp
   - Change the volume of one program: "Turn Spotify down", "Mute Chrome"
   - Windows by name: "Maximize Chrome", "Put Word on the left", "Move Chrome to the other screen"
   - Sagi never presses keys, clicks or closes anything in a terminal or a password manager
-- Pick your home design in Look: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table or Timeline. Each one shows your real day, this computer and Sagi's AI, and you can type or talk right there
+- Pick your home design in Look: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table or Timeline. Each one shows your real day, this computer and Sagi's AI, and you can type or talk right there. Talk, the chat screen and the All tools panel take the look of the design you pick
+- Ask Sagi about her own app: "open Look", "open Phone" or "change the design to Terminal"
 - Pick one of 11 living cores in Look, Night or Day, and four colors
 - "Undo that" takes back a file Sagi moved, renamed or made, or a reminder she set
 - Lock Sagi with a PIN
