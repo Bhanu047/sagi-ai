@@ -128,3 +128,6 @@ header b,.hi h2,.top h1,#aQ,.none b{font-weight:600!important}[data-theme=dark] 
 #dAsk .four4{grid-template-columns:repeat(4,1fr)}#dAsk .four4 button{min-height:44px;font-size:16px}#dAsk .cap{font-size:15px;font-weight:400}
 @media(orientation:portrait) and (max-height:740px){#panel>.scene .sun{bottom:18%;width:46px;height:46px}}
 #dAsk .all2{flex:0 1 auto;max-height:46vh;overflow-y:auto;scrollbar-width:none}@media(orientation:landscape){#dAsk .all2{max-height:40vh}}
+/* At rest the sun keeps clear of the clock and the words. */
+@media(orientation:landscape){#dIdle .sun{left:calc(50% + var(--sx,50%)*.5)}}@media(orientation:portrait){#dIdle .sun{top:calc(33% + var(--sy,20%)*.45)}}
+#talk #orb>.art .live{-webkit-mask:linear-gradient(#0000,#000 14%,#000 84%,#0000),linear-gradient(90deg,#0000,#000 12%,#000 88%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(#0000,#000 14%,#000 84%,#0000) intersect,linear-gradient(90deg,#0000,#000 12%,#000 88%,#0000)}
