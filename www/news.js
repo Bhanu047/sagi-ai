@@ -2,6 +2,7 @@
 // The welcome on the first day, and what is new after an update. Newest version first. Short, simple sentences.
 const News = (() => {
   const LIST = [
+    [252, ['The chat opens inside your design now, as a panel in its own style. No more switching to another screen. Press × to go back to the home']],
     [251, ['In every design except the Command centre, the chat is a clean column in the design\'s own style, without the cockpit side panels', 'Typing "hwy" or "hii" now means hello']],
     [250, ['Answers with photos or a table open the chat by themselves, and every answer has an "Open the chat" link', 'Look is simpler: the Background and Motion choices are gone. Each design has its own look, and Sagi moves less when Windows animation effects are off']],
     [249, ['A new Command centre: numbered panels wired to Sagi\'s core, with a dock of round buttons', 'Every design now has its own All tools panel, and the chat screen takes your design\'s colours', 'Background and Motion in Look now work in every design. "Still" no longer hides the buttons', 'A new start-up screen, and Sagi\'s logo next to her answers', 'Terminal fixes: real F keys, the right greeting, uptime in days', 'Sagi knows her own app now: say "open Look", "open Phone" or "change the design to Terminal", or ask what she has']],

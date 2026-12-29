@@ -12,7 +12,7 @@ const Homes = (() => {
   const ALL = tool('All tools', 'grid');
   const HINTS = ['Say "Hey Sagi", or type here…', '"What is on my calendar tomorrow?"', '"Remind me to call Priya at 9"', '"Read my new email"', '"Put Chrome on the left"', '"Close everything except Chrome"'];
   const HTML = `
-<div class="hsky" aria-hidden="true"></div><div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
+<div class="hsky" aria-hidden="true"></div><div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hchatp" role="region" aria-label="Chat"><button type="button" class="hx" aria-label="Close the chat" title="Back to the home">×</button></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
 <section class="view" id="h-centre">
   <div class="c-bg"></div><svg class="c-wires" aria-hidden="true"></svg>
   <div class="c-grid">
@@ -140,7 +140,7 @@ const Homes = (() => {
   <symbol id="hi-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
 </svg>`;
 
-  let root = null, view = '', st = 'rest', skip = false, stay = false, failed = '', said = '', grow = 0, growT = 0, hint = 0, subKey = '', subT = 0, last = null, hist = [], logged = '';
+  let closed = false, back = null; let root = null, view = '', st = 'rest', skip = false, stay = false, failed = '', said = '', grow = 0, growT = 0, hint = 0, subKey = '', subT = 0, last = null, hist = [], logged = '';
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
   const sec = () => q('#h-' + view);
   const pick = () => { const h = Deck.look?.().home; return LIST[h] ? h : 'centre'; };
@@ -358,9 +358,9 @@ const Homes = (() => {
     const who = L.ask ? 'Waiting for your Yes' : st === 'listen' ? 'You' : 'Sagi', text = L.ask || (st === 'listen' ? L.you || 'I am listening…' : L.me);
     const dots = !L.ask && st === 'think' && !L.me ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
     const btn = L.ask && !L.talking ? '<span class="hask"><button type="button" class="hy">Yes</button><button type="button" class="hn">No</button><button type="button" class="hs">Show</button></span>' : '';
-    const more = !L.ask && !L.talking && (L.me || L.rich) ? '<button type="button" class="hchat">' + (L.rich ? 'See it in the chat ›' : 'Open the chat ›') + '</button>' : '';
+    const more = !L.ask && !L.talking && closed && (L.me || L.rich) ? '<button type="button" class="hchat">Open the chat ›</button>' : '';
     // An answer with photos or a table: go to the chat at once, so it is really seen.
-    if (L.rich && L.done && !L.talking && !L.ask && talkWords.opened !== L.id) { talkWords.opened = L.id; setTimeout(() => { if (root && !root.hidden && view) { skip = true; stay = false; hide(); } }, 900); }
+
     els.forEach(e => { e.innerHTML = '<span class="who">' + esc(who) + '</span>' + (dots || '<span class="hl">' + esc(text) + '</span>') + btn + more; e.classList.add('live'); });
     return true;
   }
@@ -399,18 +399,26 @@ const Homes = (() => {
     if (v === 'hud') hudStatic(); render(last = Deck.data()); words(last); clock();
     requestAnimationFrame(() => { place(); void root.offsetWidth; sec().classList.add('boot'); setTimeout(() => { q('.hcore').style.opacity = 1; q('.hspill').style.opacity = 1; }, 150); setTimeout(place, 1400); });
   }
-  function hide() { root.hidden = true; view = ''; clearInterval(subT); bars2(false); }
+  function chat(on) {
+    const main = document.querySelector('main'), box = q('.hchatp'); if (!main || !box) return;
+    if (on) { if (main.parentElement !== box) { back = [main.parentElement, main.nextSibling]; box.append(main); setTimeout(() => { const sc = $('scroll'); if (sc) sc.scrollTop = sc.scrollHeight; }, 50); } }
+    else if (main.parentElement === box && back) { back[0].insertBefore(main, back[1]); }
+    root.classList.toggle('chatting', on); document.body.classList.toggle('hd-chat', on);
+  }
+  function hide() { chat(false); root.hidden = true; view = ''; clearInterval(subT); bars2(false); }
   function sync() {
     const want = pick(), cv = $('cv'), talking = cv.open, locked = typeof Lock !== 'undefined' && Lock.on?.();
     // Known before Talk opens, so its old look is never drawn, not even for a moment.
     if (failed) delete document.documentElement.dataset.home; else if (document.documentElement.dataset.home !== want) document.documentElement.dataset.home = want;
-    const home = !failed && !locked && (talking || !skip && (!$('welcome').hidden || stay));
+    const home = !failed && !locked;
+    // A chat with messages shows as a panel inside the design, unless the owner closed it.
+    const chatting = home && !talking && (stay || $('welcome').hidden) && !closed && !!(typeof cur !== 'undefined' && cur?.m?.length); if (root) chat(chatting);
     // Talk happens inside the design: it moves into the Talk screen, which sits above everything.
     const place2 = talking && home ? cv : document.body; if (root.parentElement !== place2) { place2.prepend(root); cv.classList.toggle('hd', place2 === cv); if (home) requestAnimationFrame(place); }
     if (home) { if (root.hidden || view !== want) { try { show(want); } catch (e) { failed = e.message; hide(); toast?.('The home design could not start: ' + e.message); } } } else if (!root.hidden) hide();
   }
   // Type here, and it goes to Sagi the same way as the box below the chat.
-  function ask(text) { text = text.trim(); if (!text) return; stay = true; skip = false; $('box').value = text; $('box').dispatchEvent(new Event('input', { bubbles: true })); $('form').requestSubmit(); }
+  function ask(text) { text = text.trim(); if (!text) return; stay = true; skip = false; closed = false; $('box').value = text; $('box').dispatchEvent(new Event('input', { bubbles: true })); $('form').requestSubmit(); }
   function frame(now) {
     requestAnimationFrame(frame); if (!root || root.hidden || document.hidden) return;
     const s = { idle: 'rest', listen: 'listen', think: 'think', speak: 'talk' }[document.body.dataset.s || 'idle'] || 'rest';
@@ -445,14 +453,18 @@ const Homes = (() => {
       const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { tools(b); return; } q('.hall').hidden = true; $(b.dataset.hgo)?.click(); return; }
       if (!e.target.closest('.hall')) q('.hall').hidden = true;
       if (e.target.closest('.hy')) { if (e.isTrusted) Act.answer('yes'); return; } if (e.target.closest('.hn')) { if (e.isTrusted) Act.answer('no'); return; }
-      if (e.target.closest('.hs,.hchat')) { skip = true; stay = false; hide(); Act.pending?.()?.scrollIntoView({ block: 'center' }); return; }
+      if (e.target.closest('.hs,.hchat')) { closed = false; stay = true; sync(); Act.pending?.()?.scrollIntoView({ block: 'center' }); return; }
+      if (e.target.closest('.hx')) { closed = true; sync(); return; }
       if (e.target.closest('.mic,.hudmic')) { if ($('cv').open) $('cvEnd').click(); else $('conv').click(); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && root && !q('.hall').hidden) q('.hall').hidden = true; });
     // Terminal: the F keys on its bottom line really work (F5 would otherwise reload the page).
     document.addEventListener('keydown', e => { const m = /^F([1-7])$/.exec(e.key); if (!m || !root || root.hidden || view !== 'terminal' || document.querySelector('dialog[open]:not(#cv)')) return; e.preventDefault(); root.querySelectorAll('.tm-keys button')[m[1] - 1]?.click(); }, true);
     // A new chat, from the chat list or anywhere: back to the design.
-    $('new').addEventListener('click', () => { skip = false; stay = false; setTimeout(sync, 30); });
+    $('new').addEventListener('click', () => { skip = false; stay = false; closed = false; setTimeout(sync, 30); });
+    // Typing in the chat panel, or picking an old chat, opens the panel again.
+    $('form').addEventListener('submit', () => { closed = false; setTimeout(sync, 30); }, true);
+    $('side')?.addEventListener('click', () => { closed = false; setTimeout(sync, 60); });
     root.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input.ph'); if (i) { const t = i.value; i.value = ''; ask(t); } });
     const tip = q('.htip');
     root.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.opacity = 0; return; } tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.top - h - 10; if (y < 8) y = r.bottom + 10; if (t.closest('.o-rail')) { x = r.left - w - 12; y = r.top + r.height / 2 - h / 2; } tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1; });
