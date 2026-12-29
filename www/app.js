@@ -128,7 +128,7 @@ const Speed=(()=>{let l=[],gpu=null;
   const why=x.load>2?'Most of the wait was loading the AI into memory. This happens at the first question, and when the language changes and the memory holds only one AI.':gpu!=null&&gpu<60?'The AI runs mostly on the processor, not on the graphics card. That is the main reason. "Faster answers" in Settings uses a smaller, quicker AI.':x.read>3?'Most of the wait was reading the chat. A new chat is quicker.':w<12?'Writing is slow on this computer. "Faster answers" in Settings uses a smaller, quicker AI.':'The AI itself was quick.';
   return Lag.words()+'The AI alone: loading '+f(x.load)+' s, reading '+f(x.read)+' s ('+x.n+' tokens), writing '+f(x.write)+' s ('+f(w)+' tokens each second). '+(gpu==null?'':gpu+'% of the AI is on the graphics card. ')+'AI: '+x.m+'.\n\n'+why}
  return{note,words,get list(){return l}}})();
-async function send(text,spoken,bg){
+async function send(text,spoken,bg){if(/^\s*(?:hwy|hye|hy|hey+y|hii+|helo+|hlo|hallo|hai)\s*[.!?]*\s*$/i.test(text||''))text='Hey';
  if(!bg)globalThis.TURN=Date.now(); /* one request of the owner: Esc twice in Pilot stops this one only */
  const L0=typeof Lock!=='undefined'?Lock:null;if(!bg&&L0?.on())return L0.lock();if(!bg&&L0?.has()&&/^\W*(?:(?:hey |ok |okay )?sagi,? )?(?:please )?lock (?:sagi|yourself|the app|this app|the sagi app|sagi app)\W*$/i.test(text)){L0.lock();return}
  if(job)return;if(spoken)text=Act.heard(text);if(!bg)hush();const aloud=bg?bg.aloud&&!L0?.on():spoken; /* while locked, a daily job says nothing aloud */let said=0;

@@ -342,3 +342,5 @@ html[data-home=timeline]:not([data-theme=light]) .pn{clip-path:none;border-radiu
 html[data-home=timeline]:not([data-theme=light]) .pn::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px;background:linear-gradient(#f2c14e,#4fd8e0,#a98bff)}
 html[data-home=timeline]:not([data-theme=light]) .pn h3 i{border-radius:50%;background:#0a1124;border:2px solid var(--k);transform:none;width:9px;height:9px}
 html[data-home=timeline]:not([data-theme=light]) .u{clip-path:none;border-radius:14px 14px 4px 14px;border-left:3px solid #4fd8e0}
+/* In every design except the Command centre, the chat is a clean column in the design's own style: no cockpit side panels. */
+html[data-home]:not([data-home=centre]) #lp,html[data-home]:not([data-home=centre]) #rp{display:none!important}
