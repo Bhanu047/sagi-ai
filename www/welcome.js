@@ -109,21 +109,42 @@ const Welcome = (() => {
     c.fillStyle = `rgba(${A},${.8 * part(t, 2.2, 2.9)})`; c.font = `600 ${13 * k}px Sora, Geist, sans-serif`; c.textAlign = 'center'; c.fillText('S  A  G  I', x, y + 346 * k);
   }
 
-  const ALL = [['Boot', boot], ['Lotus', lotus], ['Light', light], ['Silk', silk], ['Galaxy', galaxy], ['World', world]], LONG = 3.2;
+  // The start-up in the colours of the chosen home design: light gathers into Sagi's core, her S glows in it, then the greeting.
+  const DOTS = (r => Array.from({ length: 1300 }, (_, i) => { const ring = i % 4, a = r() * TAU; return [ring, a, r() * TAU, .6 + r() * 1.8, r(), r()]; }))(dice(11));
+  const PAL = { night: { bg: ['#0e1a36', '#070b18', '#03050b'], dot: ['242,193,78', '79,216,224'], ink: '238,243,255', fade: '4,8,17' }, paper: { bg: ['#fff7e4', '#f6f0e6', '#ece6dc'], dot: ['201,138,18', '70,90,140'], ink: '29,36,51', fade: '246,240,230' }, green: { bg: ['#04170c', '#020c06', '#010603'], dot: ['125,255,164', '110,242,255'], ink: '182,255,201', fade: '1,6,3' } };
+  function dawn(c, w, h, t, o) {
+    const P = PAL[o.pal] || PAL.night, k = Math.min(w, h) / 800, x = w / 2, y = h * .43, day = o.pal === 'paper';
+    const g0 = c.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * .75); P.bg.forEach((col, i) => g0.addColorStop(i / 2, col)); c.fillStyle = g0; c.fillRect(0, 0, w, h);
+    if (!day) stars(c, w, h, t, .35 * part(t, 0, .8), k);
+    glow(c, x, y, 300 * k * out(part(t, .2, 1.6)), P.dot[0], (day ? .18 : .26) * part(t, .2, 1.2));
+    c.save(); if (!day) c.globalCompositeOperation = 'lighter';
+    const far = Math.max(w, h) * .62, spin = t * .25;
+    for (const [ring, a, a0, sz, d, tw] of DOTS) {
+      const p = soft(part(t, .05 + d * .45, .95 + d * .55)), R = [62, 96, 128, 156][ring] * k * (1 + .03 * Math.sin(t * 2 + a * 3)), an = a + spin * (ring % 2 ? -1 : 1) * (.6 + ring * .15);
+      const sx = x + Math.cos(a0 + (1 - p) * 1.4) * far * (1 - p * .2), sy = y + Math.sin(a0 + (1 - p) * 1.4) * far * .7, X = mix(sx, x + Math.cos(an) * R, p), Y = mix(sy, y + Math.sin(an) * R, p);
+      c.globalAlpha = (day ? .55 : .7) * part(t, 0, .4) * (.45 + .55 * Math.abs(Math.sin(t * 2.2 + tw * 9))); c.fillStyle = `rgb(${P.dot[ring % 2 ? 1 : 0]})`; const q = sz * k * mix(1.6, 1, p); c.fillRect(X - q / 2, Y - q / 2, q, q);
+    }
+    c.restore(); c.globalAlpha = 1;
+    const lp = part(t, .9, 1.6); if (o.img && lp > 0) { const z = 150 * k * mix(.8, 1, out(lp)); glow(c, x, y, z * 1.1, day ? '255,220,150' : '255,236,190', .35 * lp); c.save(); c.globalAlpha = out(lp); c.drawImage(o.img, x - z / 2, y - z / 2, z, z); c.restore(); }
+    else glow(c, x, y, 70 * k * out(part(t, .6, 1.4)), '255,248,230', .9 * part(t, .6, 1.2));
+    const tp = out(part(t, 1.5, 2.3)); if (tp > 0) { c.save(); c.globalAlpha = tp; c.fillStyle = `rgb(${P.ink})`; c.textAlign = 'center'; c.textBaseline = 'middle'; const f = o.pal === 'green' ? 'Mono, monospace' : 'Sora, Geist, sans-serif'; c.font = `600 ${fit(c, o.hello, 46 * k, w * .86)}px ${f}`; c.fillText(o.hello, x, y + 236 * k + (1 - tp) * 14 * k); c.font = `600 ${12 * k}px ${f}`; c.fillStyle = `rgba(${P.dot[0]},${.85 * tp})`; c.fillText('S  A  G  I', x, y + 286 * k); c.restore(); }
+  }
+  const ALL = [['Dawn', dawn], ['Boot', boot], ['Lotus', lotus], ['Light', light], ['Silk', silk], ['Galaxy', galaxy], ['World', world]], LONG = 3.2;
   // Sagi greets in the language of the computer: morning, day, evening.
   const HI = { en: 'Good morning|Good afternoon|Good evening', es: 'Buenos d\u00edas|Buenas tardes|Buenas noches', fr: 'Bonjour|Bonjour|Bonsoir', de: 'Guten Morgen|Guten Tag|Guten Abend', it: 'Buongiorno|Buon pomeriggio|Buonasera', pt: 'Bom dia|Boa tarde|Boa noite', nl: 'Goedemorgen|Goedemiddag|Goedenavond', pl: 'Dzie\u0144 dobry|Dzie\u0144 dobry|Dobry wiecz\u00f3r', sv: 'God morgon|God eftermiddag|God kv\u00e4ll', tr: 'G\u00fcnayd\u0131n|\u0130yi g\u00fcnler|\u0130yi ak\u015famlar', id: 'Selamat pagi|Selamat siang|Selamat malam', ru: '\u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e|\u0414\u043e\u0431\u0440\u044b\u0439 \u0434\u0435\u043d\u044c|\u0414\u043e\u0431\u0440\u044b\u0439 \u0432\u0435\u0447\u0435\u0440', ja: '\u304a\u306f\u3088\u3046\u3054\u3056\u3044\u307e\u3059|\u3053\u3093\u306b\u3061\u306f|\u3053\u3093\u3070\u3093\u306f', ko: '\uc88b\uc740 \uc544\uce68\uc774\uc5d0\uc694|\uc548\ub155\ud558\uc138\uc694|\uc88b\uc740 \uc800\ub141\uc774\uc5d0\uc694', zh: '\u65e9\u4e0a\u597d|\u4e0b\u5348\u597d|\u665a\u4e0a\u597d' };
-  const hello = (name, h = new Date().getHours(), l = navigator.language.slice(0, 2)) => (HI[l] || HI.en).split('|')[h >= 17 ? 2 : h < 12 ? 0 : 1] + (name ? ', ' + name : '');
+  const hello = (name, h = new Date().getHours(), l = navigator.language.slice(0, 2)) => (HI[l] || HI.en).split('|')[h >= 17 || h < 5 ? 2 : h < 12 ? 0 : 1] + (name ? ', ' + name : '');
   function frame(cv, n, t, o) { const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); ALL[n][1](c, w, h, t, o); }
   // Plays once and ends. "stop" ends it early.
   function play(cv, n, o, end) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let t0 = 0, off = false; const step = now => { if (off) return; t0 ||= now; const t = (now - t0) / 1000; frame(cv, n, still ? LONG : Math.min(t, o.long || LONG), o); if (t < (still ? 1 : o.long || LONG)) requestAnimationFrame(step); else { off = true; end?.(); } }; requestAnimationFrame(step); return () => { off = true; }; }
   // In Sagi's own window this is the first thing on the page, before the app itself. It covers everything until the flower is
   // open, the greeting was there for a moment and the app is ready. A busy computer makes it slower, but nothing is left out.
-  const PICK = 0, END = 3.9; let over = null, ready = false, on = false, seen = 0;
+  const PICK = 0, END = 2.6; let over = null, ready = false, on = false, seen = 0;
   function open() {
     const shell = window.chrome?.webview; if (!shell) return;
-    let name = '', tint = 'gold'; try { const st = JSON.parse(localStorage.getItem('sagi.settings')); name = st?.name || ''; tint = st?.look?.tint || 'gold'; } catch { }
-    const cv = document.createElement('canvas'), img = new Image(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, o = { img: null, hello: hello(name), tint }; on = true;
-    cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:#040811;transition:opacity .5s'; document.body.prepend(cv); shell.postMessage('bar:#0a1426,#eaf2ff');
+    let name = '', tint = 'gold', home = ''; try { const st = JSON.parse(localStorage.getItem('sagi.settings')); name = st?.name || ''; tint = st?.look?.tint || 'gold'; home = st?.look?.home || ''; } catch { }
+    const pal = home === 'daylight' ? 'paper' : home === 'terminal' ? 'green' : 'night', P = PAL[pal];
+    const cv = document.createElement('canvas'), img = new Image(), still = matchMedia('(prefers-reduced-motion:reduce)').matches, o = { img: null, hello: hello(name), tint, pal }; on = true; img.src = '/icon.png';
+    cv.id = 'opening'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;background:rgb(' + P.fade + ');transition:opacity .5s'; document.body.prepend(cv); shell.postMessage('bar:#0a1426,#eaf2ff');
     over = new Promise(done => {
       let t = 0, last = 0, skip = false, told = false, bye = 0; const began = performance.now(), press = () => { skip = true; };
       cv.onclick = press; addEventListener('keydown', press, true);
@@ -132,11 +153,11 @@ const Welcome = (() => {
         if (seen || now - began > 5000) t += Math.min(.1, last ? (now - last) / 1000 : 0); last = now; // it waits until the window really shows it
         frame(cv, PICK, still ? END : t, o);
         // With "Animation effects" off in Windows nothing moves: the finished flower comes softly out of the night.
-        if (still && t < .7) { const c = cv.getContext('2d'); c.fillStyle = `rgba(4,8,17,${1 - t / .7})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
+        if (still && t < .7) { const c = cv.getContext('2d'); c.fillStyle = `rgba(${P.fade},${1 - t / .7})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
         if (!told) { told = true; requestAnimationFrame(() => shell.postMessage('ready')); }
         if (!bye && (ready && (skip || t >= (still ? 3 : END)) || performance.now() - began > 15000)) { bye = now; removeEventListener('keydown', press, true); }
         // First the flower goes into the night, then the night lifts. So two greetings are never on top of each other.
-        if (bye) { const c = cv.getContext('2d'); c.fillStyle = `rgba(4,8,17,${clamp((now - bye) / 380)})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
+        if (bye) { const c = cv.getContext('2d'); c.fillStyle = `rgba(${P.fade},${clamp((now - bye) / 380)})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); }
         if (bye && now - bye > 430) { on = false; window.edge?.(); cv.style.pointerEvents = 'none'; cv.style.opacity = 0; setTimeout(() => cv.remove(), 550); return done(); }
         requestAnimationFrame(step);
       };

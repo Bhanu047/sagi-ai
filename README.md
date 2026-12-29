@@ -1,19 +1,38 @@
 # Sagi AI
 
-A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it, let it find files and help with email, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too. Created by [Bhanu Vejendla](https://bhanuvejendla.com).
+A free, private AI assistant that runs on your own Windows PC, Mac or Linux computer. Talk to it, let it control your computer, find files and help with email, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too. Created by [Bhanu Vejendla](https://bhanuvejendla.com).
 
-![Sagi home screen](docs/home.png)
+![Sagi's home: this computer on the left, her living core in the middle, your day on the right](docs/home.png)
 
-![Talking with Sagi](docs/conversation.png)
+![Talk happens inside your design: Orbit, Terminal, Daylight and Command centre](docs/conversation.png)
 
-![Sagi asks before it sends an email](docs/email.png)
+![Sagi shows the list and waits for a Yes before she closes programs](docs/asks-first.png)
 
-![Job helper](docs/job-helper.png)
+![Look: pick one of 11 living cores](docs/look.png)
+
+![Nine home designs to choose from in Look](docs/designs.jpg)
+
+![The chat screen takes the look of your design](docs/chat-designs.jpg)
+
+![The All tools panel, drawn by each design in its own style](docs/all-tools.jpg)
 
 *The answers in these pictures are sample text.*
 
 ## What Sagi can do
 
+- Control the whole computer, on Windows, Mac and Linux:
+  - Press any key or shortcut: "Press Ctrl Shift T", "Press down 3 times". Shortcuts that close or delete something ask first
+  - Use the mouse: "Click", "Right click", "Double click", "Scroll down a lot"
+  - "Close everything except Chrome": Sagi shows the list first, and closes only after your Yes
+  - Turn Wi-Fi and Bluetooth on or off, put the computer in dark or light mode, and "Set beach.jpg as my wallpaper"
+  - Change the volume of one program: "Turn Spotify down", "Mute Chrome"
+  - Windows by name: "Maximize Chrome", "Put Word on the left", "Move Chrome to the other screen"
+  - Sagi never presses keys, clicks or closes anything in a terminal or a password manager
+- Pick your home design in Look: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table or Timeline. Each one shows your real day, this computer and Sagi's AI, and you can type or talk right there. Talk, the chat screen and the All tools panel take the look of the design you pick
+- Ask Sagi about her own app: "open Look", "open Phone" or "change the design to Terminal"
+- Pick one of 11 living cores in Look, Night or Day, and four colors
+- "Undo that" takes back a file Sagi moved, renamed or made, or a reminder she set
+- Lock Sagi with a PIN
 - Chat, with saved and searchable chats
 - Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
@@ -135,7 +154,7 @@ Left alone it is a face, touched it is a deck of keys: your apps, shortcuts for 
 
 ### Sagi for iPhone and Android (test versions)
 
-There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](docs/android.md).
+There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](https://github.com/Bhanu047/sagi-phone).
 
 ### Sagi in Even G2 glasses
 
@@ -152,7 +171,8 @@ Chats, notes, files and voice stay on your computer. When Sagi searches the web,
 | `www/` | The app: plain HTML, CSS and JavaScript, with no build step |
 | `start.ps1`, `install.ps1` | Windows: local server, reminders, app window and setup |
 | `act/Act.cs` | Windows: files, apps and email, with the safety limits |
-| `ios/`, `android/`, `glasses/` | The phone apps, and the page for the Even G2 glasses |
+| `ios/`, `glasses/` | The iPhone app, and the page for the Even G2 glasses |
+| `android/` | An older version of the Android app. The new one is in [Sagi Phone](https://github.com/Bhanu047/sagi-phone) |
 | `act/Phone.cs`, `helper/phone.go` | The small server for your phone |
 | `get.ps1` | Windows: installs or updates Sagi |
 | `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
