@@ -1,19 +1,31 @@
 # Sagi AI
 
-A free, private AI assistant that runs on your own Windows PC or Mac. Talk to it, let it find files and help with email, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too. Created by [Bhanu Vejendla](https://bhanuvejendla.com).
+A free, private AI assistant that runs on your own Windows PC, Mac or Linux computer. Talk to it, let it control your computer, find files and help with email, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too. Created by [Bhanu Vejendla](https://bhanuvejendla.com).
 
-![Sagi home screen](docs/home.png)
+![Sagi's home: this computer on the left, her living core in the middle, your day on the right](docs/home.png)
 
 ![Talking with Sagi](docs/conversation.png)
 
-![Sagi asks before it sends an email](docs/email.png)
+![Sagi shows the list and waits for a Yes before she closes programs](docs/asks-first.png)
 
-![Job helper](docs/job-helper.png)
+![Look: pick one of 11 living cores](docs/look.png)
 
 *The answers in these pictures are sample text.*
 
 ## What Sagi can do
 
+- Control the whole computer, on Windows, Mac and Linux:
+  - Press any key or shortcut: "Press Ctrl Shift T", "Press down 3 times". Shortcuts that close or delete something ask first
+  - Use the mouse: "Click", "Right click", "Double click", "Scroll down a lot"
+  - "Close everything except Chrome": Sagi shows the list first, and closes only after your Yes
+  - Turn Wi-Fi and Bluetooth on or off, put the computer in dark or light mode, and "Set beach.jpg as my wallpaper"
+  - Change the volume of one program: "Turn Spotify down", "Mute Chrome"
+  - Windows by name: "Maximize Chrome", "Put Word on the left", "Move Chrome to the other screen"
+  - Sagi never presses keys, clicks or closes anything in a terminal or a password manager
+- A home that shows your day: this computer on the left, Sagi's living core in the middle, what waits for your Yes and what is coming up on the right
+- Pick one of 11 living cores in Look, Night or Day, and four colors
+- "Undo that" takes back a file Sagi moved, renamed or made, or a reminder she set
+- Lock Sagi with a PIN
 - Chat, with saved and searchable chats
 - Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
