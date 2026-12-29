@@ -91,3 +91,18 @@ It does not speak by itself. "Talk" and free questions need Sagi's AI; the rest 
 **Start the phone as Sagi:** in the settings of the phone, open Apps, Default apps, Home app, and choose Sagi. To go back, hold the clock in Sagi.
 
 **Stay safe:** keep the phone cool. If the back starts to bulge, unplug it and stop using it. An old phone may no longer get security updates, so do not use it for banking.
+
+## New on the desk
+
+![Sagi in 3D beside the keys](deck-sagi.webp)
+
+![The sign At lunch, with a button for a note](deck-sagi-sign.webp)
+
+- **Sagi in 3D:** press the two squares, then choose **Sagi**.
+- **Status:** each sign has its own animation. In a meeting or a call it shows for how long.
+- **Notes from visitors:** while your sign says Busy, In a meeting, On a call, Away, At lunch or Gone for today, a colleague can press **Leave a note**. You see it when you come back.
+- **PIN:** in the settings, under **On my desk**, press **Lock the keys while I am away**. The keys are locked while the sign says Away, At lunch or Gone for today.
+- **"Hey Sagi":** turn it on in the settings, under **Voice**. It works while Sagi is on the screen. Say "Hey Sagi, open Teams" or "Hey Sagi, my day".
+- **My week:** press **Focus**, then **My week**.
+- **Ready phrases:** with Bluetooth, press **Computer**, then **Type**, and tap a phrase.
+- **Backup:** in the settings, under **On my desk**. The file goes to Downloads, so it is still there after a new install. On the first start press **Backup** to bring it back.
