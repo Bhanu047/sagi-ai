@@ -1,5 +1,7 @@
 # Sagi on your Android phone
 
+> **The Android app moved to [Sagi Phone](https://github.com/Bhanu047/sagi-phone).** The newest app and guide are there. This page is about the older version.
+
 Sagi's AI (Qwen) runs **inside your phone**. It works without your computer, and without internet too, except for news, weather and other fresh facts.
 
 You need Android 9 or newer, a 64-bit phone with 6 GB of memory or more, and 3 GB of free space.

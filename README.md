@@ -143,7 +143,7 @@ The phone page is off until you turn it on. Use the home code only on Wi-Fi that
 
 ### Sagi for iPhone and Android (test versions)
 
-There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](docs/android.md).
+There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](https://github.com/Bhanu047/sagi-phone).
 
 ### An old Android phone as a desk companion (test version)
 
@@ -160,7 +160,7 @@ Left alone, the phone shows a face. Touch it, and it becomes a deck of keys for 
 
 ![The sign At lunch, with a button for a note](docs/phone-sign.webp)
 
-The code and the [guide for this version](https://github.com/Bhanu047/sagi-ai/blob/android/docs/android.md) are on the `android` branch.
+The Android app has its own home: **[Sagi Phone](https://github.com/Bhanu047/sagi-phone)**, with the download and the [guide](https://github.com/Bhanu047/sagi-phone/blob/main/docs/android.md).
 
 ### Sagi in Even G2 glasses
 
@@ -177,7 +177,8 @@ Chats, notes, files and voice stay on your computer. When Sagi searches the web,
 | `www/` | The app: plain HTML, CSS and JavaScript, with no build step |
 | `start.ps1`, `install.ps1` | Windows: local server, reminders, app window and setup |
 | `act/Act.cs` | Windows: files, apps and email, with the safety limits |
-| `ios/`, `android/`, `glasses/` | The phone apps, and the page for the Even G2 glasses |
+| `ios/`, `glasses/` | The iPhone app, and the page for the Even G2 glasses |
+| `android/` | An older version of the Android app. The new one is in [Sagi Phone](https://github.com/Bhanu047/sagi-phone) |
 | `act/Phone.cs`, `helper/phone.go` | The small server for your phone |
 | `get.ps1` | Windows: installs or updates Sagi |
 | `window/Sagi.cs` | Sagi's own window on Windows. The setup builds it on your computer |
