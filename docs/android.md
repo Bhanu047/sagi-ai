@@ -35,18 +35,18 @@ Left alone, Sagi is a face. Touched, it is your control deck.
 
 **Eleven looks:** Buddy, Face, Flip board, Robot, Cat, Dog, Jelly, Astro, Ghost, Dots and Mercury. Tap the two squares to change. They follow your finger, are glad when you stroke them, and feel every key. There you also choose when the face comes back: after 30 seconds, 1 minute, 5 minutes or never.
 
-### A work laptop: nothing to install
+### Any computer by Bluetooth: nothing to install
 
 The phone can be a Bluetooth keyboard and mouse. The laptop sees an ordinary keyboard called "Sagi".
 
-1. On the phone: **Computer**, then **Work laptop**, then **Start**. Say yes to the questions.
+1. On the phone: **Computer**, then **Any computer**, then **Start**. Say yes to the questions.
 2. On the laptop: Bluetooth, **Add device**, and choose **Sagi**.
 
 Apps, shortcuts, meetings, sound, brightness, lock, your saved texts and the trackpad work this way. A keyboard can only press: Sagi reads nothing from that laptop, so there is no email, calendar or list of its apps. Pick your apps yourself with **Add**. If your company does not allow Bluetooth keyboards, ask IT first.
 
 ### Your own computer with Sagi
 
-On the computer, open **Sagi on my phone** and press **Turn on**. On the phone choose **Computer**, then **My own computer**, and scan the code.
+On the computer, open **Sagi on my phone** and press **Turn on**. On the phone choose **Computer**, then **My computer with Sagi**, and scan the code. If the computer does not answer, the phone looks for the reason and says what to do. Windows may ask once if Sagi may use the network: allow it on private networks.
 
 ![The Apps page](deck-apps.webp)
 

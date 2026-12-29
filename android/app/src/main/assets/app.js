@@ -7,7 +7,7 @@ const Phone = (() => {
   const wait = new Map(), on = {}; let k = 0;
   window.nat = (ev, id, v) => { const w = wait.get(id); if (ev === 'piece') w?.piece?.(v); else if (ev === 'ok' || ev === 'no') { wait.delete(id); ev === 'ok' ? w?.ok(v) : w?.no(Error(v)); } else on[ev]?.(v, id); };
   const go = (f, piece) => new Promise((ok, no) => { const id = ++k; wait.set(id, { ok, no, piece }); f(id); });
-  return { on, get: u => go(i => N.get(i, u)), post: (u, b, h, t) => go(i => N.post(i, u, JSON.stringify(b), JSON.stringify(h), t)), think: (head, rest, piece) => go(i => N.think(i, head, rest), piece), listen: (l, quiet, long) => go(i => N.listen(i, l, quiet, long)), say: (t, v) => go(i => N.say(i, t, v)), count: s => N.count(s) };
+  return { on, get: u => go(i => N.get(i, u)), post: (u, b, h, t) => go(i => N.post(i, u, JSON.stringify(b), JSON.stringify(h), t)), think: (head, rest, piece) => go(i => N.think(i, head, rest), piece), listen: (l, quiet, long) => go(i => N.listen(i, l, quiet, long)), say: (t, v) => go(i => N.say(i, t, v)), doctor: (h, p) => go(i => N.doctor(i, h, p)), count: s => N.count(s) };
 })();
 
 // ---- everything the owner has on this phone
