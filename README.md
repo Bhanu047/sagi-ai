@@ -145,6 +145,23 @@ The phone page is off until you turn it on. Use the home code only on Wi-Fi that
 
 There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](docs/android.md).
 
+### An old Android phone as a desk companion (test version)
+
+Left alone, the phone shows a face. Touch it, and it becomes a deck of keys for your apps, meetings, focus time and music.
+
+![The phone at rest, with Sagi](docs/phone-rest.webp)
+
+![The phone as a deck of keys](docs/phone-deck.webp)
+
+- **Your own computer:** over your Wi-Fi, with Sagi on the computer
+- **A computer where you cannot install anything:** the phone connects as a Bluetooth keyboard and mouse. On a company laptop, ask IT first
+- **A sign for your desk:** Free, Busy, In a meeting, On a call, Away or At lunch. Colleagues can leave a note, and a PIN can lock the keys while you are away
+- **12 looks:** Sagi in 3D, a flip board, a robot, a cat, a dog and more
+
+![The sign At lunch, with a button for a note](docs/phone-sign.webp)
+
+The code and the [guide for this version](https://github.com/Bhanu047/sagi-ai/blob/android/docs/android.md) are on the `android` branch.
+
 ### Sagi in Even G2 glasses
 
 Speak to the glasses and read the answer in them. The first time, sign in at [hub.evenrealities.com/login](https://hub.evenrealities.com/login) with the account of your Even Realities app, then close the app fully and open it again. Now **Even Hub** in the app has a developer section at the top right. Press **Scan QR** there. On your computer, open **Sagi on my phone**, then **My smart glasses**, and scan the code. Your computer must be on, and the phone unlocked.
