@@ -12,6 +12,10 @@ A free, private AI assistant that runs on your own Windows PC, Mac or Linux comp
 
 ![Nine home designs to choose from in Look](docs/designs.jpg)
 
+![The chat screen takes the look of your design](docs/chat-designs.jpg)
+
+![The All tools panel, drawn by each design in its own style](docs/all-tools.jpg)
+
 *The answers in these pictures are sample text.*
 
 ## What Sagi can do
