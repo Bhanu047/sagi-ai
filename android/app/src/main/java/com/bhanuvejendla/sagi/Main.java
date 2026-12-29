@@ -61,7 +61,7 @@ public final class Main extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile Hands hands;
     private final ExecutorService net = Executors.newCachedThreadPool();
-    private WebView web; private SpeechRecognizer ear, guard; private boolean guards; private int guardBad; private TextToSpeech mouth; private boolean mouthOk, up; private int hearing, saying; private PermissionRequest camera; private Runnable afterAsk;
+    private WebView web; private SpeechRecognizer ear, guard; private boolean guards; private int guardBad, picking; private TextToSpeech mouth; private boolean mouthOk, up; private int hearing, saying; private PermissionRequest camera; private Runnable afterAsk;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -111,7 +111,7 @@ public final class Main extends Activity {
     @Override public void onBackPressed() { nat("back", 0, ""); }
     @Override protected void onStop() { super.onStop(); unguard(); if (ear != null) ear.cancel(); if (hearing != 0) { int k = hearing; hearing = 0; nat("ok", k, ""); } }
     // Bluetooth was off and is on now, or a computer may find this phone.
-    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 9 && hands != null) { if (hands.on()) hands.adapter().setName("Sagi"); hands.start(""); if (r == RESULT_CANCELED) nat("hands", 0, "{\"s\":\"shy\"}"); } }
+    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 12) { int id = picking; picking = 0; if (id != 0) { if (r != RESULT_OK || d == null || d.getData() == null) nat("ok", id, ""); else net.execute(() -> { try (InputStream in = getContentResolver().openInputStream(d.getData())) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 3_000_000) throw new java.io.IOException("too long"); } nat("ok", id, o.toString("UTF-8")); } catch (Exception e) { nat("no", id, "I could not read that file."); } }); } return; } if (q == 9 && hands != null) { if (hands.on()) hands.adapter().setName("Sagi"); hands.start(""); if (r == RESULT_CANCELED) nat("hands", 0, "{\"s\":\"shy\"}"); } }
     @Override protected void onDestroy() { if (hands != null) hands.close(); if (ear != null) ear.destroy(); mouth.shutdown(); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
 
     private static final java.util.Set<String> SITES = new java.util.HashSet<>(java.util.Arrays.asList("news.google.com", "en.wikipedia.org", "api.open-meteo.com", "geocoding-api.open-meteo.com"));
@@ -123,6 +123,12 @@ public final class Main extends Activity {
         private File box(String n) { return new File(getFilesDir(), n.replaceAll("\\W", "") + ".json"); }
         @JavascriptInterface public String load(String n) { File f = box(n); if (!f.exists()) return "null"; try (InputStream in = new FileInputStream(f)) { byte[] b = new byte[(int) f.length()]; int at = 0, k; while (at < b.length && (k = in.read(b, at, b.length - at)) > 0) at += k; return new String(b, StandardCharsets.UTF_8); } catch (java.io.IOException e) { return "null"; } }
         @JavascriptInterface public synchronized void save(String n, String v) { File f = box(n), p = new File(f.getPath() + ".new"); try (FileOutputStream o = new FileOutputStream(p)) { o.write(v.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } catch (java.io.IOException e) { return; } p.renameTo(f); }
+        // The backup lies in Downloads, so it is still there after a new install.
+        @JavascriptInterface public void backup(int id, String t) { net.execute(() -> {
+            if (Build.VERSION.SDK_INT < 29) { ui.post(() -> { share(t); nat("ok", id, "share"); }); return; }
+            android.content.ContentValues v = new android.content.ContentValues(); v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "Sagi backup " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(new java.util.Date()) + ".json"); v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json"); v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+            try { android.net.Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v); try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(t.getBytes(StandardCharsets.UTF_8)); } nat("ok", id, "saved"); } catch (Exception e) { nat("no", id, "I could not save the backup on this phone."); } }); }
+        @JavascriptInterface public void restore(int id) { ui.post(() -> { picking = id; try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"}), 12); } catch (Exception e) { nat("no", id, "This phone cannot open files."); } }); }
         @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
         @JavascriptInterface public String model() { return Main.this.model(); }
         @JavascriptInterface public void started() { up = true; ui.post(() -> { nat("wake", 0, start()); web.requestApplyInsets(); }); }
