@@ -146,12 +146,6 @@ To use it away from home, install the free app [Tailscale](https://tailscale.com
 
 The phone page is off until you turn it on. Use the home code only on Wi-Fi that you trust.
 
-### An old phone as a control deck (test version)
-
-![Six faces of Sagi on an old phone, at rest and with their keys](docs/deck-looks.webp)
-
-Left alone it is a face, touched it is a deck of keys: your apps, shortcuts for the program in front, meetings, sound and focus. For a work laptop where nothing may be installed, the phone becomes an ordinary Bluetooth keyboard and mouse. How it works: [Android](https://github.com/Bhanu047/sagi-ai/blob/android/docs/android.md).
-
 ### Sagi for iPhone and Android (test versions)
 
 There are also real phone apps with the AI (Qwen) **inside the phone**. It works when your computer is off, and shares chats, the to-do list and reminders with it. How to install: [iPhone](docs/iphone.md), [Android](https://github.com/Bhanu047/sagi-phone).
