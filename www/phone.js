@@ -33,8 +33,18 @@ const Phone = (() => {
   }
   let chat = null; const waits = new Map();
   // The phone asks for the list of chats, or for one of them, so both show the same.
+  // A key of the phone goes straight to what it does: no chat, no AI, and no waiting for another answer.
+  // Null: this is not such a simple thing, and the phone asks in the usual way.
+  async function act(text) {
+    const q = Quick.direct(text), open = /^(?:open|start|launch) (?:the |my )?([^.\/]{2,40})$/i.exec(text.trim()); if (!q && open) return { did: 'Opened ' + (await Act.kit.json('app', { name: open[1] })).name + '.' }; if (!q) return null;
+    const name = q.name || 'control_pc'; if (!/^(?:control_pc|open_app|open_website|open_settings|meeting_key|type_text)$/.test(name) || !Act.T[name]) return null;
+    const p = await Act.T[name].plan(q.args || {}, { text, signal: new AbortController().signal, paint() {}, m: {}, auto: true }); if (!p.quiet && !(p.web || p.safe)) return null; await p.run({}, new AbortController().signal); return { did: q.reply || (typeof p.done === 'function' ? p.done({}) : p.done) || 'Done.' };
+  }
   function look(m) {
     if (m.kind === 'hear') { hear(m.text).catch(() => '').then(said => post('/phone/out', { id: m.id, text: JSON.stringify({ said }), done: true })).catch(() => {}); return; }
+    if (m.kind === 'front') { Act.kit.json('desk').catch(() => Act.kit.json('meeting', { kind: 'front' })).catch(() => ({ app: '' })).then(o => post('/phone/out', { id: m.id, text: JSON.stringify({ ...o, app: o.app || '' }), done: true })).catch(() => {}); return; }
+    if (m.kind === 'do') { act(String(m.text).slice(0, 300)).catch(e => ({ error: e.message })).then(o => post('/phone/out', { id: m.id, text: JSON.stringify(o), done: true })).catch(() => {}); return; }
+    const more = { press: 20, apps: 1, icons: 4000, launch: 300 }; if (Object.hasOwn(more, m.kind)) { Act.kit.json(m.kind === 'press' ? 'deckkey' : m.kind, { name: String(m.text).slice(0, more[m.kind]) }).catch(e => ({ error: e.message })).then(o => post('/phone/out', { id: m.id, text: JSON.stringify(o), done: true })).catch(() => {}); return; }
     let o = null; if (m.kind === 'sync') { try { o = share(JSON.parse(m.text)); } catch { } } else if (m.kind === 'chats') o = chats().slice(0, 60).map(c => ({ id: c.id, title: String(c.title).slice(0, 80), t: c.t })); else if (m.kind === 'open') { const c = cur?.id === m.chat ? cur : chats().find(c => c.id === m.chat); if (c) o = { id: c.id, title: c.title, m: c.m.filter(x => x.c && !x.live).slice(-40).map(x => x.r === 'user' ? { u: x.c.slice(0, 6000) } : { a: x.c.slice(0, 12000), did: (x.acts || []).filter(e => e.line).map(e => e.line).join('\n'), done: true }) }; }
     post('/phone/out', { id: m.id, text: JSON.stringify(o), done: true }).catch(() => {});
   }

@@ -81,7 +81,7 @@ const Quick = (() => {
     if (/^turn (?:off|the) (?:the |my )?(?:screen|display|monitor)(?: off)?$/.test(t)) return go('screen_off', 'The screen goes dark. Move the mouse to wake it.');
     if (/^(?:take|make|grab|capture|save) (?:a |an |me a |the )?(?:screen ?shot|picture of (?:my|the) screen|screen ?grab)$|^screen ?shot$/.test(t)) return go('screenshot', '');
     if (m = /^(?:open|show|go to)(?: me)? (?:the |my )?(.+?) settings$/.exec(t)) for (const k in PAGES) if (new RegExp('^(?:' + PAGES[k] + ')$').test(m[1])) return { name: 'open_settings', args: { page: k }, reply: 'Here are the ' + (k === 'windows' ? '' : m[1] + ' ') + 'settings.' };
-    const w9 = typed(text); if (w9) return w9;
+    const c9 = call1(t); if (c9) return c9; const w9 = typed(text); if (w9) return w9;
     if (m = /^(?:press|hit|push)(?: the)? (enter|return|tab|escape|esc|backspace|save|copy|paste|undo|select all|control s|ctrl s)(?: key| button)?$/.exec(t)) return { name: 'type_text', args: { key: { return: 'enter', esc: 'escape', 'select all': 'select_all', 'control s': 'save', 'ctrl s': 'save' }[m[1]] || m[1] }, reply: 'Done.' };
     if ((m = /^(?:open|start|launch)(?: up)? (?:the |my )?(.+?)(?: (?:app|website))?$/.exec(t))) {
       const APP = /^(?:notepad|calculator|word|excel|powerpoint|outlook|onenote|paint|spotify|(?:google )?chrome|brave(?: browser)?|(?:microsoft )?edge|firefox|opera|vivaldi|whatsapp|telegram|slack|teams|microsoft teams|zoom|discord|steam|vlc|vs ?code|visual studio code|file explorer|snipping tool|photos|camera|clock|safari|finder|notes|textedit|pages|numbers|keynote|messages|facetime|preview)$/, SITE = /^(?:youtube|netflix|gmail|github|linkedin|prime video|hotstar)$/;
@@ -98,6 +98,16 @@ const Quick = (() => {
     if ((m = /^(?:play|put on)(?: me)? (?:some |a |the |any )?(.{2,60}?) (songs?|music|playlist)$/.exec(t)) && !/^(?:next|previous|last|first|second|third|another|same|this|that|my|your|it)\b|\bgame/.test(m[1])) return { args: { action: 'play_music', music: m[1] + ' ' + m[2] }, reply: 'Here are ' + m[1].replace(/(^| )\p{L}/gu, c => c.toUpperCase()) + ' songs.' };
     if (/^(?:pause|stop|resume|continue)(?: playing)?(?: (?:the |this )?(?:music|songs?|video))$/.test(t)) return go('play_pause', /^(?:pause|stop)/.test(t) ? 'Paused.' : 'Playing again.');
     return null;
+  }
+  // ---- keys of a video call. They switch: the same key turns the microphone off and on.
+  const CALL = { mic: 'mic key', camera: 'camera key', hand: 'hand key', share: 'share key', leave: 'leave key' };
+  Act.T.meeting_key = {
+    about: 'In a Teams, Zoom or Google Meet call that is open now: switch the microphone or camera, raise the hand, share the screen, or leave.', args: { key: { type: 'string', enum: Object.keys(CALL) } }, must: ['key'],
+    async plan(a) { const k = String(a.key || ''); if (!CALL[k]) throw Error('Use one of: ' + Object.keys(CALL).join(', ') + '.'); let app = ''; return { quiet: k !== 'leave', ask: k === 'leave' ? 'Leave the meeting?' : 'Press the ' + CALL[k] + '?', rows: [], yes: k === 'leave' ? 'Yes, leave' : 'Yes, press it', doing: 'One moment...', done: () => 'Pressed the ' + CALL[k] + ' in ' + app, run: async (_, sig) => { app = (await json('meeting', { kind: k }, sig)).app; return 'The key was pressed in ' + app + '. It switches, so do not say whether it is on or off now.'; } }; }
+  };
+  function call1(t) {
+    const k = /^(?:mute|unmute|switch|toggle)(?: my| the)? (?:mic|microphone)$|^turn (?:off|on) (?:my |the )?(?:mic|microphone)$|^meeting mic$/.test(t) ? 'mic' : /^(?:switch|toggle|stop|start)(?: my| the)? (?:camera|webcam)$|^turn (?:off|on) (?:my |the )?(?:camera|webcam)$|^meeting camera$/.test(t) ? 'camera' : /^(?:raise|lower)(?: my| the)? hand$/.test(t) ? 'hand' : /^share (?:my |the )?screen$/.test(t) ? 'share' : /^leave (?:the |this |my )?(?:meeting|call)$/.test(t) ? 'leave' : '';
+    return k ? { name: 'meeting_key', args: { key: k }, reply: k === 'leave' ? '' : 'Pressed the ' + CALL[k] + '.' } : null;
   }
   // ---- typing into another program
   const KEYS = ['enter', 'tab', 'escape', 'backspace', 'save', 'copy', 'paste', 'undo', 'select_all'];

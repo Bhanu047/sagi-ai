@@ -482,6 +482,8 @@ func act(op string, body []byte) ([]byte, error) {
 			return nil, errors.New("The free space could not be read.")
 		}
 		return json.Marshal(map[string]any{"free": s.Bavail * uint64(s.Bsize), "all": s.Blocks * uint64(s.Bsize)})
+	case "meeting":
+		return meeting(a.Kind)
 	case "type":
 		return typeText(a.Words, a.Name, a.Kind)
 	case "target":

@@ -71,6 +71,10 @@ public static partial class SagiAct {
       case "window": return Window(S(a, "name"), S(a, "kind"));
       case "stats": return Out(Stats());
       case "space": { DriveInfo d = new DriveInfo(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))); return Out(new { free = d.AvailableFreeSpace, all = d.TotalSize }); }
+      case "meeting": return Meeting(S(a, "kind"));
+      case "desk": return Desk();
+      case "icons": return Icons(S(a, "name"));
+      case "deckkey": return PressKey(S(a, "name"));
       case "type": return TypeText(S(a, "words"), S(a, "name"), S(a, "kind"));
       case "target": return Out(new { title = Title(Target(S(a, "name"))) });
       case "settings": return Settings(S(a, "name"));
@@ -353,8 +357,9 @@ public static partial class SagiAct {
     }, IntPtr.Zero);
     if (best == IntPtr.Zero) throw new Exception(n == "" ? "No other window is open to type in." : "I could not find a window called " + name + ". Open it first."); return best;
   }
+  static uint Far(ushort k) { return k >= 37 && k <= 40 || k == 91 ? 1u : 0u; } // the arrows and the Windows key are marked for Windows
   static void Keys(params ushort[] l) {
-    List<Input> i = new List<Input>(); foreach (ushort k in l) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; i.Add(a); } foreach (ushort k in l.Reverse()) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; a.U.K.Flags = 2; i.Add(a); }
+    List<Input> i = new List<Input>(); foreach (ushort k in l) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; a.U.K.Flags = Far(k); i.Add(a); } foreach (ushort k in l.Reverse()) { Input a = new Input(); a.Type = 1; a.U.K.Vk = k; a.U.K.Flags = 2 | Far(k); i.Add(a); }
     SendInput((uint)i.Count, i.ToArray(), Marshal.SizeOf(typeof(Input)));
   }
   // Close or minimize the window of another program. It closes like the X button: a program with unsaved work asks first.
@@ -397,6 +402,91 @@ public static partial class SagiAct {
       if (!moved) throw new Exception(t + " did not let Sagi move it.");
       return Out(new { ok = true, title = t, where = where });
     } finally { if (was != IntPtr.Zero) SetThreadDpiAwarenessContext(was); }
+  }
+  // The keys of a video call: Teams, Zoom, or Google Meet in a browser. A key is pressed only when such a window is really in front,
+  // because the same keys do other things elsewhere. "front" only tells whether a call program is in front.
+  static string Call(IntPtr h) {
+    string p = Program(h).ToLowerInvariant().Replace(" ", ""), t = Title(h); if (t == "") return "";
+    if (p == "ms-teams" || p == "teams") return "Teams"; if (p == "zoom" && Regex.IsMatch(t, "Meeting|Webinar", RegexOptions.IgnoreCase)) return "Zoom";
+    return Regex.IsMatch(p, "^(chrome|msedge|brave|firefox|opera|vivaldi)$") && Regex.IsMatch(t, "^Meet( |\u2013|-|:|$)") ? "Meet" : "";
+  }
+  static byte[] Meeting(string kind) {
+    if (kind == "front") return Out(new { app = Call(GetForegroundWindow()) });
+    IntPtr h = IntPtr.Zero, front = GetForegroundWindow(); if (Call(front) != "") h = front;
+    else EnumWindows(delegate(IntPtr w, IntPtr x) { if (!IsWindowVisible(w) || (GetWindowLong(w, -20) & 0x80) != 0 || Call(w) == "") return true; h = w; return false; }, IntPtr.Zero);
+    if (h == IntPtr.Zero) throw new Exception("I see no meeting in Teams, Zoom or Google Meet."); string app = Call(h); ushort[] keys = null;
+    if (app == "Teams") switch (kind) { case "mic": keys = new ushort[] { 17, 16, 77 }; break; case "camera": keys = new ushort[] { 17, 16, 79 }; break; case "hand": keys = new ushort[] { 17, 16, 75 }; break; case "share": keys = new ushort[] { 17, 16, 69 }; break; case "leave": keys = new ushort[] { 17, 16, 72 }; break; }
+    if (app == "Zoom") switch (kind) { case "mic": keys = new ushort[] { 18, 65 }; break; case "camera": keys = new ushort[] { 18, 86 }; break; case "hand": keys = new ushort[] { 18, 89 }; break; case "share": keys = new ushort[] { 18, 83 }; break; case "leave": keys = new ushort[] { 18, 81 }; break; }
+    if (app == "Meet") switch (kind) { case "mic": keys = new ushort[] { 17, 68 }; break; case "camera": keys = new ushort[] { 17, 69 }; break; case "hand": keys = new ushort[] { 17, 18, 72 }; break; }
+    if (keys == null) throw new Exception(app + " has no key for that. Please click it in the meeting.");
+    if (GetForegroundWindow() != h) { if (IsIconic(h)) ShowWindow(h, 9); Keys(18); SetForegroundWindow(h); for (int i = 0; i < 20 && GetForegroundWindow() != h; i++) System.Threading.Thread.Sleep(50); System.Threading.Thread.Sleep(150); }
+    if (GetForegroundWindow() != h || Call(h) != app) throw new Exception("Windows did not let Sagi go to the meeting. Click in it once, and try again.");
+    Keys(keys); return Out(new { ok = true, app = app });
+  }
+  // ---- the desk companion on the phone: what this computer is doing, and keys for the program in front
+  [StructLayout(LayoutKind.Sequential)] struct DeskMem { public uint Size, Load; public ulong All, Free, A, B, C, D, E; }
+  [StructLayout(LayoutKind.Sequential)] struct DeskPower { public byte Plug, Flag, Percent, X; public int Left, Full; }
+  [DllImport("kernel32")] static extern bool GlobalMemoryStatusEx(ref DeskMem m);
+  [DllImport("kernel32")] static extern bool GetSystemPowerStatus(out DeskPower p);
+  [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ILoud { [PreserveSig] int A(IntPtr x); [PreserveSig] int B(IntPtr x); [PreserveSig] int C(out uint n); [PreserveSig] int D(float v, IntPtr g); [PreserveSig] int Set(float v, IntPtr g); [PreserveSig] int F(out float v); [PreserveSig] int Get(out float v); }
+  static ILoud Loud() {
+    IDevice d; object o; Guid g = typeof(ILoud).GUID; if (((IDevices)new Speakers()).GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null || d.Activate(ref g, 23, IntPtr.Zero, out o) != 0) throw new Exception("This PC has no speaker."); return (ILoud)o;
+  }
+  static readonly object cpuLock = new object(); static long idle0, all0; static int cpu0;
+  static int Cpu() {
+    lock (cpuLock) { long i, k, u; if (!GetSystemTimes(out i, out k, out u)) return -1; long all = k + u, a = all - all0, b = i - idle0; if (a < 5000000) return cpu0; if (all0 != 0) cpu0 = (int)Math.Max(0, Math.Min(100, 100 - b * 100 / a)); else cpu0 = -1; all0 = all; idle0 = i; return cpu0; }
+  }
+  // The song, read from the name of the window that plays it.
+  static string Playing() {
+    string found = ""; EnumWindows(delegate(IntPtr h, IntPtr x) {
+      if (!IsWindowVisible(h)) return true; string t = Title(h); if (t == "") return true; Match m = Regex.Match(t, @"^(?:\(\d+\) )?(.+?) - YouTube(?: Music)?(?: |-|$)"); if (m.Success && found == "") found = m.Groups[1].Value;
+      if (t.Contains(" - ") && Program(h).Equals("spotify", StringComparison.OrdinalIgnoreCase)) { found = t; return false; } return true;
+    }, IntPtr.Zero); return found.Length > 120 ? found.Substring(0, 120) : found;
+  }
+  static byte[] Desk() {
+    IntPtr h = GetForegroundWindow(); int mem = -1, battery = -1, volume = -1; bool plug = false; string song = ""; double free = -1;
+    try { DeskMem m = new DeskMem(); m.Size = (uint)Marshal.SizeOf(typeof(DeskMem)); if (GlobalMemoryStatusEx(ref m)) mem = (int)m.Load; } catch { }
+    try { DeskPower p; if (GetSystemPowerStatus(out p)) { plug = p.Plug == 1; if (p.Percent <= 100 && (p.Flag & 128) == 0) battery = p.Percent; } } catch { }
+    try { float v; if (Loud().Get(out v) == 0) volume = (int)Math.Round(v * 100); } catch { } try { song = Playing(); } catch { }
+    try { free = Math.Round(new DriveInfo(Path.GetPathRoot(Home)).AvailableFreeSpace / 1e9); } catch { }
+    return Out(new { app = Call(h), prog = Program(h).ToLowerInvariant(), cpu = Cpu(), mem = mem, battery = battery, plug = plug, volume = volume, song = song, free = free });
+  }
+  // The pictures of apps, as Windows draws them. The names come one per line, twelve at most.
+  [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IPicture { [PreserveSig] int GetImage(long size, int flags, out IntPtr bitmap); }
+  [DllImport("shell32", CharSet = CharSet.Unicode, PreserveSig = true)] static extern int SHCreateItemFromParsingName(string name, IntPtr bind, ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IPicture o);
+  [StructLayout(LayoutKind.Sequential)] struct Dib { public int Type, W, H, Stride; public ushort Planes, Bits; public IntPtr Data; public int Size, Width, Height; public ushort P, B; public int C, SizeImage, X, Y, Used, Important, F0, F1, F2; public IntPtr Section; public int Offset; }
+  [DllImport("gdi32")] static extern int GetObject(IntPtr h, int n, out Dib d);
+  [DllImport("gdi32")] static extern bool DeleteObject(IntPtr h);
+  static byte[] Icons(string ids) {
+    Dictionary<string, string> all = new Dictionary<string, string>();
+    foreach (string id in ids.Split('\n').Where(x => x != "").Take(12)) {
+      IntPtr h = IntPtr.Zero; try {
+        Guid g = typeof(IPicture).GUID; IPicture p; if (SHCreateItemFromParsingName("shell:AppsFolder\\" + id, IntPtr.Zero, ref g, out p) != 0 || p == null) continue;
+        if (p.GetImage(96L << 32 | 96L, 4, out h) != 0 || h == IntPtr.Zero) continue; Dib d; if (GetObject(h, Marshal.SizeOf(typeof(Dib)), out d) == 0 || d.Bits != 32 || d.Data == IntPtr.Zero) continue;
+        using (var b = new System.Drawing.Bitmap(d.W, d.H, d.Stride, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, d.Data)) using (var c = new System.Drawing.Bitmap(b)) using (MemoryStream m = new MemoryStream()) {
+          if (d.Height > 0) c.RotateFlip(System.Drawing.RotateFlipType.RotateNoneFlipY); c.Save(m, System.Drawing.Imaging.ImageFormat.Png); all[id] = Convert.ToBase64String(m.ToArray());
+        }
+      } catch { } finally { if (h != IntPtr.Zero) DeleteObject(h); }
+    }
+    return Out(all);
+  }
+  // Only these keys, by name. None of them closes a program, deletes something or sends something.
+  static readonly Dictionary<string, ushort[]> DeckKeys = new Dictionary<string, ushort[]> {
+    { "copy", new ushort[] { 17, 67 } }, { "paste", new ushort[] { 17, 86 } }, { "cut", new ushort[] { 17, 88 } }, { "undo", new ushort[] { 17, 90 } }, { "redo", new ushort[] { 17, 89 } }, { "save", new ushort[] { 17, 83 } }, { "find", new ushort[] { 17, 70 } }, { "all", new ushort[] { 17, 65 } }, { "print", new ushort[] { 17, 80 } }, { "new", new ushort[] { 17, 78 } }, { "bold", new ushort[] { 17, 66 } }, { "bigger", new ushort[] { 17, 187 } }, { "smaller", new ushort[] { 17, 189 } },
+    { "newtab", new ushort[] { 17, 84 } }, { "closetab", new ushort[] { 17, 87 } }, { "reopen", new ushort[] { 17, 16, 84 } }, { "nexttab", new ushort[] { 17, 9 } }, { "back", new ushort[] { 18, 37 } }, { "forward", new ushort[] { 18, 39 } }, { "reload", new ushort[] { 17, 82 } },
+    { "show", new ushort[] { 116 } }, { "right", new ushort[] { 39 } }, { "left", new ushort[] { 37 } }, { "black", new ushort[] { 66 } }, { "escape", new ushort[] { 27 } }, { "slide", new ushort[] { 17, 77 } }, { "filter", new ushort[] { 17, 16, 76 } }, { "sum", new ushort[] { 18, 187 } }, { "today", new ushort[] { 17, 186 } },
+    { "gofile", new ushort[] { 17, 80 } }, { "commands", new ushort[] { 17, 16, 80 } }, { "findall", new ushort[] { 17, 16, 70 } }, { "terminal", new ushort[] { 17, 192 } }, { "comment", new ushort[] { 17, 191 } }, { "format", new ushort[] { 16, 18, 70 } }, { "reply", new ushort[] { 17, 82 } }, { "replyall", new ushort[] { 17, 16, 82 } },
+    { "desktop", new ushort[] { 91, 68 } }, { "halfleft", new ushort[] { 91, 37 } }, { "halfright", new ushort[] { 91, 39 } }, { "windows", new ushort[] { 91, 9 } }, { "emoji", new ushort[] { 91, 190 } }, { "clipboard", new ushort[] { 91, 86 } } };
+  static byte[] PressKey(string name) {
+    Match v = Regex.Match(name, "^volume:(\\d{1,3})$"); if (v.Success) { if (Loud().Set(Math.Min(100, int.Parse(v.Groups[1].Value)) / 100f, IntPtr.Zero) != 0) throw new Exception("The volume did not change."); return Out(new { ok = true }); }
+    ushort[] keys; if (!DeckKeys.TryGetValue(name, out keys)) throw new Exception("Sagi cannot press that key.");
+    IntPtr h = GetForegroundWindow(); string p = Program(h).ToLowerInvariant();
+    if (keys[0] != 91) {
+      if (p == "sagi" || Regex.IsMatch(Title(h), "^Sagi( AI)?( |$)")) { h = Target(""); p = Program(h).ToLowerInvariant(); Keys(18); SetForegroundWindow(h); for (int i = 0; i < 20 && GetForegroundWindow() != h; i++) System.Threading.Thread.Sleep(50); System.Threading.Thread.Sleep(120); if (GetForegroundWindow() != h) throw new Exception("Click in the program on the computer once, and try again."); }
+      if (p == "" || Shells.Contains(p.Replace(" ", ""))) throw new Exception("For your safety, Sagi does not press keys in this program.");
+    }
+    Keys(keys); return Out(new { ok = true });
   }
   static byte[] TypeText(string text, string name, string key) {
     IntPtr h = Target(name); if (Shells.Contains(Program(h).Replace(" ", ""))) throw new Exception("For your safety, Sagi does not type into " + Title(h) + ".");

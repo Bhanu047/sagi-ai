@@ -129,6 +129,18 @@ function Start-App([string]$json) {
   Start-Process explorer.exe "shell:AppsFolder\$($a.AppID)"
   return (ConvertTo-Json @{ ok = $true; name = $a.Name } -Compress)
 }
+# Every app of the Start menu, for the Apps page of the phone. The phone may start only what is in this list.
+function Get-Apps {
+  if (-not $script:apps -or ((Get-Date) - $script:appsAt).TotalMinutes -gt 10) {
+    $script:apps = @(Get-StartApps | Where-Object { $_.Name -and $_.AppID -and $_.AppID -notmatch '^https?:|\.(url|chm|html?|txt|pdf)$' -and $_.Name -notmatch 'uninstall|readme|release notes|website|documentation' } | Sort-Object Name -Unique); $script:appsAt = Get-Date
+  }
+  return ,$script:apps
+}
+function Open-App([string]$json) {
+  $id = [string]($json | ConvertFrom-Json).name; $a = (Get-Apps) | Where-Object { $_.AppID -ceq $id } | Select-Object -First 1
+  if (-not $a) { throw 'That app is not on this computer any more.' }
+  Start-Process explorer.exe "shell:AppsFolder\$($a.AppID)"; return (ConvertTo-Json @{ ok = $true; name = $a.Name } -Compress)
+}
 # Downloads and checks the newest version, then lets it install itself. Sagi closes and opens again.
 function Start-Update {
   $new = & (Join-Path $PSScriptRoot 'get.ps1') -DownloadOnly
@@ -136,6 +148,8 @@ function Start-Update {
 }
 function Invoke-Act([string]$op, [string]$body) {
   if ($op -eq 'update') { Start-Update; return ,[Text.Encoding]::UTF8.GetBytes('{"ok":true}') }
+  if ($op -eq 'apps') { return ,[Text.Encoding]::UTF8.GetBytes((ConvertTo-Json @{ items = @((Get-Apps) | ForEach-Object { @{ name = $_.Name; id = $_.AppID } }) } -Compress -Depth 4)) }
+  if ($op -eq 'launch') { return ,[Text.Encoding]::UTF8.GetBytes((Open-App $body)) }
   if ($op -eq 'app') { return ,[Text.Encoding]::UTF8.GetBytes((Start-App $body)) }
   if ($op -like 'pilot_*') {
     if (-not ('SagiPilot' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Pilot.cs') -ReferencedAssemblies System, System.Core, System.Web.Extensions, System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase }
