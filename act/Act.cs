@@ -407,14 +407,16 @@ public static partial class SagiAct {
   // because the same keys do other things elsewhere. "front" only tells whether a call program is in front.
   static string Call(IntPtr h) {
     string p = Program(h).ToLowerInvariant().Replace(" ", ""), t = Title(h); if (t == "") return "";
-    if (p == "ms-teams" || p == "teams") return "Teams"; if (p == "zoom" && Regex.IsMatch(t, "Meeting|Webinar", RegexOptions.IgnoreCase)) return "Zoom";
-    return Regex.IsMatch(p, "^(chrome|msedge|brave|firefox|opera|vivaldi)$") && Regex.IsMatch(t, "^Meet( |\u2013|-|:|$)") ? "Meet" : "";
+    if (p == "ms-teams" || p == "teams") return Regex.IsMatch(t, @"^(Chat|Calendar|Activity|Teams|Calls|Files|OneDrive|Apps|Copilot|Communities|Microsoft Teams|Search|Settings)( \||$)") ? "" : "Teams"; if (p == "zoom" && Regex.IsMatch(t, "Meeting|Webinar", RegexOptions.IgnoreCase)) return "Zoom";
+    return Regex.IsMatch(p, "^(chrome|msedge|brave|firefox|opera|vivaldi)$") && Regex.IsMatch(t, "^Meet( |\u2013|-|:|$)") ? "Meet" : Regex.IsMatch(p, "^(chrome|msedge|brave|firefox|opera|vivaldi)$") && Regex.IsMatch(t, @"Meeting.*\| Microsoft Teams") ? "Teams" : Regex.IsMatch(p, "^(chrome|msedge|brave|firefox|opera|vivaldi)$") && Regex.IsMatch(t, "Zoom.*Meeting|Meeting.*Zoom") ? "Zoom" : "";
   }
   static byte[] Meeting(string kind) {
     if (kind == "front") return Out(new { app = Call(GetForegroundWindow()) });
     IntPtr h = IntPtr.Zero, front = GetForegroundWindow(); if (Call(front) != "") h = front;
     else EnumWindows(delegate(IntPtr w, IntPtr x) { if (!IsWindowVisible(w) || (GetWindowLong(w, -20) & 0x80) != 0 || Call(w) == "") return true; h = w; return false; }, IntPtr.Zero);
-    if (h == IntPtr.Zero) throw new Exception("I see no meeting in Teams, Zoom or Google Meet."); string app = Call(h); ushort[] keys = null;
+    // Without a call, the mic key switches the microphone of the whole computer.
+    if (h == IntPtr.Zero && kind == "mic") { ILoud l = Loud(1); bool m; if (l.GetMute(out m) != 0 || l.SetMute(!m, IntPtr.Zero) != 0) throw new Exception("Windows did not switch the microphone."); return Out(new { ok = true, app = "", mic = m ? 1 : 0 }); }
+    if (h == IntPtr.Zero) throw new Exception(kind == "camera" ? "The camera is switched in a call. I see no call in Teams, Zoom or Google Meet." : "I see no call in Teams, Zoom or Google Meet."); string app = Call(h); ushort[] keys = null;
     if (app == "Teams") switch (kind) { case "mic": keys = new ushort[] { 17, 16, 77 }; break; case "camera": keys = new ushort[] { 17, 16, 79 }; break; case "hand": keys = new ushort[] { 17, 16, 75 }; break; case "share": keys = new ushort[] { 17, 16, 69 }; break; case "leave": keys = new ushort[] { 17, 16, 72 }; break; }
     if (app == "Zoom") switch (kind) { case "mic": keys = new ushort[] { 18, 65 }; break; case "camera": keys = new ushort[] { 18, 86 }; break; case "hand": keys = new ushort[] { 18, 89 }; break; case "share": keys = new ushort[] { 18, 83 }; break; case "leave": keys = new ushort[] { 18, 81 }; break; }
     if (app == "Meet") switch (kind) { case "mic": keys = new ushort[] { 17, 68 }; break; case "camera": keys = new ushort[] { 17, 69 }; break; case "hand": keys = new ushort[] { 17, 18, 72 }; break; }
@@ -429,9 +431,10 @@ public static partial class SagiAct {
   [DllImport("kernel32")] static extern bool GlobalMemoryStatusEx(ref DeskMem m);
   [DllImport("kernel32")] static extern bool GetSystemPowerStatus(out DeskPower p);
   [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface ILoud { [PreserveSig] int A(IntPtr x); [PreserveSig] int B(IntPtr x); [PreserveSig] int C(out uint n); [PreserveSig] int D(float v, IntPtr g); [PreserveSig] int Set(float v, IntPtr g); [PreserveSig] int F(out float v); [PreserveSig] int Get(out float v); }
-  static ILoud Loud() {
-    IDevice d; object o; Guid g = typeof(ILoud).GUID; if (((IDevices)new Speakers()).GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null || d.Activate(ref g, 23, IntPtr.Zero, out o) != 0) throw new Exception("This PC has no speaker."); return (ILoud)o;
+  interface ILoud { [PreserveSig] int A(IntPtr x); [PreserveSig] int B(IntPtr x); [PreserveSig] int C(out uint n); [PreserveSig] int D(float v, IntPtr g); [PreserveSig] int Set(float v, IntPtr g); [PreserveSig] int F(out float v); [PreserveSig] int Get(out float v); [PreserveSig] int H(uint c, float v, IntPtr g); [PreserveSig] int I(uint c, float v, IntPtr g); [PreserveSig] int J(uint c, out float v); [PreserveSig] int K(uint c, out float v); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, IntPtr g); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); }
+  static ILoud Loud() { return Loud(0); }
+  static ILoud Loud(int flow) { // 0 is the speaker, 1 the microphone
+    IDevice d; object o; Guid g = typeof(ILoud).GUID; if (((IDevices)new Speakers()).GetDefaultAudioEndpoint(flow, 1, out d) != 0 || d == null || d.Activate(ref g, 23, IntPtr.Zero, out o) != 0) throw new Exception(flow == 1 ? "This PC has no microphone." : "This PC has no speaker."); return (ILoud)o;
   }
   static readonly object cpuLock = new object(); static long idle0, all0; static int cpu0;
   static int Cpu() {
@@ -449,8 +452,9 @@ public static partial class SagiAct {
     try { DeskMem m = new DeskMem(); m.Size = (uint)Marshal.SizeOf(typeof(DeskMem)); if (GlobalMemoryStatusEx(ref m)) mem = (int)m.Load; } catch { }
     try { DeskPower p; if (GetSystemPowerStatus(out p)) { plug = p.Plug == 1; if (p.Percent <= 100 && (p.Flag & 128) == 0) battery = p.Percent; } } catch { }
     try { float v; if (Loud().Get(out v) == 0) volume = (int)Math.Round(v * 100); } catch { } try { song = Playing(); } catch { }
+    int mic = -1, sound = -1; try { bool m; if (Loud(0).GetMute(out m) == 0) sound = m ? 0 : 1; } catch { } try { bool m; if (Loud(1).GetMute(out m) == 0) mic = m ? 0 : 1; } catch { }
     try { free = Math.Round(new DriveInfo(Path.GetPathRoot(Home)).AvailableFreeSpace / 1e9); } catch { }
-    return Out(new { app = Call(h), prog = Program(h).ToLowerInvariant(), cpu = Cpu(), mem = mem, battery = battery, plug = plug, volume = volume, song = song, free = free });
+    return Out(new { app = Call(h), prog = Program(h).ToLowerInvariant(), cpu = Cpu(), mem = mem, battery = battery, plug = plug, volume = volume, mic = mic, sound = sound, song = song, free = free });
   }
   // The pictures of apps, as Windows draws them. The names come one per line, twelve at most.
   [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IPicture { [PreserveSig] int GetImage(long size, int flags, out IntPtr bitmap); }

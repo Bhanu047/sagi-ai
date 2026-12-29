@@ -38,7 +38,7 @@ const Phone = (() => {
   async function act(text) {
     const q = Quick.direct(text), open = /^(?:open|start|launch) (?:the |my )?([^.\/]{2,40})$/i.exec(text.trim()); if (!q && open) return { did: 'Opened ' + (await Act.kit.json('app', { name: open[1] })).name + '.' }; if (!q) return null;
     const name = q.name || 'control_pc'; if (!/^(?:control_pc|open_app|open_website|open_settings|meeting_key|type_text)$/.test(name) || !Act.T[name]) return null;
-    const p = await Act.T[name].plan(q.args || {}, { text, signal: new AbortController().signal, paint() {}, m: {}, auto: true }); if (!p.quiet && !(p.web || p.safe)) return null; await p.run({}, new AbortController().signal); return { did: q.reply || (typeof p.done === 'function' ? p.done({}) : p.done) || 'Done.' };
+    const p = await Act.T[name].plan(q.args || {}, { text, signal: new AbortController().signal, paint() {}, m: {}, auto: true }); if (!p.quiet && !(p.web || p.safe)) return null; await p.run({}, new AbortController().signal); return { did: name !== 'meeting_key' && q.reply || (typeof p.done === 'function' ? p.done({}) : p.done) || 'Done.' };
   }
   function look(m) {
     if (m.kind === 'hear') { hear(m.text).catch(() => '').then(said => post('/phone/out', { id: m.id, text: JSON.stringify({ said }), done: true })).catch(() => {}); return; }
