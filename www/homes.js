@@ -12,7 +12,7 @@ const Homes = (() => {
   const ALL = tool('All tools', 'grid');
   const HINTS = ['Say "Hey Sagi", or type here…', '"What is on my calendar tomorrow?"', '"Remind me to call Priya at 9"', '"Read my new email"', '"Put Chrome on the left"', '"Close everything except Chrome"'];
   const HTML = `
-<div class="hspill" aria-hidden="true"></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
+<div class="hspill" aria-hidden="true"></div><div class="hbars"></div><div class="hall" hidden role="menu" aria-label="All tools"><b>All tools</b><div class="hallL"></div></div><div class="core hcore" aria-hidden="true"></div><div class="htip"></div>
 <section class="view" id="h-orbit">
   <div class="stars"></div><svg class="lines" aria-hidden="true"></svg>
   <div class="o-grid">
@@ -333,13 +333,16 @@ const Homes = (() => {
     const d = Deck.data(); last = d; if (d.sys?.cpu >= 0 && d.sys !== logged) { logged = d.sys; hist.push(d.sys.cpu); if (hist.length > 40) hist.shift(); }
     render(d); words(d);
   }
+  // Alarms, reminders, "Update ready" and meeting notes must never hide behind a design: they come along into it.
+  const BARS = ['notice', 'fresh', 'ring', 'meetBar'];
+  function bars2(on) { const box = q('.hbars'); for (const id of BARS) { const e = $(id); if (!e) continue; if (on && e.parentElement !== box) box.append(e); else if (!on && e.parentElement === box) $('scroll').before(e); } const dr = $('drop'); if (dr) { if (on && dr.parentElement !== root) root.append(dr); else if (!on && dr.parentElement === root) $('form').after(dr); } document.body.classList.toggle('hd-on', on); }
   function show(v) {
-    view = v; root.hidden = false; qa('.view').forEach(s => { s.classList.toggle('on', s.id === 'h-' + v); s.classList.remove('boot'); }); qa('.o-sats .sat').forEach(e => e.classList.remove('shown'));
+    bars2(true); view = v; root.hidden = false; qa('.view').forEach(s => { s.classList.toggle('on', s.id === 'h-' + v); s.classList.remove('boot'); }); qa('.o-sats .sat').forEach(e => e.classList.remove('shown'));
     grow = 0; growT = performance.now() + 700; subKey = ''; q('.hcore').style.opacity = 0; q('.hspill').style.opacity = 0;
     if (v === 'hud') hudStatic(); render(last = Deck.data()); words(last); clock();
     requestAnimationFrame(() => { place(); void root.offsetWidth; sec().classList.add('boot'); setTimeout(() => { q('.hcore').style.opacity = 1; q('.hspill').style.opacity = 1; }, 150); setTimeout(place, 1400); });
   }
-  function hide() { root.hidden = true; view = ''; clearInterval(subT); }
+  function hide() { root.hidden = true; view = ''; clearInterval(subT); bars2(false); }
   function sync() {
     const want = pick(), cv = $('cv'), talking = cv.open && !cv.classList.contains('win'), locked = typeof Lock !== 'undefined' && Lock.on?.();
     const home = want !== 'centre' && !failed && !locked && (talking || !skip && (!$('welcome').hidden || stay));
@@ -353,7 +356,7 @@ const Homes = (() => {
     requestAnimationFrame(frame); if (!root || root.hidden || document.hidden) return;
     const s = { idle: 'rest', listen: 'listen', think: 'think', speak: 'talk' }[document.body.dataset.s || 'idle'] || 'rest';
     if (s !== st) { st = s; root.dataset.s = s; if (last) words(last); setTimeout(place, 60); }
-    if (now - (frame.t || 0) > 250) { frame.t = now; if (last) words(last); }
+    if (now - (frame.t || 0) > 250) { frame.t = now; if (last) words(last); const n = $('chips')?.childElementCount || 0; if (n !== frame.n) { frame.n = n; qa('input.ph').forEach(i => { i.placeholder = n ? (n === 1 ? 'A file is added. Ask about it…' : n + ' files are added. Ask about them…') : HINTS[hint]; }); } }
     if (now > growT && grow < 1) { grow = Math.min(1, grow + .03); if (last) render(last); }
     if (view === 'orbit' && O.ok) { if (O.spin && !O.hold) O.ph += TAU / 150 / 60; move(now); }
     if (view === 'hud') bars(now / 1000);
@@ -376,13 +379,15 @@ const Homes = (() => {
   function begin() {
     if (root) return; root = document.createElement('div'); root.id = 'homes'; root.hidden = true; root.dataset.s = 'rest'; root.innerHTML = HTML; document.body.append(root);
     root.addEventListener('click', e => {
-      const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { tools(b); return; } q('.hall').hidden = true; if (b.dataset.hgo === 'menu') { skip = true; stay = false; hide(); $('menu').click(); } else $(b.dataset.hgo)?.click(); return; }
+      const b = e.target.closest('[data-hgo]'); if (b) { e.preventDefault(); if (b.dataset.hgo === 'all') { tools(b); return; } q('.hall').hidden = true; $(b.dataset.hgo)?.click(); return; }
       if (!e.target.closest('.hall')) q('.hall').hidden = true;
       if (e.target.closest('.hy')) { if (e.isTrusted) Act.answer('yes'); return; } if (e.target.closest('.hn')) { if (e.isTrusted) Act.answer('no'); return; }
       if (e.target.closest('.hs,.hchat')) { skip = true; stay = false; hide(); Act.pending?.()?.scrollIntoView({ block: 'center' }); return; }
       if (e.target.closest('.mic,.hudmic')) { if ($('cv').open) $('cvEnd').click(); else $('conv').click(); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && root && !q('.hall').hidden) q('.hall').hidden = true; });
+    // A new chat, from the chat list or anywhere: back to the design.
+    $('new').addEventListener('click', () => { skip = false; stay = false; setTimeout(sync, 30); });
     root.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input.ph'); if (i) { const t = i.value; i.value = ''; ask(t); } });
     const tip = q('.htip');
     root.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.opacity = 0; return; } tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.top - h - 10; if (y < 8) y = r.bottom + 10; if (t.closest('.o-rail')) { x = r.left - w - 12; y = r.top + r.height / 2 - h / 2; } tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1; });
@@ -394,7 +399,7 @@ const Homes = (() => {
     addEventListener('resize', () => requestAnimationFrame(place));
     // The words under the core can take one line or three: the ring is measured again whenever its room changes.
     let ro = 0; new ResizeObserver(() => { ro ||= requestAnimationFrame(() => { ro = 0; place(); }); }).observe(q('#h-orbit .o-stage'));
-    setInterval(clock, 1000); setInterval(() => { hint = (hint + 1) % HINTS.length; qa('input.ph').forEach(i => { i.placeholder = HINTS[hint]; }); }, 4200); qa('input.ph').forEach(i => { i.placeholder = HINTS[0]; });
+    setInterval(clock, 1000); setInterval(() => { hint = (hint + 1) % HINTS.length; if (!$('chips')?.childElementCount) qa('input.ph').forEach(i => { i.placeholder = HINTS[hint]; }); }, 4200); qa('input.ph').forEach(i => { i.placeholder = HINTS[0]; });
     requestAnimationFrame(frame); draw();
   }
   return { begin, draw, LIST, get ink() { return !!root && !root.hidden && view === 'daylight'; }, get view() { return view; }, phase: p => { if (O.spin) O.ph = p; move(performance.now()); return { ok: O.ok, spin: O.spin, W: O.W, H: O.H, rx: O.rx, ry: O.ry, r: O.r, sz: O.sz }; } };
