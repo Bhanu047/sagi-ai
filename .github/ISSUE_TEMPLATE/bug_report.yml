@@ -1,8 +1,11 @@
 name: Bug
 description: Something broke
 title: "[Bug] "
-labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste passwords, app passwords, pairing codes, or private files.
   - type: dropdown
     id: platform
     attributes:
@@ -15,6 +18,16 @@ body:
         - Glasses
     validations:
       required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed
+      options:
+        - Setup file from Releases
+        - One-line install
+        - Built from source
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
@@ -23,14 +36,47 @@ body:
     validations:
       required: true
   - type: textarea
-    id: what
+    id: steps
     attributes:
-      label: What happened
-      description: What you asked Sagi to do, and what it did instead.
+      label: Steps
+      description: What you asked Sagi to do, in order.
+      placeholder: |
+        1. I said "close everything except Chrome"
+        2. Sagi showed a list
+        3. I pressed Yes
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once
     validations:
       required: true
   - type: textarea
     id: error
     attributes:
       label: Error text
-      description: Paste the message. Do not paste passwords, pairing codes, or private files.
+      description: Optional. Leave out anything private.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you submit
+      options:
+        - label: This report has no passwords, pairing codes, or private files
+          required: true
