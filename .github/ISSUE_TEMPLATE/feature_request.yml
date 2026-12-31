@@ -1,7 +1,6 @@
 name: Feature
 description: Something Sagi should do
 title: "[Feature] "
-labels: ["enhancement"]
 body:
   - type: textarea
     id: need
@@ -22,3 +21,17 @@ body:
         - Something else
     validations:
       required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What you do today instead, and how often.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you submit
+      options:
+        - label: This request has no passwords, pairing codes, or private files
+          required: true
