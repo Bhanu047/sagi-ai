@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security
+    url: https://github.com/Bhanu047/sagi-ai/blob/main/SECURITY.md
+    about: What Sagi can do, and what you should not paste into an issue.
