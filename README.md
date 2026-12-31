@@ -51,6 +51,15 @@ See the full list further down.
 
 This is an early but usable version. Core features (chat, voice, computer control, files, reminders) work well. Some advanced pieces (glasses support, multi-language voices, meeting notes) are still experimental. Please open an issue if something breaks.
 
+### Known limitations
+
+- Needs ~10 GB free disk space and works best with 16 GB RAM (falls back to a smaller model on 8 GB).
+- The app is not yet code-signed, so Windows and Mac show a security warning on first run.
+- Web search requires a free Ollama account.
+- Phone companion requires your computer to be on (or use the separate [Sagi Phone](https://github.com/Bhanu047/sagi-phone) app for on-device AI).
+- Glasses support and some multi-language voices are still experimental.
+- Sagi can make mistakes — always check important facts, especially health, legal or money topics.
+
 ## Full feature list
 
 - Control the whole computer, on Windows, Mac and Linux:
@@ -222,6 +231,10 @@ node --test
 ```
 
 They check how Sagi understands times and reminders, chooses parts of long files, and hears goodbyes. They need Node 22 and nothing else. On GitHub, each change is also installed on real Windows and Mac computers, where Sagi has to listen, speak, save a reminder, work with files, answer a phone, and use a pretend email server. When all of that passes on `main`, a new release is made by itself.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for project structure, how to run tests, and how to submit issues or pull requests.
 
 ## License
 
