@@ -1,8 +1,37 @@
 # Sagi AI
 
-A free, private AI assistant that runs on your own Windows PC, Mac or Linux computer. Talk to it, let it control your computer, find files and help with email, set reminders and practice for job interviews. I made it for myself, and I am sharing it so anyone who needs an assistant like this can use it too. Created by [Bhanu Vejendla](https://bhanuvejendla.com).
+**A free, private AI assistant that runs entirely on your own computer.**
+
+Talk to it. Let it control your Windows, Mac or Linux PC. Find files, handle email, set reminders, practice interviews, and more — without sending your data to the cloud.
+
+Created by [Bhanu Vejendla](https://bhanuvejendla.com).
 
 ![Sagi's home: this computer on the left, her living core in the middle, your day on the right](docs/home.png)
+
+## Quick start
+
+You need ~10 GB free disk space. 16 GB RAM is best (it still works with 8 GB using a smaller model).
+
+| Platform | Download | Then |
+|---|---|---|
+| **Windows** | [Sagi-Setup.exe](https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Setup.exe) | Open it → **Install** |
+| **Mac** | [Sagi-Mac-Setup.zip](https://github.com/Bhanu047/sagi-ai/releases/latest/download/Sagi-Mac-Setup.zip) | Open the zip → **Install Sagi** |
+| **Linux** (Mint / Ubuntu) | [install-linux.sh](https://github.com/Bhanu047/sagi-ai/raw/main/install-linux.sh) | `bash ~/Downloads/install-linux.sh` |
+
+First launch will show a security warning (the app is not yet code-signed). On Windows click **More info → Run anyway**. On Mac go to **System Settings → Privacy & Security → Open Anyway**.
+
+One-line install options and more details are in the [Install](#install) section below.
+
+## What it can do
+
+- **Control your computer** — keys, mouse, windows, volume, Wi-Fi, wallpaper, and more. Dangerous actions always ask for your Yes first.
+- **Voice** — hands-free talk with “Hey Sagi”, natural speech, and support for many accents and languages.
+- **Files & email** — read, search, write and send (Gmail/Yahoo). Always asks before changing or deleting anything.
+- **Your day** — calendar, reminders, to-do list, morning briefing, meeting notes.
+- **Phone companion** — use it from your phone over Wi-Fi (or with [Sagi Phone](https://github.com/Bhanu047/sagi-phone) for a full Android desk companion).
+- **Privacy first** — chats, files and voice stay on your machine. Only search queries (or town name for weather) leave your computer.
+
+See the full list further down.
 
 ![Talk happens inside your design: Orbit, Terminal, Daylight and Command centre](docs/conversation.png)
 
@@ -18,7 +47,11 @@ A free, private AI assistant that runs on your own Windows PC, Mac or Linux comp
 
 *The answers in these pictures are sample text.*
 
-## What Sagi can do
+## Status
+
+This is an early but usable version. Core features (chat, voice, computer control, files, reminders) work well. Some advanced pieces (glasses support, multi-language voices, meeting notes) are still experimental. Please open an issue if something breaks.
+
+## Full feature list
 
 - Control the whole computer, on Windows, Mac and Linux:
   - Press any key or shortcut: "Press Ctrl Shift T", "Press down 3 times". Shortcuts that close or delete something ask first
