@@ -1,0 +1,36 @@
+name: Bug
+description: Something broke
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where
+      options:
+        - Windows
+        - Mac
+        - Linux
+        - Phone link
+        - Glasses
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sagi version
+      description: Shown in the app, or the release you installed.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked Sagi to do, and what it did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text
+      description: Paste the message. Do not paste passwords, pairing codes, or private files.
