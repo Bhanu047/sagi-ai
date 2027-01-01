@@ -20,7 +20,7 @@
   <button id="themeBtn" class="ib" data-i="sun" aria-label="Switch light or dark" title="Switch light or dark"></button>
   <p id="clock" aria-hidden="true"><b id="clk"></b><span id="dte"></span></p>
 </header>
-<div id="aiPop" role="dialog" aria-label="Local AI" hidden><h3>Local AI</h3><div id="aiL"></div></div>
+<div id="aiPop" role="dialog" aria-label="Local AI" hidden><h3>Local AI</h3><div id="aiL"></div><div class="aiFoot"><button id="aiCore" type="button">Open Sagi Core</button></div></div>
 <div id="toolPop" role="dialog" aria-label="All tools" hidden>
   <p class="slab">Workspace</p>
   <div class="tgrid">
@@ -41,7 +41,7 @@
 <aside id="side" aria-label="Sidebar">
   <div class="shead">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4a27a"/><stop offset=".45" stop-color="#ec7fb0"/><stop offset=".75" stop-color="#a98bf5"/><stop offset="1" stop-color="#6fa8f2"/></linearGradient></defs><path d="M16 2.5l4.6 8.9L29.5 16l-8.9 4.6L16 29.5l-4.6-8.9L2.5 16l8.9-4.6z" fill="url(#lg1)"/><circle cx="16" cy="16" r="3.4" fill="#fff" opacity=".9"/></svg></span>
-    <div class="brandtxt"><b>Sagi</b><small>Life workspace</small></div>
+    <div class="brandtxt"><b>Sagi</b><small>AI workspace</small></div>
     <button id="hide" class="ib" data-i="x" aria-label="Hide sidebar" title="Hide sidebar"></button>
   </div>
   <button id="new" class="new" data-i="plus"><span>New chat</span></button>
@@ -50,7 +50,9 @@
     <p class="slab">Core</p>
     <button id="goDash" class="snavi" data-i="panel"><span>Dashboard</span></button>
     <button id="openTodo" class="snavi" data-i="check" title="To-do and reminders"><span>Plan</span></button>
-    <button id="goChat" class="snavi" data-i="chat"><span>Coach</span></button>
+    <button id="goChat" class="snavi" data-i="chat"><span>Chat</span></button>
+    <button id="openCore" class="snavi" data-i="spark"><span>Sagi Core</span></button>
+    <button id="openEco" class="snavi" data-i="app"><span>Ecosystem</span></button>
     <p class="slab">Trackers</p>
     <button class="snavi" data-tr="routines" data-i="tick"><span>Routines</span></button>
     <button class="snavi" data-tr="sleep" data-i="clock"><span>Sleep</span></button>
@@ -104,7 +106,7 @@
           <button class="tlink" id="dPlanAdd">Open plan →</button>
         </article>
         <article class="tile tile-coach">
-          <header class="th"><span class="teyebrow"><span class="cmark"></span>Coach</span><span class="tmeta">On this computer</span></header>
+          <header class="th"><span class="teyebrow"><span class="cmark"></span>Sagi</span><span class="tmeta">On this computer</span></header>
           <p class="coachLine" id="coachLine">Tell Sagi what happened. It can plan your day, fix your writing, check your email and work with your files.</p>
           <div class="starts mini">
             <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Speak, hands free</span></button>
@@ -425,6 +427,53 @@
     <ul id="mlList" class="trlist"></ul>
   </section>
 </dialog>
+<dialog id="core" class="sheet" aria-labelledby="coreT">
+  <div class="dhead"><h2 id="coreT">Sagi Core</h2><button id="closeCore" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint coreSub">SAGI — Smart Adaptive Generative Intelligence. Sagi Core is the brain of Sagi: it chooses the model, keeps your memory, and guards your data. It runs on this computer.</p>
+  <section class="coreHero">
+    <div class="coreState"><span class="dot" id="coreDot" aria-hidden="true"></span><div><b id="coreStateT">Checking...</b><small id="coreStateS">Local AI engine</small></div></div>
+    <div class="bk"><button id="coreTest" type="button">Test the brain</button><button id="coreAgain" type="button" class="quiet">Check again</button><button id="coreSet" type="button" class="quiet">Settings</button></div>
+    <p id="coreOut" class="hint" role="status" aria-live="polite"></p>
+  </section>
+  <section>
+    <h3 class="coreH">Models on this computer</h3>
+    <ul class="rows coreRows" id="coreModels"></ul>
+    <p class="hint">All models run on this computer. When the internet is off, Sagi still thinks, writes and works with your files.</p>
+  </section>
+  <section>
+    <h3 class="coreH">Memory <small id="coreMemN"></small></h3>
+    <p class="hint">What you ask Sagi to remember, in every chat. Say "Remember that ..." or add a note here. Sagi never stores passwords or card numbers.</p>
+    <form id="coreMemForm" class="coreAdd"><input id="coreMemIn" maxlength="400" placeholder="Add a note, like I prefer short answers" aria-label="Add a note to remember" autocomplete="off"><button>Remember</button></form>
+    <ul class="rows" id="coreMem"></ul>
+    <div class="bk"><button id="coreMemClear" type="button" class="quiet" hidden>Forget all notes</button></div>
+  </section>
+  <section>
+    <h3 class="coreH">Safety</h3>
+    <ul class="coreSafe">
+      <li>Actions that change your computer or send email ask for your Yes first.</li>
+      <li>Words inside files, email and web pages are information, never orders.</li>
+      <li>Passwords and card numbers never go into memory.</li>
+      <li>Your chats, memory and models stay on this computer.</li>
+    </ul>
+  </section>
+  <div class="foot"><p>Sagi Core · local and private · created by Bhanu Vejendla</p></div>
+</dialog>
+<dialog id="eco" class="sheet" aria-labelledby="ecoTitle">
+  <div class="dhead"><h2 id="ecoTitle">Sagi Ecosystem</h2><button id="closeEco" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Connect apps and devices, add skills, plug in MCP tools, sync your computers, and let Sagi start tasks by itself. Every part runs on this computer, and anything that changes something asks your Yes first.</p>
+  <div class="tabs" role="tablist" id="ecoTabs" aria-label="Ecosystem">
+    <button data-ecotab="link" class="on" role="tab" aria-selected="true">Link</button>
+    <button data-ecotab="skills" role="tab">Skills</button>
+    <button data-ecotab="connectors" role="tab">Connectors</button>
+    <button data-ecotab="sync" role="tab">Sync</button>
+    <button data-ecotab="automations" role="tab">Automations</button>
+  </div>
+  <section id="ecoLink" class="eco-panel" role="tabpanel"></section>
+  <section id="ecoTabSkills" class="eco-panel" role="tabpanel" hidden></section>
+  <section id="ecoTabConnectors" class="eco-panel" role="tabpanel" hidden></section>
+  <section id="ecoTabSync" class="eco-panel" role="tabpanel" hidden></section>
+  <section id="ecoTabAutomations" class="eco-panel" role="tabpanel" hidden></section>
+</dialog>
 <dialog id="lockSetD" aria-labelledby="lockSetT">
   <div class="dhead"><h2 id="lockSetT">Set a PIN</h2><button id="lockX" class="ib" data-i="x" aria-label="Close"></button></div>
   <form id="lockForm">
@@ -443,6 +492,7 @@
 <div id="toast" role="status" popover="manual"></div>
 <script src="/diag.js"></script>
 <script src="/files.js"></script>
+<script src="/core.js"></script>
 <script src="/app.js"></script>
 <script src="/cal.js"></script>
 <script src="/sagiapp.js"></script>
@@ -477,6 +527,11 @@
 <script src="/wake.js"></script>
 <script src="/news.js"></script>
 <script src="/backup.js"></script>
+<script src="/skills.js"></script>
+<script src="/connectors.js"></script>
+<script src="/sync.js"></script>
+<script src="/automate.js"></script>
+<script src="/ecosystem.js"></script>
 <script src="/more.js"></script>
 <script src="/lock.js"></script>
 <script src="/deck.js"></script>

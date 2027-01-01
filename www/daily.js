@@ -27,24 +27,24 @@ const Daily = (() => {
   let running = false;
   async function tick() {
     if (running || job || conv || rec || pend.length || Meeting.on) return; const j = (set.daily || []).find(j => due(j)); if (!j) return;
-    running = true; j.last = key(new Date()); saveSet();
+    running = true; j.last = key(new Date()); j.updatedAt = Date.now(); saveSet();
     try {
       const chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: 'Daily: ' + j.text.slice(0, 50), m: [], t: Date.now() };
       const a = await send(j.text, false, { chat, aloud: j.aloud });
-      if (a?.err) { j.tries = (j.tries || 0) + 1; if (j.tries < 4) { j.last = ''; await new Promise(r => setTimeout(r, 6e4)); } else j.tries = 0; saveSet(); return; } // Ollama may still be starting
+      if (a?.err) { j.tries = (j.tries || 0) + 1; j.updatedAt = Date.now(); if (j.tries < 4) { j.last = ''; await new Promise(r => setTimeout(r, 6e4)); } else j.tries = 0; saveSet(); return; } // Ollama may still be starting
       j.tries = 0; saveSet(); list(); toast('Your daily job is ready: ' + j.text.slice(0, 60), 'Open', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); open(chat.id); });
       if (document.hidden || !document.hasFocus()) More.notify('Ready: ' + j.text.slice(0, 120));
     } finally { running = false; if ($('pDaily').open) draw1(); }
   }
   function add(text, at, days, aloud) {
-    const now = new Date(), j = { id: fid(), text: text.slice(0, 500), at, days, aloud: !!aloud, last: '' }; if (due(j, now)) j.last = key(now); // a time that has passed today starts tomorrow
+    const now = new Date(), j = { id: fid(), text: text.slice(0, 500), at, days, aloud: !!aloud, last: '', updatedAt: Date.now() }; if (due(j, now)) j.last = key(now); // a time that has passed today starts tomorrow
     set.daily = [...(set.daily || []), j]; saveSet(); Life.tray(true); return j;
   }
   function draw1() {
     const u = $('dailyList'); u.textContent = '';
     for (const j of set.daily || []) {
       const l = el('li'), d = el('div'), s = el('small', '', label(j.days) + ' at ' + nice(j.at) + (j.aloud ? ', read aloud' : '')), c = el('input'), x = el('button', '', 'Delete'), go = el('button', '', 'Run now');
-      c.type = 'checkbox'; c.checked = !j.off; c.setAttribute('aria-label', 'On: ' + j.text); c.onchange = () => { j.off = !c.checked; if (!j.off && due(j)) j.last = key(new Date()); saveSet(); };
+      c.type = 'checkbox'; c.checked = !j.off; c.setAttribute('aria-label', 'On: ' + j.text); c.onchange = () => { j.off = !c.checked; j.updatedAt = Date.now(); if (!j.off && due(j)) j.last = key(new Date()); saveSet(); };
       x.onclick = () => { set.daily = set.daily.filter(k => k !== j); saveSet(); draw1(); toast('Deleted', 'Undo', () => { set.daily.push(j); saveSet(); draw1(); }); };
       go.onclick = () => { if (job || conv) return toast('Wait for Sagi to finish first.'); $('pDaily').close(); fresh(); send(j.text, j.aloud); };
       d.append(el('span', '', j.text), s, go, ' ', x); const w = el('label', 'sw'); w.append(c); l.append(d, w); u.append(l);

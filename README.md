@@ -1,5 +1,7 @@
 # Sagi AI
 
+**SAGI — Smart Adaptive Generative Intelligence.**
+
 **A free, private AI assistant that runs entirely on your own computer.**
 
 Talk to it. Let it control your Windows, Mac or Linux PC. Find files, handle email, set reminders, practice interviews, and more — without sending your data to the cloud.
@@ -30,6 +32,8 @@ One-line install options and more details are in the [Install](#install) section
 - **Your day** — calendar, reminders, to-do list, morning briefing, meeting notes.
 - **Phone companion** — use it from your phone over Wi-Fi (or with [Sagi Phone](https://github.com/Bhanu047/sagi-phone) for a full Android desk companion).
 - **Privacy first** — chats, files and voice stay on your machine. Only search queries (or town name for weather) leave your computer.
+- **Sagi Core** — one local brain for models, memory and safety. It picks the right model for each task, keeps what you ask it to remember in one place, and asks your Yes before actions that change things. It works offline.
+- **Ecosystem** — connect other apps with Sagi Link and its SDK, install skills, add MCP connectors, sync your computers with a locked file, and let automations start tasks while Sagi is open. Open it from **Ecosystem** in the sidebar.
 
 See the full list further down.
 

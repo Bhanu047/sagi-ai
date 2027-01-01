@@ -46,7 +46,7 @@ const Track = (() => {
   const openTasks = () => (set.tasks || []).filter(t => t && !t.bill && !t.done && (!t.due || t.due <= dayEnd()));
   const doneTasks = () => (set.tasks || []).filter(t => t && !t.bill && t.done && t.due && t.due >= dayStart() && t.due <= dayEnd());
   function toggleTask(id) {
-    planOf(() => { const t = (set.tasks || []).find(x => x.id === id); if (t) { t.done = !t.done; if (t.done) t.fired = true; else t.fired = false; } });
+    planOf(() => { const t = (set.tasks || []).find(x => x.id === id); if (t) { t.done = !t.done; t.updatedAt = Date.now(); if (t.done) t.fired = true; else t.fired = false; } });
     dash();
   }
 
@@ -87,7 +87,7 @@ const Track = (() => {
     if (!$id('dDate')) return;
     const t = T(), k = dk(), now = new Date();
     const chat = !!$id('welcome').hidden;
-    setText('topTitle', chat ? 'Coach' : 'Dashboard');
+    setText('topTitle', chat ? 'Chat' : 'Dashboard');
     $id('goDash')?.classList.toggle('on', !chat); $id('goChat')?.classList.toggle('on', chat);
     setText('dDate', now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }));
 
@@ -176,7 +176,7 @@ const Track = (() => {
     if (!t.routines.length) { const li = el('li', 'empty', 'No routines yet. Add one above.'); u.append(li); return; }
     t.routines.forEach(r => {
       const on = doneOn(r, k), c = el('button', 'trcheck' + (on ? ' on' : '')); c.type = 'button'; c.setAttribute('aria-label', 'Done today: ' + r.name);
-      c.onclick = () => { r.log = r.log || {}; if (r.log[k]) delete r.log[k]; else r.log[k] = 1; changed(); };
+      c.onclick = () => { r.log = r.log || {}; if (r.log[k]) delete r.log[k]; else r.log[k] = 1; r.updatedAt = Date.now(); changed(); };
       const s = el('span', 'grow', r.name), n = streak(r), tag = el('span', 'tag', (DAYS_LABEL[r.days] || 'Every day') + (n ? ' · ' + n + ' day' + (n === 1 ? '' : 's') : ''));
       const li = el('li'); if (on) li.className = 'done';
       li.append(c, s, tag, delBtn(r.name, () => { const tt = T(); tt.routines = tt.routines.filter(o => o.id !== r.id); changed(); }));
@@ -299,7 +299,7 @@ const Track = (() => {
     // routines form
     const rf = $id('rtForm'); if (rf) rf.onsubmit = e => {
       e.preventDefault(); const name = $id('rtName').value.trim(); if (!name) return;
-      T().routines.push({ id: uid(), name: name.slice(0, 80), days: $id('rtDays').value, log: {} });
+      T().routines.push({ id: uid(), name: name.slice(0, 80), days: $id('rtDays').value, log: {}, updatedAt: Date.now() });
       $id('rtName').value = ''; changed();
     };
     // sleep form

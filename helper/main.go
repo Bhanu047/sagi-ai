@@ -205,6 +205,10 @@ func body(w http.ResponseWriter, r *http.Request, max int64) ([]byte, bool) {
 
 func serve(w http.ResponseWriter, r *http.Request) {
 	last.Store(time.Now().UnixNano())
+	if strings.HasPrefix(r.URL.Path, "/link/v1/") {
+		serveLink(w, r)
+		return
+	}
 	if r.Host != addr {
 		plain(w, 403, "")
 		return
@@ -355,6 +359,8 @@ func number(r *http.Request, name string, def, min, max int) int {
 
 func main() {
 	flag.Parse()
+	defer mcpStopAll()
+	mcpCleanupOnExit()
 	exe, err := os.Executable()
 	if err != nil {
 		panic(err)
