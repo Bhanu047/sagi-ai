@@ -6,24 +6,64 @@
 <title>Sagi AI</title>
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/homes.css">
+<link rel="stylesheet" href="/life.css">
 </head>
 <body>
 <script src="/welcome.js"></script>
-<div id="sky" aria-hidden="true"></div>
 <header id="top">
-  <div class="mark" aria-hidden="true"><span class="core" data-size="s"></span><b>Sagi</b></div>
-  <p class="stat"><span id="stNow" role="status">Ready</span></p>
+  <button id="menu" class="ib" data-i="menu" aria-label="Show or hide the sidebar" title="Sidebar"></button>
+  <div class="ttl"><b id="topTitle">Dashboard</b><span id="stNow" role="status">Ready</span></div>
   <i class="gap"></i>
-  <p class="stat"><button id="stAi" class="chip2" title="The AI that runs on this computer">Local AI</button></p>
+  <button id="toolBtn" class="quiet tbtnTop" aria-haspopup="dialog">Tools</button>
+  <button id="quickLog" class="quiet tbtnTop">Quick log</button>
+  <button id="stAi" class="chip2" title="The AI that runs on this computer">Local AI</button>
+  <button id="themeBtn" class="ib" data-i="sun" aria-label="Switch light or dark" title="Switch light or dark"></button>
   <p id="clock" aria-hidden="true"><b id="clk"></b><span id="dte"></span></p>
 </header>
 <div id="aiPop" role="dialog" aria-label="Local AI" hidden><h3>Local AI</h3><div id="aiL"></div></div>
-<aside id="side" aria-label="Chats">
-  <div class="brand"><span>Chats</span><button id="hide" class="ib" data-i="x" aria-label="Close chats" title="Close chats"></button></div>
-  <button id="new" class="new" data-i="plus">New chat</button>
+<div id="toolPop" role="dialog" aria-label="All tools" hidden>
+  <p class="slab">Workspace</p>
+  <div class="tgrid">
+    <button id="openMail" class="tbtn" data-i="mail"><span>Email</span></button>
+    <button id="openCal" class="tbtn" data-i="cal"><span>Calendar</span></button>
+    <button id="openPc" class="tbtn" data-i="folder"><span>Files</span></button>
+    <button id="openWrite" class="tbtn" data-i="pen"><span>Writing</span></button>
+    <button id="openDaily" class="tbtn" data-i="clock"><span>Daily</span></button>
+    <button id="openMeet" class="tbtn" data-i="mic"><span>Meetings</span></button>
+    <button id="openJobs" class="tbtn" data-i="case"><span>Jobs</span></button>
+    <button id="openPhone" class="tbtn" data-i="phone"><span>Phone</span></button>
+    <button id="openNum" class="tbtn" data-i="wave" hidden><span>Numbers</span></button>
+    <button id="openLook" class="tbtn" data-i="eye"><span>Appearance</span></button>
+    <button id="openMem" class="tbtn" data-i="gear"><span>Settings</span></button>
+    <button id="dockLock" class="tbtn" data-i="lock" hidden><span>Lock Sagi</span></button>
+  </div>
+</div>
+<aside id="side" aria-label="Sidebar">
+  <div class="shead">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4a27a"/><stop offset=".45" stop-color="#ec7fb0"/><stop offset=".75" stop-color="#a98bf5"/><stop offset="1" stop-color="#6fa8f2"/></linearGradient></defs><path d="M16 2.5l4.6 8.9L29.5 16l-8.9 4.6L16 29.5l-4.6-8.9L2.5 16l8.9-4.6z" fill="url(#lg1)"/><circle cx="16" cy="16" r="3.4" fill="#fff" opacity=".9"/></svg></span>
+    <div class="brandtxt"><b>Sagi</b><small>Life workspace</small></div>
+    <button id="hide" class="ib" data-i="x" aria-label="Hide sidebar" title="Hide sidebar"></button>
+  </div>
+  <button id="new" class="new" data-i="plus"><span>New chat</span></button>
   <label class="find" data-i="find"><input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
-  <nav id="list" aria-label="Saved chats"></nav>
+  <div class="snv">
+    <p class="slab">Core</p>
+    <button id="goDash" class="snavi" data-i="panel"><span>Dashboard</span></button>
+    <button id="openTodo" class="snavi" data-i="check" title="To-do and reminders"><span>Plan</span></button>
+    <button id="goChat" class="snavi" data-i="chat"><span>Coach</span></button>
+    <p class="slab">Trackers</p>
+    <button class="snavi" data-tr="routines" data-i="tick"><span>Routines</span></button>
+    <button class="snavi" data-tr="sleep" data-i="clock"><span>Sleep</span></button>
+    <button class="snavi" data-tr="reflect" data-i="bulb"><span>Reflect</span></button>
+    <button class="snavi" data-tr="gym" data-i="wave"><span>Gym</span></button>
+    <button class="snavi" data-tr="meals" data-i="sun"><span>Nutrition</span></button>
+    <p class="slab slCh">Chats</p>
+    <nav id="list" aria-label="Saved chats"></nav>
+  </div>
+  <div class="sfoot">
+    <button id="footLook" class="srow" data-i="eye"><span>Appearance</span></button>
+    <button id="footSet" class="srow" data-i="gear"><span>Settings</span></button>
+  </div>
 </aside>
 <main>
   <div id="notice" role="status" hidden></div>
@@ -32,15 +72,66 @@
   <div id="meetBar" role="status" hidden><span></span><button class="quiet">Open</button><button>Finish</button></div>
   <div id="scroll">
     <section id="welcome">
-      <div class="core big" aria-hidden="true"></div>
-      <h1 id="hello"></h1>
-      <button id="today" hidden></button>
-      <p id="cue" aria-hidden="true"></p>
-      <div class="starts">
-        <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Just speak, like a phone call</span></button>
-        <button id="askFile" data-i="file"><b>Ask about a file</b><span>PDF, Word, Excel or a photo</span></button>
-        <button data-i="sun" data-t="Help me plan my day. Here is what I need to do: "><b>Plan my day</b><span>Turn tasks into a simple plan</span></button>
-        <button data-i="pen" data-t="Fix the English in this message and keep it friendly: "><b>Fix my message</b><span>Clear, friendly English</span></button>
+      <div class="dhead">
+        <div>
+          <p class="eyebrow" id="dDate"></p>
+          <h1 id="hello"></h1>
+          <p class="dsub">Your plan, routines, sleep, meals, workouts and mood in one place. Tell Sagi what happened and it updates the rest.</p>
+        </div>
+        <button id="today" hidden></button>
+      </div>
+      <div id="dash" class="dash">
+        <article class="tile tile-next">
+          <header class="th"><span class="teyebrow">Next up</span><span class="tmeta" id="nextTime"></span></header>
+          <div class="nextRow">
+            <button class="chk" id="nextChk" aria-label="Mark the next task done" hidden></button>
+            <div class="nextTxt"><b id="nextTitle">Nothing else today</b><span id="nextSub">A clear day. Add a reminder or ask Sagi to plan it.</span></div>
+          </div>
+          <div class="rings">
+            <div class="ring" id="ringPlan">
+              <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" class="rbg"/><circle cx="18" cy="18" r="15.5" class="rfg"/></svg>
+              <div><b id="planN">0</b><span><strong>Plan</strong><small id="planS">0 of 0 done</small></span></div>
+            </div>
+            <div class="ring" id="ringRoutine">
+              <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" class="rbg"/><circle cx="18" cy="18" r="15.5" class="rfg"/></svg>
+              <div><b id="rtN">0</b><span><strong>Routines</strong><small id="rtS">0 of 0 done</small></span></div>
+            </div>
+          </div>
+        </article>
+        <article class="tile tile-plan">
+          <header class="th"><span class="teyebrow"><i class="mi blue" data-i="check"></i>Day plan</span><span class="tmeta" id="planCount"></span></header>
+          <ul id="dPlan" class="plain-list"></ul>
+          <button class="tlink" id="dPlanAdd">Open plan →</button>
+        </article>
+        <article class="tile tile-coach">
+          <header class="th"><span class="teyebrow"><span class="cmark"></span>Coach</span><span class="tmeta">On this computer</span></header>
+          <p class="coachLine" id="coachLine">Tell Sagi what happened. It can plan your day, fix your writing, check your email and work with your files.</p>
+          <div class="starts mini">
+            <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Speak, hands free</span></button>
+            <button id="askFile" data-i="file"><b>Ask about a file</b><span>PDF, Word, Excel or a photo</span></button>
+            <button data-i="sun" data-t="Plan my day. Here is what I need to do: "><b>Plan my day</b><span>Turn tasks into a simple plan</span></button>
+            <button data-i="pen" data-t="Fix the English in this message and keep it friendly: "><b>Fix my message</b><span>Clear, friendly English</span></button>
+          </div>
+          <p class="coachFoot"><button class="tlink" data-go="Check my unread emails from the last 3 days and tell me which ones are important.">Check my email →</button></p>
+        </article>
+        <article class="tile tile-mood">
+          <header class="th"><span class="teyebrow"><i class="mi violet" data-i="bulb"></i>Mood &amp; energy</span><span class="tmeta" id="moodWhen">Today</span></header>
+          <div class="scale"><span>Mood</span><div id="moodBtns" role="group" aria-label="Mood"></div></div>
+          <div class="scale"><span>Energy</span><div id="energyBtns" role="group" aria-label="Energy"></div></div>
+          <button class="tlink" data-tr="reflect">Write in journal →</button>
+        </article>
+        <article class="tile tile-sleep">
+          <header class="th"><span class="teyebrow"><i class="mi sky" data-i="clock"></i>Sleep</span><span class="tmeta">Last night</span></header>
+          <div class="bigstat"><b id="slHours">—</b><span id="slRange"></span></div>
+          <div id="slBars" class="slbars" aria-hidden="true"></div>
+          <button class="tlink" data-tr="sleep">Log sleep →</button>
+        </article>
+        <article class="tile tile-food">
+          <header class="th"><span class="teyebrow"><i class="mi amber" data-i="sun"></i>Nutrition</span><span class="tmeta" id="fdMeals"></span></header>
+          <div class="bigstat"><b id="fdKcal">0</b><span id="fdLeft">of 2,000 kcal</span></div>
+          <div class="bar"><i id="fdBar"></i></div>
+          <div class="water"><span id="wtLabel">Water 0.0 L</span><button id="wt250">+250 ml</button><button id="wt500">+500 ml</button></div>
+        </article>
       </div>
     </section>
     <div id="msgs"></div>
@@ -68,7 +159,7 @@
   <section class="pn" id="pnPc"><h3><i></i>This computer<small id="pcN"></small></h3><div id="pcL" class="pl"></div></section>
   <section class="pn ok" id="pnAi"><h3><i></i>Local AI<small id="aiN"></small></h3><div id="aiL2" class="pl"></div></section>
 </aside>
-<aside id="rp" class="col" aria-label="Your day">
+<aside id="rp" class="col" aria-label="Your day" hidden>
   <h2 class="dayh">Your day<small id="dayN"></small></h2>
   <section class="pn yp" id="pnYes"><h3><i></i>Waiting for you<small id="ysN"></small></h3><div id="ysL" class="pl"></div></section>
   <section class="pn ok" id="pnAct"><h3><i></i>Done today<small id="acN"></small></h3><div id="acL" class="pl"></div></section>
@@ -76,30 +167,13 @@
   <section class="pn" id="pnToday"><h3><i></i>Coming up<small id="tdN"></small></h3><div id="tdL" class="pl"></div></section>
   <section class="pn cy" id="pnMail"><h3><i></i>Inbox<small id="mlN"></small></h3><div id="mlL" class="pl"></div></section>
 </aside>
-<nav id="dock" aria-label="Sagi's tools">
-  <button id="menu" data-i="chat" title="Your chats"><span>Chats</span></button>
-  <button id="openTodo" data-i="check" title="To-do and reminders"><span>To-do</span></button>
-  <button id="openMail" data-i="mail" title="Email"><span>Email</span></button>
-  <button id="openCal" data-i="cal" title="Calendar"><span>Calendar</span></button>
-  <button id="openPc" data-i="folder" title="Files and apps"><span>Files</span></button>
-  <button id="openDaily" data-i="clock" title="Daily jobs"><span>Daily</span></button>
-  <button id="openMeet" data-i="mic" title="Meeting notes"><span>Meeting</span></button>
-  <button id="openWrite" data-i="pen" title="Writing helper"><span>Writing</span></button>
-  <button id="openJobs" data-i="case" title="Job helper"><span>Jobs</span></button>
-  <button id="openPhone" data-i="phone" title="Sagi on my phone"><span>Phone</span></button>
-  <button id="openNum" data-i="wave" title="Sagi numbers" hidden><span>Numbers</span></button>
-  <i class="gap"></i>
-  <button id="openLook" data-i="eye" title="How Sagi looks"><span>Look</span></button>
-  <button id="dockLock" data-i="lock" title="Lock Sagi" hidden><span>Lock</span></button>
-  <button id="openMem" data-i="gear" title="Settings"><span>Settings</span></button>
-</nav>
 <dialog id="mem" class="sheet" aria-labelledby="memT">
   <div class="dhead"><h2 id="memT">Settings</h2><button id="closeMem" class="ib" data-i="x" aria-label="Close"></button></div>
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
     <label class="f">Sagi's voice<select id="voice"></select></label>
-    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="dark"><span>Night</span></label><label><input type="radio" name="theme" value="light"><span>Day</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
+    <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
   <section>
     <label class="sw"><span>Listen for "Hey Sagi"<small>Starts Talk without a click. The sound stays on this computer</small></span><input type="checkbox" id="wake"></label>
@@ -116,7 +190,12 @@
     <label class="f" id="lockMinRow" hidden>Lock by herself after<select id="lockMin"><option value="0">Never, only when Sagi opens</option><option value="1">1 minute without use</option><option value="5">5 minutes without use</option><option value="15">15 minutes without use</option><option value="30">30 minutes without use</option><option value="60">1 hour without use</option></select></label>
     <p class="f">Backup</p>
     <p class="hint">Keeps your chats, notes and to-do list, but not the files you added.</p>
-    <div class="bk"><button id="save">Save backup</button><button id="load" class="quiet">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
+    <label class="sw"><span>Automatic backup<small>Once a day and when Sagi starts. The last 7 stay in Sagi's folder on this computer</small></span><input type="checkbox" id="autoBk"></label>
+    <p id="bkNote" class="hint" role="status"></p>
+    <div class="bk"><button id="save">Save backup</button><button id="load" class="quiet">Restore backup</button><button id="loadBk" class="quiet">Restore last automatic backup</button><input type="file" id="file" accept=".json" hidden></div>
+    <p class="f">Help</p>
+    <p class="hint">If something goes wrong, press this and paste the text into a bug report. It stays on this computer.</p>
+    <div class="bk"><button id="diagCopy" class="quiet">Copy diagnostics</button></div>
   </details>
   <div class="foot"><p><span id="ver"></span> <button id="upCheck">Check for updates</button></p><p>Created by <a href="https://bhanuvejendla.com" target="_blank" rel="noopener noreferrer">Bhanu Vejendla</a></p></div>
 </dialog>
@@ -147,7 +226,7 @@
     <h3>Your email</h3>
     <p id="noMail" class="hint">Nothing is connected yet. Pick one to start.</p>
     <ul id="mailList" class="rows"></ul>
-    <div class="bk"><button class="quiet" data-mail="gmail">Add Gmail</button><button class="quiet" data-mail="yahoo">Add Yahoo</button><button class="quiet" data-mail="outlook">Add Outlook</button></div>
+    <div class="bk"><button class="quiet" data-mail="gmail">Add Gmail</button><button class="quiet" data-mail="yahoo">Add Yahoo</button><button class="quiet" data-mail="outlook">Add Outlook</button><button class="quiet" data-mail="other">Other email</button></div>
     <form id="mailForm" hidden></form>
   </section>
   <p class="hint">Sagi always shows you an email before it is sent.</p>
@@ -299,19 +378,52 @@
   <section id="cvWin" aria-labelledby="winT" hidden><div class="ch"><span id="winT">Details</span></div><div id="winBody" tabindex="0"></div></section>
 </dialog>
 <dialog id="pLook" class="sheet" aria-labelledby="lookT">
-  <div class="dhead"><h2 id="lookT">Look</h2><button id="closeLook" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div class="dhead"><h2 id="lookT">Appearance</h2><button id="closeLook" class="ib" data-i="x" aria-label="Close"></button></div>
   <p class="hint">Change how Sagi looks. It changes at once and is saved on this computer.</p>
-  <section><h3>Light</h3><div class="seg" role="radiogroup" aria-label="Light"><label><input type="radio" name="lmode" value="dark"><span>Night</span></label><label><input type="radio" name="lmode" value="light"><span>Day</span></label><label><input type="radio" name="lmode" value="auto"><span data-os="Same as @">Same as Windows</span></label></div></section>
-  <section><h3>Home design</h3><p class="hint">How Sagi looks. The chat screen, the panels and Talk take the same style.</p><div class="homes" role="radiogroup" aria-label="Home design"><label><input type="radio" name="home" value="centre"><span><b>Command centre</b>This computer, the core and your day, with all tools below</span></label><label><input type="radio" name="home" value="orbit"><span><b>Orbit</b>Your day travels on a ring around the core</span></label><label><input type="radio" name="home" value="bento"><span><b>Bento</b>Tiles: next up, this computer, inbox, done today</span></label><label><input type="radio" name="home" value="hud"><span><b>HUD</b>A cockpit around the core, with live gauges</span></label><label><input type="radio" name="home" value="spatial"><span><b>Spatial</b>Glass windows floating in light</span></label><label><input type="radio" name="home" value="daylight"><span><b>Daylight</b>Bright paper and sunlight, the core drawn in ink</span></label><label><input type="radio" name="home" value="terminal"><span><b>Terminal</b>A green screen with a real prompt</span></label><label><input type="radio" name="home" value="holo"><span><b>Holo Table</b>The core floats above a glowing floor</span></label><label><input type="radio" name="home" value="timeline"><span><b>Timeline</b>Your day flows past, hour by hour</span></label></div></section>
-  <section><h3>Core</h3><p class="hint">Sagi's living core in the middle. Pick the one you like.</p><div id="corePick" class="cores" role="radiogroup" aria-label="Core"></div></section>
-  <section><h3>Color</h3><div class="tints" role="radiogroup" aria-label="Color"><label><input type="radio" name="tint" value="gold"><span><i style="--t:#f2c14e"></i>Gold</span></label><label><input type="radio" name="tint" value="cyan"><span><i style="--t:#4fd8e0"></i>Ice</span></label><label><input type="radio" name="tint" value="rose"><span><i style="--t:#ff7aa8"></i>Rose</span></label><label><input type="radio" name="tint" value="green"><span><i style="--t:#5be39a"></i>Leaf</span></label></div></section>
-  <section><h3>Panels</h3><p class="hint">They show on the right when the window is wide enough.</p>
-    <label class="sw"><span>Waiting for you</span><input type="checkbox" data-pn="pnYes"></label>
-    <label class="sw"><span>Done today</span><input type="checkbox" data-pn="pnAct"></label>
-    <label class="sw"><span>Coming up</span><input type="checkbox" data-pn="pnToday"></label>
-    <label class="sw"><span>Inbox</span><input type="checkbox" data-pn="pnMail"></label>
-    <label class="sw"><span>Bigger text</span><input type="checkbox" id="bigText"></label></section>
-  <div class="bk"><button id="lookReset" class="quiet">Back to the normal look</button></div>
+  <section><h3>Theme</h3><div class="seg" role="radiogroup" aria-label="Theme"><label><input type="radio" name="lmode" value="light"><span>Light</span></label><label><input type="radio" name="lmode" value="dark"><span>Dark</span></label><label><input type="radio" name="lmode" value="auto"><span data-os="Same as @">Same as Windows</span></label></div></section>
+  <section><h3>Accent color</h3><p class="hint">Used for buttons and links.</p><div class="tints" role="radiogroup" aria-label="Accent color"><label><input type="radio" name="tint" value="stone"><span><i style="--t:#1c1917"></i>Stone</span></label><label><input type="radio" name="tint" value="blue"><span><i style="--t:#1d4ed8"></i>Blue</span></label><label><input type="radio" name="tint" value="violet"><span><i style="--t:#6d28d9"></i>Violet</span></label><label><input type="radio" name="tint" value="green"><span><i style="--t:#15803d"></i>Green</span></label></div></section>
+  <section><h3>Reading</h3><label class="sw"><span>Bigger text<small>Larger letters across the app</small></span><input type="checkbox" id="bigText"></label></section>
+  <div class="bk"><button id="lookReset" class="quiet">Reset appearance</button></div>
+</dialog>
+<dialog id="track" aria-labelledby="trT">
+  <div class="dhead"><h2 id="trT">Trackers</h2><button id="closeTrack" class="ib" data-i="x" aria-label="Close"></button></div>
+  <div class="tabs" role="tablist">
+    <button data-tab="routines" role="tab">Routines</button>
+    <button data-tab="sleep" role="tab">Sleep</button>
+    <button data-tab="reflect" role="tab">Reflect</button>
+    <button data-tab="gym" role="tab">Gym</button>
+    <button data-tab="meals" role="tab">Nutrition</button>
+  </div>
+  <section id="tabRoutines" class="trp">
+    <form id="rtForm" class="addrow"><input id="rtName" maxlength="80" placeholder="New routine, like Morning walk" autocomplete="off" aria-label="New routine"><select id="rtDays" aria-label="Repeat"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekend">Weekends</option></select><button>Add</button></form>
+    <p class="hint" id="rtHint"></p>
+    <ul id="rtList" class="trlist"></ul>
+  </section>
+  <section id="tabSleep" class="trp" hidden>
+    <form id="slForm" class="addrow"><label>Bed time<input id="slBed" type="time"></label><label>Wake time<input id="slWake" type="time"></label><button>Save last night</button></form>
+    <p class="hint" id="slHint"></p>
+    <div id="slWeek" class="week"></div>
+    <ul id="slList" class="trlist"></ul>
+  </section>
+  <section id="tabReflect" class="trp" hidden>
+    <div class="scale"><span>Mood</span><div id="rfMood" role="group" aria-label="Mood"></div></div>
+    <div class="scale"><span>Energy</span><div id="rfEnergy" role="group" aria-label="Energy"></div></div>
+    <label class="f">Journal<textarea id="rfNote" class="ta" rows="5" placeholder="What happened today? What do you want to remember?"></textarea></label>
+    <div class="bk" style="margin-top:10px"><button id="rfSave">Save today</button><span id="rfMsg" class="hint"></span></div>
+    <ul id="rfList" class="trlist" style="margin-top:14px"></ul>
+  </section>
+  <section id="tabGym" class="trp" hidden>
+    <form id="gmForm" class="addrow four"><input id="gmEx" maxlength="60" placeholder="Exercise, like Bench press" autocomplete="off" aria-label="Exercise"><input id="gmSets" type="number" min="1" max="20" placeholder="Sets" value="3" aria-label="Sets"><input id="gmReps" type="number" min="1" max="200" placeholder="Reps" value="8" aria-label="Reps"><input id="gmKg" type="number" min="0" step="0.5" placeholder="kg" aria-label="Weight in kg"><button>Add set</button></form>
+    <p class="hint" id="gmHint"></p>
+    <ul id="gmList" class="trlist"></ul>
+  </section>
+  <section id="tabMeals" class="trp" hidden>
+    <div class="goals"><label>Daily calories<input id="fdGoal" type="number" min="800" max="8000" step="50"></label><label>Water goal (ml)<input id="wtGoal" type="number" min="500" max="6000" step="250"></label></div>
+    <p id="mlSum" class="hint" style="margin:0 0 8px"></p>
+    <form id="mlForm" class="addrow"><input id="mlName" maxlength="80" placeholder="Meal, like Turkey sandwich" autocomplete="off" aria-label="Meal"><input id="mlKcal" type="number" min="0" max="5000" placeholder="kcal" aria-label="Calories"><select id="mlType" aria-label="Meal type"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select><button>Add meal</button></form>
+    <div class="water big"><span id="twL">Water 0.0 L</span><button id="tw250">+250 ml</button><button id="tw500">+500 ml</button><button id="twMinus" class="quiet">−250</button></div>
+    <ul id="mlList" class="trlist"></ul>
+  </section>
 </dialog>
 <dialog id="lockSetD" aria-labelledby="lockSetT">
   <div class="dhead"><h2 id="lockSetT">Set a PIN</h2><button id="lockX" class="ib" data-i="x" aria-label="Close"></button></div>
@@ -329,6 +441,7 @@
   <p id="lockErr" class="err" role="alert"></p><p class="hint">Forgot the PIN? Type your recovery code instead.</p></dialog>
 <dialog id="hi" aria-labelledby="hiT"><div class="core" aria-hidden="true"></div><h2 id="hiT"></h2><div id="hiB"></div><button id="hiGo"></button></dialog>
 <div id="toast" role="status" popover="manual"></div>
+<script src="/diag.js"></script>
 <script src="/files.js"></script>
 <script src="/app.js"></script>
 <script src="/cal.js"></script>
@@ -363,10 +476,10 @@
 <script src="/voices.js"></script>
 <script src="/wake.js"></script>
 <script src="/news.js"></script>
+<script src="/backup.js"></script>
 <script src="/more.js"></script>
 <script src="/lock.js"></script>
-<script src="/light.js"></script>
 <script src="/deck.js"></script>
-<script src="/homes.js"></script>
+<script src="/track.js"></script>
 </body>
 </html>

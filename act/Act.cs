@@ -53,6 +53,9 @@ public static partial class SagiAct {
       case "mailhead": return MailGet(a, "BODY.PEEK[HEADER]");
       case "mailtrash": return MailTrash(a);
       case "mailsend": return MailSend(a);
+      case "backup": return BackupSave(S(a, "data"));
+      case "backuplist": return Out(BackupList());
+      case "backupread": return BackupRead(S(a, "name"));
       case "calhas": return Out(new { ok = File.Exists(CalFile) });
       case "caladd": return CalAdd(S(a, "url"));
       case "caldel": File.Delete(CalFile); return Out(new { ok = true });
@@ -733,6 +736,43 @@ public static partial class SagiAct {
         MemoryStream m = new MemoryStream(); b.Save(m, System.Drawing.Imaging.ImageFormat.Png); return m.ToArray();
       }
     } finally { if (was != IntPtr.Zero) SetThreadDpiAwarenessContext(was); }
+  }
+
+  // ---- automatic backups. The last 7 are kept in Sagi's own folder, on this computer.
+  static readonly Regex BackupName = new Regex(@"^Sagi backup \d{4}-\d{2}-\d{2}\.json$");
+  static string BackupFolder { get { return Path.Combine(data, "backups"); } }
+  static string[] BackupFiles() {
+    if (!Directory.Exists(BackupFolder)) return new string[0];
+    string[] f = Directory.GetFiles(BackupFolder, "Sagi backup *.json");
+    Array.Sort(f, StringComparer.OrdinalIgnoreCase); Array.Reverse(f);
+    return f.Where(x => BackupName.IsMatch(Path.GetFileName(x))).ToArray();
+  }
+  static long Ms(DateTime t) { return (long)(t.ToUniversalTime() - Epoch).TotalMilliseconds; }
+  static byte[] BackupSave(string json) {
+    if (json == null || json.Length < 3 || json.Length > 20000000) throw new Exception("The backup is empty or too big.");
+    Dictionary<string, object> check = null;
+    try { check = Json.Deserialize<Dictionary<string, object>>(json); } catch { check = null; }
+    if (check == null) throw new Exception("The backup is not valid.");
+    Directory.CreateDirectory(BackupFolder);
+    string name = "Sagi backup " + DateTime.Now.ToString("yyyy-MM-dd") + ".json";
+    string p = Path.Combine(BackupFolder, name), tmp = p + ".part";
+    File.WriteAllText(tmp, json, Utf8);
+    if (File.Exists(p)) File.Delete(p);
+    File.Move(tmp, p);
+    string[] all = BackupFiles();
+    for (int i = 7; i < all.Length; i++) { try { File.Delete(all[i]); } catch { } }
+    return Out(new Dictionary<string, object> { { "ok", true }, { "name", name }, { "time", Ms(DateTime.UtcNow) } });
+  }
+  static object[] BackupList() {
+    List<object> l = new List<object>();
+    foreach (string f in BackupFiles()) { FileInfo fi = new FileInfo(f); l.Add(new Dictionary<string, object> { { "name", fi.Name }, { "size", fi.Length }, { "time", Ms(fi.LastWriteTimeUtc) } }); }
+    return l.ToArray();
+  }
+  static byte[] BackupRead(string name) {
+    if (!BackupName.IsMatch(name ?? "")) throw new Exception("That is not a backup name.");
+    string p = Path.Combine(BackupFolder, name);
+    if (!File.Exists(p)) throw new Exception("That backup could not be opened.");
+    return File.ReadAllBytes(p);
   }
 
   // ---- email accounts. The password is locked with the owner's Windows account.

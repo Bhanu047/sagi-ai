@@ -570,6 +570,9 @@ func act(op string, body []byte) ([]byte, error) {
 	if b, err, mine := calendar(op, a); mine {
 		return b, err
 	}
+	if b, err, mine := backupOp(op, a); mine {
+		return b, err
+	}
 	return mail(op, a)
 }
 

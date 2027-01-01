@@ -219,8 +219,8 @@ const Deck = (() => {
   function draw() { if (drawing) return; drawing = requestAnimationFrame(() => { drawing = 0; for (const f of [today, yes, acts, local, mail, computer, sagi]) try { f(); } catch (e) { console.warn('panel', e); } try { if (typeof Homes !== 'undefined') Homes.draw(); } catch (e) { console.warn('homes', e); } }); }
 
   // ---- the Look: light, color, background, motion, panels. Saved in the settings.
-  const LOOK = { core: 'pulse', tint: 'gold', sky: 'soft', motion: 'full', big: false, off: [], home: 'centre' };
-  const look = () => ({ ...LOOK, ...(set.look || {}), sky: 'soft', motion: 'full' }); // Background and Motion choices were removed: each design has its own look, and Windows' own animation setting is followed.
+  const LOOK = { core: 'pulse', tint: 'stone', sky: 'soft', motion: 'full', big: false, off: [] };
+  const look = () => { const L = { ...LOOK, ...(set.look || {}), sky: 'soft', motion: 'full' }; if (!['stone', 'blue', 'violet', 'green'].includes(L.tint)) L.tint = 'stone'; return L; };
   function apply() {
     const L = look(), r = document.documentElement; r.dataset.tint = L.tint; r.dataset.sky = L.sky; r.dataset.motion = L.motion; L.big ? r.dataset.big = 1 : delete r.dataset.big;
     for (const p of ['pnToday', 'pnYes', 'pnAct', 'pnMail']) $(p).hidden = L.off.includes(p);
@@ -236,10 +236,10 @@ const Deck = (() => {
   }
   function begin() {
     // The new look starts at night. A choice the owner made later is kept.
-    if (!set.look) { set.look = { ...LOOK }; if (!set.themeSet) set.theme = 'dark'; saveSet(); More.theme?.(); }
+    if (!set.look) { set.look = { ...LOOK }; if (!set.themeSet) set.theme = 'light'; saveSet(); More.theme?.(); }
     document.querySelectorAll('#mem input[name=theme]').forEach(x => x.checked = x.value === set.theme);
-    if (look().sky === 'grid') save('sky', 'soft'); if (!SagiLight.LIST.includes(look().core)) save('core', LOOK.core);
-    paint(); apply(); tick(); state(); draw(); model(); cal(); requestAnimationFrame(frame);
+    if (look().sky === 'grid') save('sky', 'soft');
+    apply(); tick(); state(); draw(); model(); cal();
     $('stAi').onclick = () => { $('aiPop').hidden = !$('aiPop').hidden; }; document.addEventListener('click', e => { if (!e.target.closest('#aiPop,#stAi')) $('aiPop').hidden = true; });
     setInterval(state, 120); setInterval(tick, 1e4); setInterval(() => { model(); cal(); draw(); }, 3e4); pc(); setInterval(pc, 5e3);
     addEventListener('storage', e => { if (/^sagi\.(settings|log)$/.test(e.key || '')) { draw(); } });
@@ -251,7 +251,7 @@ const Deck = (() => {
     for (const k of ['tint', 'sky', 'motion', 'home']) document.querySelectorAll(`#pLook input[name=${k}]`).forEach(i => i.onchange = () => { save(k, i.value); });
     document.querySelectorAll('#pLook [data-pn]').forEach(i => i.onchange = () => { const off = look().off.filter(p => p !== i.dataset.pn); save('off', i.checked ? off : [...off, i.dataset.pn]); });
     $('bigText').onchange = e => save('big', e.target.checked);
-    $('lookReset').onclick = () => { set.look = { ...LOOK }; set.theme = 'dark'; saveSet(); More.theme?.(); apply(); form(); };
+    $('lookReset').onclick = () => { set.look = { ...LOOK }; set.theme = 'light'; set.themeSet = 1; saveSet(); More.theme?.(); apply(); form(); document.querySelectorAll('#pLook input[name=lmode]').forEach(i => i.checked = i.value === set.theme); };
     document.querySelectorAll('#mem input[name=theme]').forEach(i => i.addEventListener('change', () => { set.themeSet = 1; saveSet(); }));
     $('dockLock').onclick = () => Lock.lock(); const lk = () => { $('dockLock').hidden = !Lock.has?.(); }; lk(); setInterval(lk, 5e3);
     $('openNum').hidden = !set.owner;

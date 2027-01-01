@@ -13,7 +13,7 @@ const SagiApp = (() => {
     ['openWrite', 'the Writing helper', /^(?:writing(?: helper)?|writer|write)$/],
     ['openJobs', 'the Job helper', /^(?:jobs?(?: helper| search| tracker)?|job applications?|career)$/],
     ['openPhone', 'Phone (scan the code with the Sagi app on your phone)', /^(?:phone|mobile|iphone|android|phone app|scan(?:ner)?|pair(?:ing)?|qr(?: code)?)$/],
-    ['openLook', 'Look', /^(?:look|looks|appearance|theme|themes|designs?|home designs?|style|colou?rs?|background|motion)$/],
+    ['openLook', 'Appearance', /^(?:look|looks|appearance|theme|themes|designs?|style|colou?rs?|background|motion)$/],
     ['openMem', 'Settings', /^(?:settings?|setup|options|preferences|memory)$/]
   ];
   const HOMES = { centre: /^(?:centre|center|command(?: cent(?:re|er))?|cockpit|default)$/, orbit: /^orbit$/, bento: /^bento$/, hud: /^(?:hud|h u d)$/, spatial: /^(?:spatial|glass)$/, daylight: /^(?:daylight|day light|paper|light)$/, terminal: /^(?:terminal|green|hacker)$/, holo: /^(?:holo(?: table)?|hologram)$/, timeline: /^(?:time ?line)$/ };
@@ -26,7 +26,7 @@ const SagiApp = (() => {
     const d = home(a.design), b = { soft: 'soft', 'soft light': 'soft', stars: 'stars', star: 'stars', plain: 'plain', flat: 'plain' }[String(a.background || '').toLowerCase().trim()], m = { full: 'full', calm: 'calm', slow: 'calm', still: 'still', none: 'still', off: 'still' }[String(a.motion || '').toLowerCase().trim()];
     const bits = []; if (d) bits.push('the ' + NAME[d] + ' design'); if (b) bits.push(b === 'soft' ? 'the Soft light background' : 'the ' + b[0].toUpperCase() + b.slice(1) + ' background'); if (m) bits.push(m[0].toUpperCase() + m.slice(1) + ' motion');
     if (bits.length) return 'Switching to ' + bits.join(', ');
-    const p = part(a.part); if (!p) throw Error('Sagi has no part called "' + (a.part || '') + '". Her parts are: chats, to-do, email, calendar, files, daily jobs, meeting notes, writing helper, job helper, phone, look and settings.');
+    const p = part(a.part); if (!p) throw Error('Sagi has no part called "' + (a.part || '') + '". Her parts are: chats, to-do, email, calendar, files, daily jobs, meeting notes, writing helper, job helper, phone, appearance and settings.');
     return 'Opening ' + p[1];
   }
   async function run(a) {
@@ -39,7 +39,7 @@ const SagiApp = (() => {
   function direct(t) {
     let m;
     if ((m = /^(?:change|switch|set|make|put|turn|use|pick|choose|go)(?: (?:it|sagi|you|me))?(?: (?:to|back to))?(?: the| my| your)?(?: home)?(?: design| theme| look| style)?(?: (?:to|into|in|as))?(?: the| a)? ([a-z ]+?)(?: home)?(?: design| theme| look| style| one)?$/.exec(t)) && home(m[1])) { const d = home(m[1]); return { name: 'sagi_app', args: { design: d }, reply: 'Done. You now have the ' + NAME[d] + ' design.' }; }
-    if (/^(?:change|switch|edit)(?: the| my| your| sagi'?s)? (?:home )?(?:design|theme|look|style)s?$/.test(t)) return { name: 'sagi_app', args: { part: 'look' }, reply: 'Here is Look. Pick one of the nine home designs.' };
+    if (/^(?:change|switch|edit)(?: the| my| your| sagi'?s)? (?:home )?(?:design|theme|look|style)s?$/.test(t)) return { name: 'sagi_app', args: { part: 'look' }, reply: 'Here is Appearance.' };
     if ((m = /^(?:open up|open|show me|show|go to|take me to|bring up|launch|start)(?: up)?(?: the| my| your| sagi'?s)? (.+?)(?: (?:tab|panel|page|screen|section|app|window))?(?: in (?:sagi|the app|this app))?$/.exec(t))) {
       const raw = m[1], p = part(raw); if (!p) return null;
       // Words that name a real program or a website stay with those tools.

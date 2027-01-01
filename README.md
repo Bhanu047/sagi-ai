@@ -75,6 +75,7 @@ This is an early but usable version. Core features (chat, voice, computer contro
 - Pick one of 11 living cores in Look, Night or Day, and four colors
 - "Undo that" takes back a file Sagi moved, renamed or made, or a reminder she set
 - Lock Sagi with a PIN
+- Save a backup by itself: once a day and when Sagi starts. The last 7 stay in Sagi's folder on your computer
 - Chat, with saved and searchable chats
 - Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
@@ -100,6 +101,7 @@ This is an early but usable version. Core features (chat, voice, computer contro
 - Find what you talked about in older chats
 - Search the web, read a website for you, and check the weather
 - Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
+- Connect other email too: use the IMAP and SMTP server addresses from your email provider
 - Find, read, open, make, move and delete files, and open apps and websites, in the browser you name
 - Save answers as Word or PDF
 - Answer questions from your own documents: choose a folder, then ask "when does my lease end?"

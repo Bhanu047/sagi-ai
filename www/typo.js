@@ -35,7 +35,8 @@ const Typo = (() => {
     [/\b(\d{1,2}(?::\d\d)?)[- ]?ish\b/gi, '$1'], [/\b(up|get up) around (?=\d)/gi, '$1 at '],
     [new RegExp('\\b((?:wake|alarm|remind)\\b.*\\b(?:at|for|by)) (' + N + ")(?=$|[?.! ]*$| (?:[ap]\\.?m|o'?clock|in the|on|to|today|tomorrow|tonight|this|every)\\b)", 'gi'), (a, p, h) => p + ' ' + NV[h.toLowerCase()]],
     [/\b(in|after) (?:a )?couple (?:of )?(?=min|hour|day|week)/gi, '$1 2 '],
-    [/\b(?:at |by |on )?(?:the )?end of (?:the|this) month\b/gi, () => { const d = new Date(); d.setMonth(d.getMonth() + 1, 0); return 'on ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }],
+    // "At the end of the month" is the last day at 11:59 pm. When that moment has passed, it is the end of the next month.
+    [/\b(?:at |by |on )?(?:the )?end of (?:the|this) month\b/gi, () => { const n = new Date(), end = (y, m) => new Date(y, m + 1, 0, 23, 59, 0, 0); let d = end(n.getFullYear(), n.getMonth()); if (d <= n) d = end(n.getFullYear(), n.getMonth() + 1); return 'on ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) + ' at 11:59 pm'; }],
     [/^(remind me\b.*?) (?:later|sometime|at some point)\b/i, '$1'],
     [/\b(remind me\b.*?) (?:this|on the|over the) weekend\b/i, (a, p) => { const d = new Date().getDay(), h = new Date().getHours(); return p + (d === 6 && h >= 9 ? ' tomorrow' : d === 0 && h >= 9 ? ' in 1 hour' : d === 0 ? ' today at 9' : ' on saturday'); }],
     [/\b(at|for|by|up) (1[0-2]|[1-9])[ .]([0-5]\d)(?=$|[?.! ]*$| (?:[ap]\.?m|in|on|to|today|tomorrow|tonight|this|every|and)\b)/gi, '$1 $2:$3'],

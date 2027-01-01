@@ -93,4 +93,10 @@ await step('connect and read a calendar', async () => { await ok('caladd', { url
 await step('the calendar address is not kept as plain text', async () => { const f = WIN ? path.join(process.env.LOCALAPPDATA, 'Sagi', 'calendar.json') : path.join(home, 'Library/Application Support/Sagi/calendar.on'); if (fs.existsSync(f)) assert.ok(!/secret|localhost|c2VjcmV0/.test(fs.readFileSync(f, 'utf8'))); });
 await step('disconnect the calendar', async () => { await ok('caldel'); assert.equal((await ok('calhas')).j.ok, false); await no('cal', {}, /No calendar/); });
 if (WIN) await step('a picture of the screen', async () => { const b = (await ok('screen')).b; assert.equal(b.subarray(1, 4).toString(), 'PNG'); assert.ok(b.readUInt32BE(16) >= 800, 'width ' + b.readUInt32BE(16)); });
+await step('automatic backups are saved, listed and read back', async () => {
+  const payload = JSON.stringify({ sagi: 1, chats: [] }), r = (await ok('backup', { data: payload })).j; assert.equal(r.ok, true); assert.match(r.name, /^Sagi backup \d{4}-\d{2}-\d{2}\.json$/);
+  const l = (await ok('backuplist')).j; assert.ok(l.some(x => x.name === r.name && x.size === payload.length), JSON.stringify(l));
+  assert.equal((await ok('backupread', { name: r.name })).t, payload);
+  await no('backup', { data: 'not json' }, /not valid/); await no('backupread', { name: '../mail.json' }, /not a backup name/);
+});
 console.log(process.exitCode ? 'Some checks failed.' : `All ${n} file and email checks passed.`);

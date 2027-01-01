@@ -7,6 +7,7 @@ The same rules apply to [Sagi Phone](https://github.com/Bhanu047/sagi-phone) whe
 ## What stays on your computer
 
 - Chats, notes, reminders, and files you open
+- Automatic backups of chats and settings, in Sagi's folder on your computer
 - Your voice and recordings used for speech. Meeting notes do not keep the sound
 - Email passwords. On Windows they are locked to your Windows account. On Mac they stay in the Keychain
 - The secret inside the phone pairing code
@@ -53,9 +54,21 @@ Sagi does not press keys, click, or close anything inside a terminal or a passwo
 
 Windows and Mac builds are **not code-signed**. That is why the first open shows a warning. Signing needs a certificate that only you can buy and keep:
 
-1. **Windows.** Get a code-signing certificate. Sign `Sagi-Setup.exe` with `signtool` before it is uploaded to Releases.
-2. **Mac.** Join the Apple Developer Program. Sign the app with a Developer ID certificate and notarize it.
-3. **Android (Sagi Phone).** Sign the APK with a keystore you keep offline. Do not put the keystore in the repo.
+The release workflow can sign for you. Add these secrets in GitHub (Settings → Secrets and variables → Actions). When they are missing, the builds stay signed the old way and nothing fails.
+
+| Secret | What it is |
+|---|---|
+| `WIN_CERT_PFX_BASE64` | Your Windows code-signing certificate (`.pfx`), base64 encoded |
+| `WIN_CERT_PASSWORD` | The password of that `.pfx` |
+| `MAC_CERT_P12_BASE64` | Your Apple Developer ID Application certificate (`.p12`), base64 encoded |
+| `MAC_CERT_PASSWORD` | The password of that `.p12` |
+| `MAC_TEAM_ID` | Your Apple Developer team ID |
+| `MAC_NOTARY_APPLE_ID` | The Apple ID you use for notarization |
+| `MAC_NOTARY_PASSWORD` | An app-specific password for that Apple ID |
+
+1. **Windows.** Get a code-signing certificate. Export it as `.pfx` and add the first two secrets. The workflow signs `Sagi-Setup.exe` with `signtool` before it is uploaded to Releases.
+2. **Mac.** Join the Apple Developer Program. Export your Developer ID Application certificate as `.p12` and add the Mac secrets. The workflow signs and notarizes `Install Sagi.app` before it is zipped.
+3. **Android (Sagi Phone).** Sign the APK with a keystore you keep offline, in the [sagi-phone](https://github.com/Bhanu047/sagi-phone) repo. Do not put the keystore in the repo.
 
 Until those are in place, download only from [this repository's Releases](https://github.com/Bhanu047/sagi-ai/releases) or from source you built yourself.
 

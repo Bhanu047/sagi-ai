@@ -324,4 +324,4 @@ const More=(()=>{
   tick();sync();setInterval(tick,3000);edge()}
  return{change,find,exact,drop1:drop,release:()=>mine,addT,zone,sync,repeats,often,again,num:s=>NUM[s],drop,listText,listNote,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
-Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();Backup.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

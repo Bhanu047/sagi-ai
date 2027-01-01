@@ -71,8 +71,8 @@ body:
   - type: textarea
     id: error
     attributes:
-      label: Error text
-      description: Optional. Leave out anything private.
+      label: Error text and diagnostics
+      description: Optional. In Sagi, open Settings, press "Copy diagnostics", and paste the text here. Leave out anything private.
   - type: checkboxes
     id: safe
     attributes:
