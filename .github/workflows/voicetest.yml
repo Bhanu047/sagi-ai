@@ -1,9 +1,9 @@
 name: Extra voices
-on: workflow_dispatch
+on: { push: { branches: [voices-test] } }
 permissions: { contents: read }
 jobs:
   try:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-latest] } }
     runs-on: "${{ matrix.os }}"
     timeout-minutes: 40
     env: { SAGI_NO_OPEN: "1" }
@@ -22,9 +22,9 @@ jobs:
         shell: bash
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File "$LOCALAPPDATA\\Sagi\\start.ps1" -NoWindow > helper.log 2>&1 &
-          node tests/check-page.mjs && node tests/check-voices.mjs || { cat helper.log; exit 1; }
+          node tests/check-pc.mjs || { cat helper.log; exit 1; }
       - if: runner.os == 'macOS'
         run: |
           ./install.sh
           "$HOME/Library/Application Support/Sagi/sagi-helper" -no-window > helper.log 2>&1 &
-          node tests/check-page.mjs && node tests/check-voices.mjs || { cat helper.log; exit 1; }
+          node tests/check-pc.mjs || { cat helper.log; exit 1; }
