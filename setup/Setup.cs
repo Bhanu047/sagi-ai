@@ -133,12 +133,17 @@ static class Setup {
       p.OutputDataReceived += read; p.ErrorDataReceived += read;
       p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
       // Not WaitForExit() alone: it also waits until every program started on the way has let go of the output, and the
-      // AI engine, started by the setup, keeps running. So wait for the setup itself, then a moment for its last lines.
-      while (!p.WaitForExit(1000)) { }
+      // AI engine, started by the setup, keeps running. So wait for the setup itself, with a limit, then a moment for its last lines.
+      Stopwatch clock = Stopwatch.StartNew(); bool exited = false;
+      while (clock.Elapsed < TimeSpan.FromMinutes(30)) { if (p.WaitForExit(1000)) { exited = true; break; } }
+      if (!exited) { try { p.Kill(); } catch { } throw new Exception("Setup took too long and was stopped. Press Try again to go on."); }
       System.Threading.Thread.Sleep(1500);
       if (p.ExitCode != 0) throw new Exception("Setup stopped. " + string.Join(" ", last.ToArray()));
     }
-    if (!File.Exists(Path.Combine(Home, @"www\version.txt"))) throw new Exception("Sagi was not put in place. Please try again.");
+    string verFile = Path.Combine(Home, @"www\version.txt");
+    if (!File.Exists(verFile)) throw new Exception("Sagi was not put in place. Please try again.");
+    string got = File.ReadAllText(verFile).Trim();
+    if (got != tag.TrimStart('v')) throw new Exception("Sagi was not updated to the newest version. Please try again.");
   }
 
   static void OpenSagi() {

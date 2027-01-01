@@ -87,8 +87,12 @@ body.noside aside#side{display:none}
 [data-theme=dark] .snavi:hover{background:#24211d}
 .snavi.on{background:var(--bg2);box-shadow:0 1px 2px #1c191712,0 0 0 1px var(--line);font-weight:600}
 #goDash svg{color:#57534e}#openTodo svg{color:#1d4ed8}#goChat svg{color:#8b5cf6}
-.snavi[data-tr=routines] svg{color:#15803d}.snavi[data-tr=sleep] svg{color:#0369a1}.snavi[data-tr=reflect] svg{color:#7e22ce}
+.snavi[data-tr=routines] svg{color:#15803d}.snavi[data-tr=sleep] svg{color:#0369a1}.snavi[data-tr=reflect] svg{color:#7e22ce}.snavi[data-tr=ring] svg{color:#0f766e}
 .snavi[data-tr=gym] svg{color:#c2410c}.snavi[data-tr=meals] svg{color:#b45309}
+/* Even R1 ring import */
+.ringBox{margin:8px 0 12px;padding:12px;border:1px solid var(--line,#8883);border-radius:12px;display:grid;gap:10px}
+.ringBox .f{margin:0}
+.ringBox .bk{margin:0;flex-wrap:wrap}
 .slab.slCh{margin-top:16px}
 nav#list{flex:none;overflow:visible;margin:0;padding:0}
 nav h5{font:600 11px/1 var(--body);letter-spacing:.01em;text-transform:none;color:var(--faint);margin:12px 10px 5px}
@@ -564,3 +568,34 @@ code{font-family:var(--mono)}
 .linkPair{border-color:var(--field);background:var(--bg2)}
 .linkJob{align-items:center}
 @media(max-width:520px){#ecoTabs button{padding:7px 8px;font-size:12.5px}.eco-inline{flex-direction:column}.eco-inline label{flex:0 0 auto}.ecoActions,.eco-actions{width:100%}.eco-kv{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- projects ---------- */
+.proj-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px}
+.proj-bar[hidden]{display:none}
+.proj-bar b{font-weight:600}
+.proj-bar .quiet{padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:12.5px}
+.proj-list li{display:block}
+.proj-list .proj-empty{color:var(--mute);font-size:14px;justify-content:flex-start}
+.proj-item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.proj-main{flex:1;min-width:180px}
+.proj-main b{font-size:14px;font-weight:600}
+.proj-main small{display:block;color:var(--mute);font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+.proj-main .proj-note{white-space:normal}
+.proj-actions{display:flex;gap:6px;flex-wrap:wrap}
+.proj-list .proj-actions button{color:var(--ink);font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg2)}
+.proj-list .proj-actions button.quiet{background:transparent}
+.proj-form{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.proj-form .bk{margin-top:12px}
+.proj-form .err:empty{display:none}
+
+/* ---------- custom instructions and AI engine ---------- */
+.sheet .f textarea{display:block;width:100%;border:1px solid var(--field);border-radius:10px;background:var(--bg1);padding:9px 11px;font:inherit;font-weight:400;font-size:14px;color:var(--ink);margin-top:6px;resize:vertical;line-height:1.45}
+.sheet .f textarea:focus{outline:0;border-color:#b3ac9e;box-shadow:0 0 0 3px #1c191710}
+#engOpenai .bk{margin:10px 0 4px}
+
+/* ---------- next engines ---------- */
+.eng-row{border:1px solid var(--line);border-radius:12px;padding:8px 10px 4px;margin:8px 0;background:var(--bg1)}
+.eng-row .f{margin:6px 0}
+.eng-row .f input{margin-top:4px}
+.eng-row .sw{margin:8px 0 2px}
+.eng-row .bk{margin:4px 0 4px}

@@ -181,6 +181,7 @@ const Skills = (() => {
   function promptFor(id, inputs = {}) {
     const s = find(id);
     if (!s) fail('There is no installed skill called ' + id + '.');
+    if (s.off) fail('That skill is turned off. Enable it first.');
     if (!s.prompt) fail('That skill has no prompt. Ask Sagi in chat to use it.');
     const vals = {};
     for (const i of s.inputs || []) {
@@ -248,11 +249,20 @@ const Skills = (() => {
     let u;
     try { u = new URL(href); } catch { fail('That is not a website address.'); }
     if (u.protocol !== 'https:' || u.username || u.password) fail('Skills can only open secure https addresses.');
+    const cleanHost = h => String(h || '').toLowerCase().replace(/\.$/, '');
+    const allowed = Array.isArray(opts.hosts) ? opts.hosts.map(cleanHost).filter(Boolean) : [];
+    const allowedUrl = x => {
+      try {
+        const v = new URL(String(x));
+        return v.protocol === 'https:' && !v.username && !v.password && (!allowed.length || allowed.includes(cleanHost(v.hostname)));
+      } catch { return false; }
+    };
+    if (!allowedUrl(u.href)) fail('This skill can only open the sites it lists.');
     const signal = opts.signal;
     if (typeof Act !== 'undefined' && Act && Act.kit && typeof Act.kit.call === 'function') {
       try {
         const body = { url: u.href, method: 'GET' };
-        if (opts.hosts && opts.hosts.length) body.hosts = opts.hosts.map(h => String(h).toLowerCase());
+        if (allowed.length) body.hosts = allowed.slice();
         const r = await Act.kit.call('fetch', body, signal);
         let j;
         try { j = await r.json(); } catch { fail('The site sent an unclear answer.'); }
@@ -266,13 +276,56 @@ const Skills = (() => {
         if (!helperGone) throw e;
       }
     }
-    let r;
-    try { r = await fetch(u.href, { method: 'GET', signal, headers: { Accept: 'application/json, text/plain, */*' } }); }
-    catch (e) { if (e && e.name === 'AbortError') throw e; fail('Sagi could not reach ' + u.hostname + '. Check your internet connection.'); }
-    if (!r || !r.ok) fail('The site answered with ' + (r ? r.status : '?') + '.');
-    const text = await r.text();
-    if (text.length > 500000) fail('The answer is too large.');
-    return text;
+    // The browser fallback: one GET, with a time limit and a size limit. A redirect must stay on an allowed https host.
+    let ctl = null, timer = null, timedOut = false;
+    const onAbort = () => { try { if (ctl) ctl.abort(); } catch { } };
+    if (typeof AbortController === 'function') {
+      ctl = new AbortController();
+      if (signal) {
+        if (signal.aborted) ctl.abort();
+        else if (typeof signal.addEventListener === 'function') signal.addEventListener('abort', onAbort, { once: true });
+      }
+      if (typeof setTimeout === 'function') {
+        const limit = +opts.timeoutMs > 0 ? Math.min(+opts.timeoutMs, 15000) : 15000;
+        timer = setTimeout(() => { timedOut = true; try { ctl.abort(); } catch { } }, limit);
+      }
+    }
+    const sig = ctl ? ctl.signal : signal;
+    try {
+      let r;
+      try { r = await fetch(u.href, { method: 'GET', signal: sig, redirect: 'follow', headers: { Accept: 'application/json, text/plain, */*' } }); }
+      catch (e) {
+        if (e && e.name === 'AbortError') {
+          if (timedOut && !(signal && signal.aborted)) fail('The site took too long to answer.');
+          throw e;
+        }
+        fail('Sagi could not reach ' + u.hostname + '. Check your internet connection.');
+      }
+      if (!r || !r.ok) fail('The site answered with ' + (r ? r.status : '?') + '.');
+      if (r.url && !allowedUrl(r.url)) fail('The site redirected to a place this skill is not allowed to open.');
+      const len = Number(r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : 0) || 0;
+      if (len > 500000) fail('The answer is too large.');
+      let text = '';
+      if (r.body && typeof r.body.getReader === 'function' && typeof TextDecoder !== 'undefined') {
+        const reader = r.body.getReader(), dec = new TextDecoder();
+        let size = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value ? value.byteLength : 0;
+          if (size > 500000) { try { await reader.cancel(); } catch { } fail('The answer is too large.'); }
+          text += dec.decode(value, { stream: true });
+        }
+        text += dec.decode();
+      } else {
+        text = await r.text();
+      }
+      if (text.length > 500000) fail('The answer is too large.');
+      return text;
+    } finally {
+      if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+      if (ctl && signal && typeof signal.removeEventListener === 'function') signal.removeEventListener('abort', onAbort);
+    }
   }
 
   function registerAll() {
@@ -353,6 +406,53 @@ const Skills = (() => {
         args: { query: { description: 'Words from a title, author or subject, like the hobbit' } },
         url: 'https://openlibrary.org/search.json?q={{query}}&limit=3&fields=title,author_name,first_publish_year'
       }
+    },
+    {
+      id: 'deep-research', name: 'Deep research brief', version: '1.0', author: 'Sagi',
+      description: 'Write a short research report with clear facts, uncertainty, sources and next steps.',
+      prompt: 'Research this topic and write a short report. Use these sections: Overview, Key facts, What is uncertain, Sources, Next steps. If you have the web_search tool, use it more than once and list the real links you used. Do not invent facts or links.\n\nTopic: {{topic}}',
+      inputs: [{ name: 'topic', label: 'What should Sagi research?', placeholder: 'Name the topic or question' }]
+    },
+    {
+      id: 'compare-options', name: 'Compare options', version: '1.0', author: 'Sagi',
+      description: 'Compare choices in a short table and get one clear recommendation.',
+      prompt: 'Compare these options for my situation. Make a short table of the main trade-offs, then recommend one and say why. Do not ask me questions; state your assumptions.\n\nOptions and situation: {{text}}',
+      inputs: [{ name: 'text', label: 'What should Sagi compare?', placeholder: 'List the options and what matters to you' }]
+    },
+    {
+      id: 'study-plan', name: 'Study plan', version: '1.0', author: 'Sagi',
+      description: 'Make a realistic daily study plan with weekly progress checks.',
+      prompt: 'Make a short study plan for this goal. Split it into small daily steps, add one way to check my progress each week, and keep it realistic.\n\nGoal and time I have: {{goal}}',
+      inputs: [{ name: 'goal', label: 'What do you want to learn?', placeholder: 'Like: learn Spanish for a trip in 3 months, 30 minutes a day' }]
+    },
+    {
+      id: 'trip-plan', name: 'Trip plan', version: '1.0', author: 'Sagi',
+      description: 'Plan a simple trip with a day-by-day outline, costs and a packing list.',
+      prompt: 'Plan a simple trip. Give a day-by-day outline with travel time, food ideas, costs to expect, and a short packing list. Do not ask me questions; state your assumptions.\n\nTrip: {{trip}}',
+      inputs: [{ name: 'trip', label: 'Tell Sagi about the trip', placeholder: 'Like: 3 days in Hyderabad in February, low budget' }]
+    },
+    {
+      id: 'meeting-brief', name: 'Meeting brief', version: '1.0', author: 'Sagi',
+      description: 'Turn notes into a short meeting brief with decisions and questions.',
+      prompt: 'Make a short meeting brief from these notes. List the goal, the people, the decisions needed, and 3 questions to ask.\n\nNotes: {{text}}',
+      inputs: [{ name: 'text', label: 'Meeting notes or topic', placeholder: 'Paste notes or describe the meeting' }]
+    },
+    {
+      id: 'explain-code', name: 'Explain code', version: '1.0', author: 'Sagi',
+      description: 'Explain what code does in simple words and point out one risk.',
+      prompt: 'Explain this code in simple words. Say what it does, why each main part exists, and point out one likely bug or risk. Keep it short.\n\nCode: {{code}}',
+      inputs: [{ name: 'code', label: 'Code to explain', placeholder: 'Paste a short piece of code' }]
+    },
+    {
+      id: 'wikipedia-summary', name: 'Wikipedia summary', version: '1.0', author: 'Sagi',
+      description: 'Get a short summary of an English Wikipedia article by title.',
+      permissions: { hosts: ['en.wikipedia.org'] },
+      tool: {
+        name: 'wikipedia_summary',
+        about: 'Get a short summary of an English Wikipedia article.',
+        args: { title: { description: 'Article title, like Hyderabad' } },
+        url: 'https://en.wikipedia.org/api/rest_v1/page/summary/{{title}}'
+      }
     }
   ];
   const CATALOG = RAW.map(r => validate(r));
@@ -396,7 +496,9 @@ const Skills = (() => {
         const acts = mk('div', 'ecoActions');
         if (s.prompt) {
           const use = mk('button', 'quiet', 'Use'); use.type = 'button';
+          if (s.off) { use.disabled = true; use.title = 'This skill is turned off'; }
           use.onclick = () => {
+            if (s.off) { say('That skill is turned off. Enable it first.'); return; }
             const old = row.querySelector('.ecoForm');
             if (old) { old.remove(); return; }
             if (!(s.inputs || []).length) { launch(s, {}); return; }

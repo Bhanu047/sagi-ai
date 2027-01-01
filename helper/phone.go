@@ -134,25 +134,48 @@ func phoneOff() {
 	}
 }
 
+// sweepWrongKeysLocked forgets old failed tries, so the map cannot grow forever.
+func sweepWrongKeysLocked(now time.Time) {
+	for ip, list := range wrongKeys {
+		recent := list[:0]
+		for _, t := range list {
+			if now.Sub(t) < time.Minute {
+				recent = append(recent, t)
+			}
+		}
+		if len(recent) == 0 {
+			delete(wrongKeys, ip)
+		} else {
+			wrongKeys[ip] = recent
+		}
+	}
+	if len(wrongKeys) > 512 {
+		n := len(wrongKeys) - 256
+		for ip := range wrongKeys {
+			delete(wrongKeys, ip)
+			n--
+			if n <= 0 {
+				break
+			}
+		}
+	}
+}
+
 // Five wrong codes in a minute, and that device has to wait.
 func rightKey(r *http.Request) bool {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	now := time.Now()
 	phoneMu.Lock()
 	defer phoneMu.Unlock()
-	recent := []time.Time{}
-	for _, t := range wrongKeys[ip] {
-		if time.Since(t) < time.Minute {
-			recent = append(recent, t)
-		}
-	}
-	wrongKeys[ip] = recent
+	sweepWrongKeysLocked(now)
+	recent := wrongKeys[ip]
 	if len(recent) >= 5 {
 		return false
 	}
 	if phoneKey != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Sagi-Key")), []byte(phoneKey)) == 1 {
 		return true
 	}
-	wrongKeys[ip] = append(recent, time.Now())
+	wrongKeys[ip] = append(recent, now)
 	return false
 }
 
@@ -264,9 +287,10 @@ func phoneLocal(path string, b []byte) (any, error) {
 		}
 		phoneMu.Lock()
 		awake, stirred = a.Awake, time.Time{}
+		port := phonePort
 		phoneMu.Unlock()
 		home, away := homeAddresses()
-		return map[string]any{"on": true, "port": phonePort, "addresses": home, "away": away}, nil
+		return map[string]any{"on": true, "port": port, "addresses": home, "away": away}, nil
 	case "/phone/next":
 		phoneMu.Lock()
 		defer phoneMu.Unlock()

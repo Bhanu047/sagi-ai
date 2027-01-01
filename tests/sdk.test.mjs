@@ -97,3 +97,19 @@ test('network and job errors do not leak help text', async () => {
     await assert.rejects(() => SagiSDK.connect({ token: 'slk_abc' }).status(), /not answering/);
   } finally { globalThis.fetch = old; }
 });
+
+test('runAutomation posts the rule name or id and returns the reply', async () => {
+  assert.equal(SagiSDK.SCOPES.includes('automate'), true);
+  const m = mockFetch([
+    { json: { id: 'jl_3' } },
+    { json: { id: 'jl_3', status: 'done', reply: 'Plan ready.' } }
+  ]);
+  try {
+    const sagi = SagiSDK.connect({ token: 'slk_abc' });
+    const answer = await sagi.runAutomation('  Morning   plan ', { pollMs: 1 });
+    assert.equal(answer, 'Plan ready.');
+    assert.equal(m.calls[0].url, 'http://localhost:8765/link/v1/automate');
+    assert.deepEqual(m.calls[0].body, { id: 'Morning plan' });
+    await assert.rejects(() => sagi.runAutomation('   '), /automation/i);
+  } finally { m.restore(); }
+});

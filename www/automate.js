@@ -17,7 +17,7 @@ const Automate = (() => {
   const daysLabel = days => days === 'all' ? 'Every day' : days === 'work' ? 'Weekdays' : 'Every ' + (DAYS[+days] || 'day');
   const dayOn = (days, d) => days === 'all' ? true : days === 'work' ? d.getDay() >= 1 && d.getDay() <= 5 : String(d.getDay()) === String(days);
 
-  let session = null, running = false, panelRoot = null, timers = [];
+  let session = null, running = false, panelRoot = null, timers = [], editingId = '';
 
   function rules() {
     const s = settings();
@@ -102,6 +102,19 @@ const Automate = (() => {
     return r;
   }
 
+  function update(id, raw) {
+    const r = find(id);
+    if (!r) throw Error('That automation is not here any more.');
+    const v = validate(raw), was = { on: r.on, every: r.every }, enabled = r.enabled !== false;
+    Object.assign(r, v, { id: r.id, enabled });
+    if (r.on !== was.on) { delete r.lastDay; delete r.lastAt; delete r.lastStart; }
+    if (r.on === 'interval' && r.every !== was.every) r.lastAt = Date.now();
+    if (r.on === 'startup' && session && was.on !== 'startup') r.lastStart = session.id;
+    if (r.on === 'schedule' && due(r, new Date())) r.lastDay = key(new Date());
+    persist();
+    return r;
+  }
+
   function remove(id) {
     const list = rules(), i = list.findIndex(r => r && r.id === id);
     if (i < 0) return false;
@@ -126,6 +139,7 @@ const Automate = (() => {
 
   function busy() {
     try {
+      if (running) return true;
       if (typeof job !== 'undefined' && job) return true;
       if (typeof conv !== 'undefined' && conv) return true;
       if (typeof rec !== 'undefined' && rec) return true;
@@ -142,9 +156,23 @@ const Automate = (() => {
     return send(prompt, false, { chat, aloud: !!opts.rule.aloud });
   }
 
+  let inRun = false;
   async function run(rule, now = new Date()) {
+    if (!rule) return runOnce(rule, now);
+    if (inRun) return { ok: false, text: '', error: 'Another automation is already running. Try again when it is done.' };
+    inRun = true;
+    try { return await runOnce(rule, now); } finally { inRun = false; }
+  }
+  async function runOnce(rule, now = new Date()) {
     if (!rule) return { ok: false, text: '', error: 'There is no automation to run.' };
     now = now instanceof Date ? now : new Date(now);
+    // Keep the old place in line. If this run fails, put it back so the rule is due again and retries.
+    const before = { lastDay: rule.lastDay, lastAt: rule.lastAt, lastStart: rule.lastStart };
+    const restore = () => {
+      for (const k of ['lastDay', 'lastAt', 'lastStart']) {
+        if (before[k] === undefined) delete rule[k]; else rule[k] = before[k];
+      }
+    };
     // Mark this occurrence first, so the same time never runs twice.
     if (rule.on === 'schedule') rule.lastDay = key(now);
     else if (rule.on === 'interval') rule.lastAt = now.getTime();
@@ -166,6 +194,7 @@ const Automate = (() => {
       const err = a.err ? String(a.err) : '';
       const text = err ? 'Error: ' + err : (String(a.c || '').trim() || 'Done.');
       rule.lastResult = text.slice(0, 500);
+      if (err) restore();
       rule.updatedAt = Date.now();
       persist();
       const openChat = () => {
@@ -184,6 +213,7 @@ const Automate = (() => {
       return { ok: !err, text: err || String(a.c || '') };
     } catch (e) {
       const msg = (e && e.message) || 'That did not work.';
+      restore();
       rule.lastResult = ('Error: ' + msg).slice(0, 500);
       rule.updatedAt = Date.now();
       persist();
@@ -207,12 +237,12 @@ const Automate = (() => {
     const s = settings();
     if (s && !Array.isArray(s.automations)) s.automations = [];
     session = { id: 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), startedAt: Date.now() };
-    timers.forEach(clearTimeout); timers = [];
+    timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = [];
     timers.push(setTimeout(() => { tick().catch(() => { }); }, 8000));
     timers.push(setInterval(() => { tick().catch(() => { }); }, 20000));
     return session;
   }
-  function stop() { timers.forEach(clearTimeout); timers = []; session = null; }
+  function stop() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; session = null; }
 
   // ---- the Automations panel inside the Ecosystem window
   function node(tag, cls, text) {
@@ -240,7 +270,7 @@ const Automate = (() => {
   const promptSkills = () => {
     try {
       if (typeof Skills === 'undefined' || !Skills || typeof Skills.installed !== 'function') return [];
-      return Skills.installed().filter(s => s && s.id && typeof s.prompt === 'string' && s.prompt);
+      return Skills.installed().filter(s => s && s.id && typeof s.prompt === 'string' && s.prompt && !s.off);
     } catch { return []; }
   };
   function skillInputsOf(skill) {
@@ -252,6 +282,8 @@ const Automate = (() => {
     if (!root || typeof document === 'undefined') return;
     panelRoot = root;
     root.textContent = '';
+    let editing = null;
+    if (editingId) { editing = find(editingId); if (!editing) editingId = ''; }
     const box = node('div', 'eco-panel');
     box.append(node('p', 'hint', 'Let Sagi start tasks by itself. Rules run while Sagi is open. Reading and checking can run by themselves. Anything that changes something still waits for your Yes at this computer.'));
 
@@ -266,6 +298,8 @@ const Automate = (() => {
       main.append(title, meta);
       if (r.lastResult) main.append(node('small', 'eco-last', 'Last time: ' + r.lastResult));
       const tools = node('div', 'eco-rowtools');
+      const editBtn = node('button', 'quiet', 'Edit'); editBtn.type = 'button';
+      editBtn.onclick = () => { editingId = r.id; draw(root); const f = root.querySelector('.eco-form'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); };
       const nowBtn = node('button', 'quiet', 'Run now'); nowBtn.type = 'button';
       nowBtn.onclick = async () => {
         if (busy()) { say('Wait for Sagi to finish first.'); return; }
@@ -288,7 +322,7 @@ const Automate = (() => {
         remove(r.id); draw(root);
         say('Deleted ' + copy.name, 'Undo', () => { rules().splice(Math.min(idx, rules().length), 0, copy); persist(); draw(root); });
       };
-      tools.append(nowBtn, sw, del);
+      tools.append(editBtn, nowBtn, sw, del);
       li.append(main, tools); list.append(li);
     }
     box.append(node('h3', 'eco-sub', 'Your automations'), list);
@@ -296,7 +330,7 @@ const Automate = (() => {
     // ---- add form
     const form = node('form', 'eco-form');
     form.setAttribute('autocomplete', 'off');
-    form.append(node('h3', 'eco-sub', 'New automation'));
+    form.append(node('h3', 'eco-sub', editing ? 'Edit automation' : 'New automation'));
 
     const fName = node('label', 'f', 'Name'); const iName = document.createElement('input'); iName.placeholder = 'Morning plan'; iName.maxLength = 60; fName.append(iName);
     const fWhen = node('label', 'f', 'When'); const sWhen = document.createElement('select');
@@ -370,7 +404,10 @@ const Automate = (() => {
       ideas.append(b);
     }
 
-    const save = node('button', 'eco-save', 'Save automation'); save.type = 'submit';
+    const save = node('button', 'eco-save', editing ? 'Save changes' : 'Save automation'); save.type = 'submit';
+    const cancelEdit = node('button', 'quiet', 'Cancel'); cancelEdit.type = 'button'; cancelEdit.hidden = !editing;
+    cancelEdit.onclick = () => { editingId = ''; draw(root); };
+    const saveRow = node('div', 'bk'); saveRow.append(save, cancelEdit);
     const note = node('p', 'hint eco-formnote', ''); note.setAttribute('role', 'status');
 
     form.onsubmit = e => {
@@ -389,7 +426,8 @@ const Automate = (() => {
         raw.skillInputs = vals;
       }
       try {
-        const r = add(raw);
+        const r = editing ? update(editing.id, { ...raw, enabled: editing.enabled !== false }) : add(raw);
+        editingId = '';
         say('Saved. ' + r.name + ': ' + whenText(r) + '.');
         draw(root);
       } catch (err) {
@@ -400,7 +438,30 @@ const Automate = (() => {
 
     fillSkillSelect();
     sync();
-    form.append(fName, ideas, fWhen, rowTime, rowEvery, startupHint, fAction, rowPrompt, rowSkill, fAloud, save, note);
+    if (editing) {
+      iName.value = editing.name || '';
+      sWhen.value = editing.on || 'schedule';
+      if (editing.time) iTime.value = editing.time;
+      if (editing.days) sDays.value = editing.days;
+      if (editing.every) iEvery.value = editing.every;
+      sAction.value = editing.action === 'skill' ? 'skill' : 'ask';
+      iPrompt.value = editing.prompt || '';
+      iAloud.checked = !!editing.aloud;
+      sync();
+      if (editing.action === 'skill') {
+        if (editing.skillId && ![...sSkill.options].some(o => o.value === editing.skillId)) sSkill.append(new Option(editing.skillId, editing.skillId));
+        if (editing.skillId) sSkill.value = editing.skillId;
+        fSkill.hidden = false;
+        drawSkillInputs();
+        for (const [k, v] of Object.entries(editing.skillInputs || {})) {
+          const field = skillInputs.querySelector('[data-au-input="' + k + '"]');
+          if (field) field.value = v;
+        }
+      }
+      sync();
+      ideas.hidden = true;
+    }
+    form.append(fName, ideas, fWhen, rowTime, rowEvery, startupHint, fAction, rowPrompt, rowSkill, fAloud, saveRow, note);
     box.append(form);
 
     const foot = node('p', 'foot hint', 'Automations run while Sagi is open. For a full day plan, a rule must read your to-do list and calendar. To send, delete or change something, Sagi still asks you first.');
@@ -409,7 +470,7 @@ const Automate = (() => {
   }
 
   const api = {
-    rules, validate, add, remove, setOn, due, run, tick, begin, stop, panel: draw, whenText,
+    rules, validate, add, update, remove, setOn, busy, due, run, tick, begin, stop, panel: draw, whenText,
     testRunner: null,
     get session() { return session; }
   };

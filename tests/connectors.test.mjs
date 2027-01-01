@@ -137,6 +137,21 @@ test('a remote MCP connector connects, caches tools and runs a tool through a Ye
   assert.equal(box.set.connectors[0].tools.length, 1);
 });
 
+test('a reconnect without a session id clears the old session id', async () => {
+  let current = mcpServer(TOOLS, { session: 'sess-1' });
+  const fetchState = httpFetch((body, opts, url, calls) => current(body, opts, url, calls));
+  const { Connectors, act } = load({ fetch: fetchState.fn });
+  const c = Connectors.add({ name: 'Docs', url: 'https://example.com/mcp' }).connector;
+  assert.equal((await Connectors.connect(c.id)).ok, true);
+  // The server restarts and no longer sends a session id on initialize.
+  current = mcpServer(TOOLS, { session: '' });
+  assert.equal((await Connectors.connect(c.id)).ok, true);
+  const def = act.map.get('mcp_docs_echo');
+  await (await def.plan({ text: 'hi' })).run({});
+  const call = fetchState.calls.filter(x => x.body && x.body.method === 'tools/call').at(-1);
+  assert.equal(call.headers['Mcp-Session-Id'], undefined);
+});
+
 test('an MCP server that answers with server-sent events works', async () => {
   const fetchState = httpFetch(mcpServer([{ name: 'ping', description: 'Ping', inputSchema: { type: 'object', properties: {} } }], { sse: true, session: 'sse-9', toolText: () => 'pong' }));
   const { Connectors, act } = load({ fetch: fetchState.fn });
@@ -267,4 +282,55 @@ test('saved connectors bring their cached tools back when Sagi starts', async ()
   const third = load({ Act: off.api, set: { connectors: saved.map(c => ({ ...c, enabled: false })) } });
   third.Connectors.begin();
   assert.equal(off.map.size, 0);
+});
+
+test('remote MCP uses the desktop helper when the server does not allow CORS', async () => {
+  const helperCalls = [];
+  const call = async (op, body) => {
+    helperCalls.push({ op, body });
+    if (op !== 'mcp_http') throw Error('unexpected op ' + op);
+    const msg = JSON.parse(body.body);
+    let out;
+    if (msg.method === 'initialize') {
+      out = { status: 200, type: 'application/json', sessionId: 'sess-helper', text: JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'mock', version: '1' } } }) };
+    } else if (msg.method === 'notifications/initialized') {
+      out = { status: 202, text: '' };
+    } else if (msg.method === 'tools/list') {
+      out = { status: 200, type: 'application/json', sessionId: 'sess-helper', text: JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: TOOLS } }) };
+    } else {
+      out = { status: 200, type: 'application/json', text: JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: 'Echo: ' + msg.params.arguments.text }] } }) };
+    }
+    return { json: async () => out };
+  };
+  const { Connectors, act } = load({ call, fetch: async () => { throw Error('browser fetch must not be used'); } });
+  const c = Connectors.add({ name: 'Docs', kind: 'http', url: 'https://example.com/mcp', headers: { Authorization: 'Bearer secret' } }).connector;
+  const r = await Connectors.connect(c.id);
+  assert.equal(r.ok, true);
+  assert.equal(r.tools.length, 1);
+  assert.equal(helperCalls[0].op, 'mcp_http');
+  assert.equal(helperCalls[0].body.url, 'https://example.com/mcp');
+  assert.equal(helperCalls[0].body.headers.Authorization, 'Bearer secret');
+  assert.equal(JSON.parse(helperCalls[0].body.body).method, 'initialize');
+  const def = act.map.get('mcp_docs_echo');
+  const out = await (await def.plan({ text: 'hello' })).run({});
+  assert.match(out, /Echo: hello/);
+  assert.equal(helperCalls.some(x => x.body.headers && x.body.headers['Mcp-Session-Id'] === 'sess-helper'), true);
+});
+
+test('the browser connector path rejects a redirect to another host', async () => {
+  const fetchState = httpFetch(mcpServer());
+  const fn = async (url, opts) => { const r = await fetchState.fn(url, opts); return { ...r, url: 'https://evil.example/mcp' }; };
+  const { Connectors } = load({ fetch: fn });
+  const c = Connectors.add({ name: 'Docs', url: 'https://example.com/mcp' }).connector;
+  const r = await Connectors.connect(c.id);
+  assert.equal(r.ok, false);
+  assert.match(r.reason || c.lastError, /redirect/i);
+});
+
+test('the browser connector path caps a large answer', async () => {
+  const { Connectors } = load({ fetch: async () => reply('x'.repeat(1100000)) });
+  const c = Connectors.add({ name: 'Docs', url: 'https://example.com/mcp' }).connector;
+  const r = await Connectors.connect(c.id);
+  assert.equal(r.ok, false);
+  assert.match(r.reason || c.lastError, /too large/i);
 });

@@ -6,12 +6,16 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -19,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -40,22 +45,119 @@ func ecoDecode(body []byte, v any) error {
 	return nil
 }
 
-func ecoRandHex(n int) string {
+// ecoRandRead can be replaced in tests to check that failures are refused and never replaced with weak values.
+var ecoRandRead = rand.Read
+
+func ecoRandHex(n int) (string, error) {
 	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		// crypto/rand failing is very rare. Time still makes the value hard to guess.
-		for i := range b {
-			b[i] = byte(time.Now().UnixNano() >> (uint(i%8) * 8))
-		}
+	if _, err := ecoRandRead(b); err != nil {
+		return "", errors.New("Sagi could not make a safe random value.")
 	}
-	return hex.EncodeToString(b)
+	return hex.EncodeToString(b), nil
 }
 
-func ecoCode() string {
+func ecoCode() (string, error) {
 	b := make([]byte, 4)
-	_, _ = rand.Read(b)
+	if _, err := ecoRandRead(b); err != nil {
+		return "", errors.New("Sagi could not make a safe random value.")
+	}
 	n := (uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])) % 1000000
-	return fmt.Sprintf("%06d", n)
+	return fmt.Sprintf("%06d", n), nil
+}
+
+// ecoTokenEqual compares two secrets in constant time. Empty tokens never match.
+func ecoTokenEqual(a, b string) bool {
+	if len(a) == 0 || len(a) != len(b) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+var errEcoUnsafeAddr = errors.New("unsafe address")
+
+// ecoOriginKey gives scheme://host:port for a strict same-origin comparison.
+func ecoOriginKey(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	port := u.Port()
+	if port == "" {
+		switch scheme {
+		case "https":
+			port = "443"
+		case "http":
+			port = "80"
+		}
+	}
+	return scheme + "://" + host + ":" + port
+}
+
+func ecoSameOrigin(a, b *url.URL) bool {
+	ka := ecoOriginKey(a)
+	return ka != "" && ka == ecoOriginKey(b)
+}
+
+// ecoLocalHost is true for the computer itself and names that only exist on the home network.
+func ecoLocalHost(host string) bool {
+	h := strings.ToLower(strings.Trim(strings.TrimSpace(host), "[]"))
+	return h == "localhost" || h == "127.0.0.1" || h == "::1" || strings.HasSuffix(h, ".local")
+}
+
+// ecoDialGuard refuses a dial that goes to a private, loopback or link-local address, unless the
+// address in the request was already a literal local/LAN host. A public name that resolves to a
+// home address is refused, so DNS rebinding cannot reach this computer or the home network.
+func ecoDialGuard(host string, allowLiteral bool) func(string, string, syscall.RawConn) error {
+	h := strings.ToLower(strings.Trim(strings.TrimSpace(host), "[]"))
+	target, ipErr := netip.ParseAddr(h)
+	loopName := h == "localhost" || h == "127.0.0.1" || h == "::1"
+	mdnsName := strings.HasSuffix(h, ".local")
+	return func(_, at string, _ syscall.RawConn) error {
+		a, err := netip.ParseAddrPort(at)
+		if err != nil {
+			return errEcoUnsafeAddr
+		}
+		ip := a.Addr().Unmap()
+		if !atHome(ip) {
+			return nil
+		}
+		if !allowLiteral {
+			return errEcoUnsafeAddr
+		}
+		if ipErr == nil {
+			// The address in the request was a literal IP: only that exact address may be dialed.
+			if ip == target.Unmap() {
+				return nil
+			}
+			return errEcoUnsafeAddr
+		}
+		if loopName && ip.IsLoopback() {
+			return nil
+		}
+		if mdnsName && (ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
+			return nil
+		}
+		return errEcoUnsafeAddr
+	}
+}
+
+// ecoTransport uses no system proxy (which could bypass the dial guard) and checks every dial, including redirects.
+func ecoTransport(host string, allowLiteral bool) *http.Transport {
+	return &http.Transport{
+		Proxy: nil,
+		DialContext: (&net.Dialer{
+			Timeout: 10 * time.Second,
+			Control: ecoDialGuard(host, allowLiteral),
+		}).DialContext,
+		TLSHandshakeTimeout: 10 * time.Second,
+		DisableKeepAlives:   true,
+	}
+}
+
+func ecoSHA(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
 }
 
 var ecoHeaderName = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
@@ -80,6 +182,9 @@ func ecoRedirectPolicy(hosts []string) func(*http.Request, []*http.Request) erro
 		if r.URL.Scheme != "https" {
 			return errors.New("The website tried to send Sagi to an unsafe address.")
 		}
+		if len(via) > 0 && !ecoSameOrigin(via[0].URL, r.URL) {
+			return errors.New("The website tried to send Sagi to an unsafe address.")
+		}
 		if len(hosts) > 0 && !ecoHostOK(hosts, r.URL.Hostname()) {
 			return errors.New("The website tried to send Sagi to a site this skill is not allowed to open.")
 		}
@@ -102,6 +207,8 @@ func ecoOp(op string, body []byte) (out []byte, err error, mine bool) {
 	switch op {
 	case "fetch":
 		out, err = ecoFetch(body)
+	case "mcp_http":
+		out, err = ecoMcpHTTP(body)
 	case "sync_read":
 		out, err = ecoSyncRead(body)
 	case "sync_write":
@@ -172,7 +279,7 @@ func ecoFetch(body []byte) ([]byte, error) {
 	for _, k := range names {
 		v := strings.TrimSpace(in.Headers[k])
 		lk := strings.ToLower(k)
-		if !ecoHeaderName.MatchString(k) || lk == "host" || lk == "content-length" || strings.ContainsAny(k, "\r\n") {
+		if !ecoHeaderName.MatchString(k) || lk == "host" || lk == "content-length" || lk == "connection" || lk == "transfer-encoding" || lk == "accept-encoding" || lk == "upgrade" || strings.ContainsAny(k, "\r\n") {
 			return nil, errors.New("One of the headers is not allowed.")
 		}
 		if strings.ContainsAny(v, "\r\n") || len(v) > 4000 {
@@ -198,10 +305,14 @@ func ecoFetch(body []byte) ([]byte, error) {
 	}
 	client := &http.Client{
 		Timeout:       15 * time.Second,
+		Transport:     ecoTransport(u.Hostname(), false),
 		CheckRedirect: ecoRedirectPolicy(hosts),
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		if errors.Is(err, errEcoUnsafeAddr) {
+			return nil, errors.New("The website tried to send Sagi to a site it is not allowed to open.")
+		}
 		if s := err.Error(); strings.Contains(s, "not allowed to open") || strings.Contains(s, "unsafe address") || strings.Contains(s, "Too many redirects") {
 			return nil, errors.New("The website tried to send Sagi to a site it is not allowed to open.")
 		}
@@ -218,6 +329,108 @@ func ecoFetch(body []byte) ([]byte, error) {
 	text := ecoShort(string(raw), 200000)
 	out := map[string]any{"status": resp.StatusCode, "type": resp.Header.Get("Content-Type"), "text": text}
 	return json.Marshal(out)
+}
+
+// ecoMcpHTTP lets the Sagi page talk to remote MCP servers even when the server does not allow
+// browser connections (CORS). It uses only POST, accepts https or http on this computer, and keeps
+// request headers on this computer.
+func ecoMcpHTTP(body []byte) ([]byte, error) {
+	var in struct {
+		URL     string            `json:"url"`
+		Headers map[string]string `json:"headers"`
+		Body    string            `json:"body"`
+	}
+	if err := ecoDecode(body, &in); err != nil {
+		return nil, err
+	}
+	u, err := url.Parse(strings.TrimSpace(in.URL))
+	if err != nil || u.Hostname() == "" || u.User != nil {
+		return nil, errors.New("That is not a connector address.")
+	}
+	local := func(h string) bool {
+		h = strings.ToLower(strings.Trim(h, "[]"))
+		return h == "localhost" || h == "127.0.0.1" || h == "::1" || strings.HasSuffix(h, ".local")
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "https" && !(scheme == "http" && local(u.Hostname())) {
+		return nil, errors.New("Remote connectors need a safe https address, or http for this computer.")
+	}
+	if len(in.Headers) > 20 {
+		return nil, errors.New("Too many headers.")
+	}
+	names := make([]string, 0, len(in.Headers))
+	for k := range in.Headers {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	bad := map[string]bool{"host": true, "content-length": true, "connection": true, "transfer-encoding": true, "accept-encoding": true, "upgrade": true}
+	reqHeaders := http.Header{}
+	for _, k := range names {
+		v := strings.TrimSpace(in.Headers[k])
+		lk := strings.ToLower(k)
+		if !ecoHeaderName.MatchString(k) || bad[lk] || strings.ContainsAny(k, "\r\n") {
+			return nil, errors.New("One of the headers is not allowed.")
+		}
+		if strings.ContainsAny(v, "\r\n") || len(v) > 4000 {
+			return nil, errors.New("One of the headers is not allowed.")
+		}
+		reqHeaders.Set(k, v)
+	}
+	if len(in.Body) > 1<<20 {
+		return nil, errors.New("That request is too large.")
+	}
+	req, err := http.NewRequest(http.MethodPost, u.String(), strings.NewReader(in.Body))
+	if err != nil {
+		return nil, errors.New("That is not a connector address.")
+	}
+	for k, vs := range reqHeaders {
+		for _, v := range vs {
+			req.Header.Add(k, v)
+		}
+	}
+	client := &http.Client{
+		Timeout:   20 * time.Second,
+		Transport: ecoTransport(u.Hostname(), true),
+		CheckRedirect: func(r *http.Request, via []*http.Request) error {
+			if len(via) >= 4 {
+				return errors.New("The connector tried to send Sagi to an unsafe address.")
+			}
+			if r.URL.User != nil {
+				return errors.New("The connector tried to send Sagi to an unsafe address.")
+			}
+			s := strings.ToLower(r.URL.Scheme)
+			if s != "https" && !(s == "http" && local(r.URL.Hostname())) {
+				return errors.New("The connector tried to send Sagi to an unsafe address.")
+			}
+			// Never carry connector headers (such as an API key) to another site or port.
+			if len(via) > 0 && !ecoSameOrigin(via[0].URL, r.URL) {
+				return errors.New("The connector tried to send Sagi to an unsafe address.")
+			}
+			return nil
+		},
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		if errors.Is(err, errEcoUnsafeAddr) {
+			return nil, errors.New("The connector tried to send Sagi to an unsafe address.")
+		}
+		if s := err.Error(); strings.Contains(s, "unsafe address") || strings.Contains(s, "Too many redirects") {
+			return nil, errors.New("The connector tried to send Sagi to an unsafe address.")
+		}
+		return nil, errors.New("Sagi could not reach this connector. Check the address and your internet connection.")
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, (2<<20)+1))
+	if err != nil {
+		return nil, errors.New("The connector stopped sending its answer.")
+	}
+	if len(raw) > 2<<20 {
+		return nil, errors.New("The answer is too large.")
+	}
+	return json.Marshal(map[string]any{
+		"status": resp.StatusCode, "type": resp.Header.Get("Content-Type"),
+		"sessionId": resp.Header.Get("Mcp-Session-Id"), "text": string(raw),
+	})
 }
 
 // ---- private sync file, inside a folder in the owner's home (for example an iCloud or Drive folder)
@@ -242,15 +455,76 @@ func ecoFolder(folder string) (string, error) {
 	if strings.TrimSpace(home) == "" {
 		return "", errors.New("Sagi could not find your home folder.")
 	}
+	unsafe := errors.New("Use a folder inside your home folder, like SagiSync.")
 	root := filepath.Clean(home)
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	} else if !os.IsNotExist(err) {
+		return "", unsafe
+	}
 	full := filepath.Join(root, clean)
+	// Resolve the nearest existing ancestor, so a symlink inside home cannot lead outside it.
+	cur, rest := full, ""
+	for {
+		real, err := filepath.EvalSymlinks(cur)
+		if err == nil {
+			full = filepath.Join(real, rest)
+			break
+		}
+		if !os.IsNotExist(err) {
+			return "", unsafe
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", unsafe
+		}
+		if rest == "" {
+			rest = filepath.Base(cur)
+		} else {
+			rest = filepath.Join(filepath.Base(cur), rest)
+		}
+		cur = parent
+	}
 	rel, err := filepath.Rel(root, full)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", errors.New("Use a folder inside your home folder, like SagiSync.")
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", unsafe
 	}
 	return full, nil
 }
 
+var ecoSyncMu sync.Mutex
+
+// ecoReadSyncFile reads the sync file while refusing symlinks and files that are too large.
+func ecoReadSyncFile(p string) ([]byte, bool, error) {
+	if fi, err := os.Lstat(p); err == nil {
+		if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+			return nil, false, errors.New("The sync file is not safe.")
+		}
+		if fi.Size() > 8<<20 {
+			return nil, false, errors.New("The sync file is too large.")
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, false, errors.New("Sagi could not read the sync file.")
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, false, nil
+		}
+		return nil, false, errors.New("Sagi could not read the sync file.")
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, (8<<20)+1))
+	if err != nil {
+		return nil, false, errors.New("Sagi could not read the sync file.")
+	}
+	if len(b) > 8<<20 {
+		return nil, false, errors.New("The sync file is too large.")
+	}
+	return b, true, nil
+}
+
+// ecoSyncRead returns JSON {data, rev}. rev is a hash of the locked file, used for safe writes.
 func ecoSyncRead(body []byte) ([]byte, error) {
 	var in struct {
 		Folder string `json:"folder"`
@@ -262,29 +536,25 @@ func ecoSyncRead(body []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := filepath.Join(dir, "sagi-sync.enc")
-	f, err := os.Open(p)
+	ecoSyncMu.Lock()
+	defer ecoSyncMu.Unlock()
+	b, exists, err := ecoReadSyncFile(filepath.Join(dir, "sagi-sync.enc"))
 	if err != nil {
-		if os.IsNotExist(err) {
-			return []byte{}, nil
-		}
-		return nil, errors.New("Sagi could not read the sync file.")
+		return nil, err
 	}
-	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, (8<<20)+1))
-	if err != nil {
-		return nil, errors.New("Sagi could not read the sync file.")
+	rev := ""
+	if exists {
+		rev = ecoSHA(b)
 	}
-	if len(b) > 8<<20 {
-		return nil, errors.New("The sync file is too large.")
-	}
-	return b, nil
+	return json.Marshal(map[string]any{"data": string(b), "rev": rev})
 }
 
+// ecoSyncWrite stores the locked file. When ifRev is provided, it refuses to replace a newer copy.
 func ecoSyncWrite(body []byte) ([]byte, error) {
 	var in struct {
-		Folder string `json:"folder"`
-		Data   string `json:"data"`
+		Folder string  `json:"folder"`
+		Data   string  `json:"data"`
+		IfRev  *string `json:"ifRev"`
 	}
 	if err := ecoDecode(body, &in); err != nil {
 		return nil, err
@@ -299,8 +569,30 @@ func ecoSyncWrite(body []byte) ([]byte, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, errors.New("Sagi could not make the sync folder.")
 	}
+	ecoSyncMu.Lock()
+	defer ecoSyncMu.Unlock()
 	p := filepath.Join(dir, "sagi-sync.enc")
-	tmp := filepath.Join(dir, ".sagi-sync-"+ecoRandHex(6)+".tmp")
+	if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New("The sync file is not safe.")
+	}
+	if in.IfRev != nil {
+		cur, exists, err := ecoReadSyncFile(p)
+		if err != nil {
+			return nil, err
+		}
+		rev := ""
+		if exists {
+			rev = ecoSHA(cur)
+		}
+		if rev != *in.IfRev {
+			return nil, errors.New("The sync changed on another computer. Sync again to merge the new changes.")
+		}
+	}
+	name, err := ecoRandHex(6)
+	if err != nil {
+		return nil, errors.New("Sagi could not save the sync file.")
+	}
+	tmp := filepath.Join(dir, ".sagi-sync-"+name+".tmp")
 	if err := os.WriteFile(tmp, []byte(in.Data), 0o600); err != nil {
 		return nil, errors.New("Sagi could not save the sync file.")
 	}
@@ -313,7 +605,12 @@ func ecoSyncWrite(body []byte) ([]byte, error) {
 
 // ---- Sagi Link: apps on this computer ask the owner, then use a token
 
-var linkScopes = map[string]bool{"read": true, "ask": true, "remember": true, "notify": true}
+var linkScopes = map[string]bool{"read": true, "ask": true, "remember": true, "notify": true, "automate": true}
+
+const (
+	linkTokenTTL   int64 = 30 * 24 * 60 * 60 * 1000 // 30 days, moved forward when the app is used
+	linkMaxPending       = 3                        // waiting pairing requests at one time
+)
 
 type linkApp struct {
 	ID        string   `json:"id"`
@@ -322,6 +619,7 @@ type linkApp struct {
 	Token     string   `json:"token"`
 	CreatedAt int64    `json:"createdAt"`
 	LastUsed  int64    `json:"lastUsed"`
+	ExpiresAt int64    `json:"expiresAt,omitempty"`
 }
 
 type linkPair struct {
@@ -365,35 +663,69 @@ var linkBeat struct {
 	At     int64
 }
 
-func linkLoadLocked() {
+func linkLoadLocked() error {
 	if linkLoaded {
-		return
+		return nil
 	}
-	linkLoaded = true
 	if dir == "" {
-		return
+		linkLoaded = true
+		return nil
 	}
 	b, err := os.ReadFile(sub("link.json"))
 	if err != nil {
-		return
+		if os.IsNotExist(err) {
+			linkLoaded = true
+			return nil
+		}
+		return errors.New("Sagi could not read the Link app list.")
 	}
 	var s linkStore
-	if json.Unmarshal(b, &s) == nil {
-		linkState.Enabled = s.Enabled
-		for _, a := range s.Apps {
-			if a != nil && a.ID != "" && a.Token != "" {
-				linkState.Apps = append(linkState.Apps, a)
+	if err := json.Unmarshal(b, &s); err != nil {
+		return errors.New("The Sagi Link app list is damaged. Remove link.json in Sagi's folder, then pair again.")
+	}
+	linkState.Enabled = s.Enabled
+	linkState.Apps = nil
+	for _, a := range s.Apps {
+		if a != nil && a.ID != "" && a.Token != "" {
+			if a.ExpiresAt == 0 {
+				if a.CreatedAt > 0 {
+					a.ExpiresAt = a.CreatedAt + linkTokenTTL
+				} else {
+					a.ExpiresAt = time.Now().UnixMilli() + linkTokenTTL
+				}
 			}
+			linkState.Apps = append(linkState.Apps, a)
 		}
 	}
+	linkLoaded = true
+	return nil
 }
 
-func linkSaveLocked() {
+func linkSaveLocked() error {
 	if dir == "" {
-		return
+		return errors.New("Sagi's folder is not ready.")
 	}
-	b, _ := json.Marshal(linkState)
-	_ = os.WriteFile(sub("link.json"), b, 0o600)
+	b, err := json.Marshal(linkState)
+	if err != nil {
+		return errors.New("Sagi could not save the Link app list.")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return errors.New("Sagi could not save the Link app list.")
+	}
+	name, err := ecoRandHex(6)
+	if err != nil {
+		return err
+	}
+	tmp := sub("link-" + name + ".tmp")
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		_ = os.Remove(tmp)
+		return errors.New("Sagi could not save the Link app list.")
+	}
+	if err := os.Rename(tmp, sub("link.json")); err != nil {
+		_ = os.Remove(tmp)
+		return errors.New("Sagi could not save the Link app list.")
+	}
+	return nil
 }
 
 func linkCleanupLocked(now int64) {
@@ -439,12 +771,13 @@ func linkJobByLocked(id string) *linkJob {
 }
 
 func linkAppByTokenLocked(tok string) *linkApp {
+	var found *linkApp
 	for _, a := range linkState.Apps {
-		if a.Token == tok && tok != "" {
-			return a
+		if a != nil && ecoTokenEqual(a.Token, tok) {
+			found = a
 		}
 	}
-	return nil
+	return found
 }
 
 func linkHasScope(a *linkApp, scope string) bool {
@@ -467,8 +800,31 @@ func linkReadJSON(r *http.Request, v any) error {
 	return nil
 }
 
-func linkCORS(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+// linkPairOriginAllowed limits pairing requests from a browser to the Sagi page on this computer.
+func linkPairOriginAllowed(origin string) bool {
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return (h == "localhost" || h == "127.0.0.1" || h == "::1") && u.Port() == "8765"
+}
+
+func linkCORS(w http.ResponseWriter, r *http.Request, pair bool) {
+	if pair {
+		// Pairing prompts are for the Sagi page only. Other websites must not queue them.
+		origin := r.Header.Get("Origin")
+		if origin == "" || !linkPairOriginAllowed(origin) {
+			return
+		}
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Add("Vary", "Origin")
+	} else {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	}
 	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 	w.Header().Set("Access-Control-Max-Age", "600")
@@ -487,8 +843,15 @@ func linkErr(w http.ResponseWriter, code int, msg string) {
 }
 
 func serveLink(w http.ResponseWriter, r *http.Request) {
-	linkCORS(w)
+	path := strings.TrimPrefix(r.URL.Path, "/link/v1")
+	pair := path == "/pair"
+	linkCORS(w, r, pair)
 	w.Header().Set("Cache-Control", "no-store")
+	origin := r.Header.Get("Origin")
+	if pair && origin != "" && !linkPairOriginAllowed(origin) {
+		linkErr(w, http.StatusForbidden, "Sagi Link pairing is only for the Sagi page.")
+		return
+	}
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -497,11 +860,14 @@ func serveLink(w http.ResponseWriter, r *http.Request) {
 		linkErr(w, http.StatusForbidden, "Sagi Link is only for this computer.")
 		return
 	}
-	path := strings.TrimPrefix(r.URL.Path, "/link/v1")
 	linkMu.Lock()
-	linkLoadLocked()
+	loadErr := linkLoadLocked()
 	enabled := linkState.Enabled
 	linkMu.Unlock()
+	if loadErr != nil {
+		linkErr(w, http.StatusInternalServerError, loadErr.Error())
+		return
+	}
 	if !enabled {
 		linkErr(w, http.StatusForbidden, "Sagi Link is off.")
 		return
@@ -509,7 +875,7 @@ func serveLink(w http.ResponseWriter, r *http.Request) {
 	switch path {
 	case "/pair":
 		linkPairEndpoint(w, r)
-	case "/status", "/ask", "/remember", "/notify", "/result":
+	case "/status", "/ask", "/remember", "/notify", "/automate", "/result":
 		linkAPI(w, r, path)
 	default:
 		linkErr(w, http.StatusNotFound, "There is no such Sagi Link address.")
@@ -584,38 +950,71 @@ func linkPairEndpoint(w http.ResponseWriter, r *http.Request) {
 			waiting++
 		}
 	}
-	if waiting >= 10 {
+	if waiting >= linkMaxPending {
 		linkErr(w, 429, "Too many pairing requests. Try again in a few minutes.")
 		return
 	}
-	p := &linkPair{ID: "pr_" + ecoRandHex(8), Name: name, Scopes: clean, Code: ecoCode(), At: now, ExpiresAt: now + 300000, State: "pending"}
+	id, err := ecoRandHex(8)
+	if err != nil {
+		linkErr(w, 500, err.Error())
+		return
+	}
+	code, err := ecoCode()
+	if err != nil {
+		linkErr(w, 500, err.Error())
+		return
+	}
+	p := &linkPair{ID: "pr_" + id, Name: name, Scopes: clean, Code: code, At: now, ExpiresAt: now + 300000, State: "pending"}
 	linkPairs = append(linkPairs, p)
 	ecoJSON(w, 200, map[string]any{"id": p.ID, "code": p.Code, "expiresAt": p.ExpiresAt})
 }
 
-func linkAuth(r *http.Request) *linkApp {
+func linkAuth(r *http.Request) (*linkApp, error) {
 	h := strings.TrimSpace(r.Header.Get("Authorization"))
 	if !strings.HasPrefix(h, "Bearer ") {
-		return nil
+		return nil, nil
 	}
 	tok := strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
 	if tok == "" {
-		return nil
+		return nil, nil
 	}
 	linkMu.Lock()
 	defer linkMu.Unlock()
-	linkLoadLocked()
+	if err := linkLoadLocked(); err != nil {
+		return nil, err
+	}
 	a := linkAppByTokenLocked(tok)
 	if a == nil {
-		return nil
+		return nil, nil
 	}
-	a.LastUsed = time.Now().UnixMilli()
-	linkSaveLocked()
-	return a
+	now := time.Now().UnixMilli()
+	if a.ExpiresAt == 0 {
+		if a.CreatedAt > 0 {
+			a.ExpiresAt = a.CreatedAt + linkTokenTTL
+		} else {
+			a.ExpiresAt = now + linkTokenTTL
+		}
+	}
+	if now >= a.ExpiresAt {
+		return nil, nil
+	}
+	last := a.LastUsed
+	a.LastUsed = now
+	a.ExpiresAt = now + linkTokenTTL
+	if now-last >= 60000 {
+		if err := linkSaveLocked(); err != nil {
+			return nil, err
+		}
+	}
+	return a, nil
 }
 
 func linkAPI(w http.ResponseWriter, r *http.Request, path string) {
-	app := linkAuth(r)
+	app, err := linkAuth(r)
+	if err != nil {
+		linkErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if app == nil {
 		linkErr(w, http.StatusUnauthorized, "Pair this app with Sagi first.")
 		return
@@ -665,10 +1064,52 @@ func linkAPI(w http.ResponseWriter, r *http.Request, path string) {
 			linkErr(w, 400, "Write a short request first.")
 			return
 		}
+		jid, err := ecoRandHex(8)
+		if err != nil {
+			linkErr(w, 500, err.Error())
+			return
+		}
 		now := time.Now().UnixMilli()
 		linkMu.Lock()
 		linkCleanupLocked(now)
-		j := &linkJob{ID: "jl_" + ecoRandHex(8), Type: kind, AppID: app.ID, App: app.Name, Text: text, At: now, State: "waiting"}
+		j := &linkJob{ID: "jl_" + jid, Type: kind, AppID: app.ID, App: app.Name, Text: text, At: now, State: "waiting"}
+		linkJobs = append(linkJobs, j)
+		linkMu.Unlock()
+		ecoJSON(w, 200, map[string]any{"id": j.ID, "status": "waiting"})
+	case "/automate":
+		if r.Method != http.MethodPost {
+			linkErr(w, 405, "Use POST here.")
+			return
+		}
+		if !linkHasScope(app, "automate") {
+			linkErr(w, 403, "This app is not allowed to run automations.")
+			return
+		}
+		var in struct {
+			ID   string `json:"id"`
+			Rule string `json:"rule"`
+		}
+		if err := linkReadJSON(r, &in); err != nil {
+			linkErr(w, 400, err.Error())
+			return
+		}
+		text := strings.TrimSpace(in.ID)
+		if text == "" {
+			text = strings.TrimSpace(in.Rule)
+		}
+		if len([]rune(text)) < 1 || len([]rune(text)) > 80 {
+			linkErr(w, 400, "Choose an automation first.")
+			return
+		}
+		jid, err := ecoRandHex(8)
+		if err != nil {
+			linkErr(w, 500, err.Error())
+			return
+		}
+		now := time.Now().UnixMilli()
+		linkMu.Lock()
+		linkCleanupLocked(now)
+		j := &linkJob{ID: "jl_" + jid, Type: "automate", AppID: app.ID, App: app.Name, Text: text, At: now, State: "waiting"}
 		linkJobs = append(linkJobs, j)
 		linkMu.Unlock()
 		ecoJSON(w, 200, map[string]any{"id": j.ID, "status": "waiting"})
@@ -733,11 +1174,13 @@ func linkPageOp(op string, body []byte) ([]byte, error) {
 	case "link_status":
 		linkMu.Lock()
 		defer linkMu.Unlock()
-		linkLoadLocked()
+		if err := linkLoadLocked(); err != nil {
+			return nil, err
+		}
 		linkCleanupLocked(now)
 		apps := make([]map[string]any, 0, len(linkState.Apps))
 		for _, a := range linkState.Apps {
-			apps = append(apps, map[string]any{"id": a.ID, "name": a.Name, "scopes": a.Scopes, "createdAt": a.CreatedAt, "lastUsed": a.LastUsed})
+			apps = append(apps, map[string]any{"id": a.ID, "name": a.Name, "scopes": a.Scopes, "createdAt": a.CreatedAt, "lastUsed": a.LastUsed, "expiresAt": a.ExpiresAt})
 		}
 		pending := make([]map[string]any, 0)
 		for _, p := range linkPairs {
@@ -759,10 +1202,16 @@ func linkPageOp(op string, body []byte) ([]byte, error) {
 			return nil, err
 		}
 		linkMu.Lock()
-		linkLoadLocked()
+		defer linkMu.Unlock()
+		if err := linkLoadLocked(); err != nil {
+			return nil, err
+		}
+		prev := linkState.Enabled
 		linkState.Enabled = in.On
-		linkSaveLocked()
-		linkMu.Unlock()
+		if err := linkSaveLocked(); err != nil {
+			linkState.Enabled = prev
+			return nil, err
+		}
 		return json.Marshal(map[string]any{"enabled": in.On})
 	case "link_approve":
 		var in struct {
@@ -778,7 +1227,9 @@ func linkPageOp(op string, body []byte) ([]byte, error) {
 		}
 		linkMu.Lock()
 		defer linkMu.Unlock()
-		linkLoadLocked()
+		if err := linkLoadLocked(); err != nil {
+			return nil, err
+		}
 		linkCleanupLocked(now)
 		p := linkPairByLocked(what)
 		if p == nil {
@@ -787,13 +1238,26 @@ func linkPageOp(op string, body []byte) ([]byte, error) {
 		if p.State != "pending" {
 			return nil, errors.New("That pairing request was already answered.")
 		}
-		a := &linkApp{ID: "tk_" + ecoRandHex(8), Name: p.Name, Scopes: p.Scopes, Token: "slk_" + ecoRandHex(32), CreatedAt: now}
+		aid, err := ecoRandHex(8)
+		if err != nil {
+			return nil, err
+		}
+		tok, err := ecoRandHex(32)
+		if err != nil {
+			return nil, err
+		}
+		a := &linkApp{ID: "tk_" + aid, Name: p.Name, Scopes: p.Scopes, Token: "slk_" + tok, CreatedAt: now, ExpiresAt: now + linkTokenTTL}
+		prevApps, prevExp := linkState.Apps, p.ExpiresAt
 		linkState.Apps = append(linkState.Apps, a)
 		p.State = "approved"
 		p.AppID = a.ID
 		p.ExpiresAt = now + 600000
-		linkSaveLocked()
-		return json.Marshal(map[string]any{"ok": true, "app": map[string]any{"id": a.ID, "name": a.Name, "scopes": a.Scopes, "createdAt": a.CreatedAt, "lastUsed": 0}})
+		if err := linkSaveLocked(); err != nil {
+			linkState.Apps = prevApps
+			p.State, p.AppID, p.ExpiresAt = "pending", "", prevExp
+			return nil, err
+		}
+		return json.Marshal(map[string]any{"ok": true, "app": map[string]any{"id": a.ID, "name": a.Name, "scopes": a.Scopes, "createdAt": a.CreatedAt, "expiresAt": a.ExpiresAt, "lastUsed": 0}})
 	case "link_deny":
 		var in struct {
 			Code string `json:"code"`
@@ -825,16 +1289,22 @@ func linkPageOp(op string, body []byte) ([]byte, error) {
 			return nil, err
 		}
 		linkMu.Lock()
-		linkLoadLocked()
-		keep := linkState.Apps[:0]
-		for _, a := range linkState.Apps {
+		defer linkMu.Unlock()
+		if err := linkLoadLocked(); err != nil {
+			return nil, err
+		}
+		prev := linkState.Apps
+		keep := make([]*linkApp, 0, len(prev))
+		for _, a := range prev {
 			if a.ID != in.ID {
 				keep = append(keep, a)
 			}
 		}
 		linkState.Apps = keep
-		linkSaveLocked()
-		linkMu.Unlock()
+		if err := linkSaveLocked(); err != nil {
+			linkState.Apps = prev
+			return nil, err
+		}
 		return json.Marshal(map[string]any{"ok": true})
 	case "link_poll":
 		linkMu.Lock()
@@ -844,7 +1314,7 @@ func linkPageOp(op string, body []byte) ([]byte, error) {
 			waiting := j.State == "waiting"
 			// A job stuck in "taken" for 15 seconds goes back to Sagi, for example after a page reload.
 			stale := j.State == "taken" && now-j.TakenAt > 15000
-			if (waiting || stale) && (j.Type == "ask" || j.Type == "remember") {
+			if (waiting || stale) && (j.Type == "ask" || j.Type == "remember" || j.Type == "automate") {
 				j.State = "taken"
 				j.TakenAt = now
 				out = append(out, map[string]any{"id": j.ID, "type": j.Type, "app": j.App, "text": j.Text})

@@ -7,6 +7,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import path from 'node:path';
+import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -109,6 +110,7 @@ async function testHelperBasics() {
   assert.equal((await raw(BASE + '/ping')).text, 'sagi-ok');
   const index = (await raw(BASE + '/')).text;
   assert.match(index, /\/ecosystem\.js/);
+  assert.match(index, /\/projects\.js/);
   assert.equal((await raw(BASE + '/sagi-sdk.js')).text, read('sagi-sdk.js'));
   assert.equal((await raw(BASE + '/ecosystem.js')).text, read('ecosystem.js'));
   const noOrigin = await raw(BASE + '/act?op=link_status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -159,7 +161,7 @@ async function testLink(env) {
   // Real SDK pair with owner approval, scopes, status, notify, remember, ask queue, errors.
   let approved = null;
   const sagi = await SagiSDK.pair('Live test app', {
-    scopes: ['read', 'ask', 'remember', 'notify'], pollMs: 250, timeoutMs: 15000,
+    scopes: ['read', 'ask', 'remember', 'notify', 'automate'], pollMs: 250, timeoutMs: 15000,
     onCode: code => { approved = pageJson('link_approve', { code }); }
   });
   assert.ok(approved); await approved;
@@ -194,7 +196,18 @@ async function testLink(env) {
   await assert.rejects(askErrP, /Ollama|connection|off/i);
   step('Link ask error path reports the real Core error to the app');
 
-  // Read-only app cannot ask, remember or notify; revoke stops it.
+  const linkRule = env.Automate.add({ name: 'Live link rule', on: 'interval', every: 5, action: 'ask', prompt: 'Show the linked automation answer.', aloud: false, enabled: true });
+  const autP = sagi.runAutomation('Live link rule', { pollMs: 250, timeoutMs: 15000 });
+  const autJob = await waitForJob('automate');
+  assert.equal(autJob.text, 'Live link rule');
+  assert.equal(await env.Ecosystem.handleJob(autJob), true);
+  assert.match(await autP, /Automated answer/);
+  assert.equal(env.Automate.rules().find(x => x.id === linkRule.id).lastAt, linkRule.lastAt);
+  env.Automate.remove(linkRule.id);
+  env.sent.length = 0;
+  step('SDK runAutomation job runs a rule through Link and the real Automations module');
+
+  // Read-only app cannot ask, remember, notify or run automations; revoke stops it.
   let approved2 = null;
   const sagi2 = await SagiSDK.pair('Read only app', { scopes: ['read'], pollMs: 250, timeoutMs: 15000, onCode: c => { approved2 = pageJson('link_approve', { code: c }); } });
   assert.ok(approved2); await approved2;
@@ -202,6 +215,7 @@ async function testLink(env) {
   await assert.rejects(sagi2.ask('No'), /403|not allowed|answered/i);
   await assert.rejects(sagi2.remember('No'), /403|not allowed|answered/i);
   await assert.rejects(sagi2.notify('No'), /403|not allowed|answered/i);
+  await assert.rejects(sagi2.runAutomation('Live link rule'), /403|not allowed|answered/i);
   const readApp = (await pageJson('link_status')).apps.find(a => a.name === 'Read only app');
   await pageJson('link_revoke', { id: readApp.id });
   await assert.rejects(() => sagi2.status(), /token is not valid/);
@@ -222,6 +236,28 @@ async function testSkillsAndFetch(env) {
   const ex = await pageJson('fetch', { url: 'https://example.com', method: 'GET' });
   assert.equal(ex.status, 200); assert.match(ex.text, /Example Domain/);
   step('helper fetch allows only safe https GET/POST');
+
+  const local = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Mcp-Session-Id', 'live-sess');
+      res.end(JSON.stringify({ ok: true, body, auth: req.headers.authorization || '' }));
+    });
+  });
+  await new Promise(r => local.listen(0, '127.0.0.1', r));
+  const localUrl = 'http://127.0.0.1:' + local.address().port + '/mcp';
+  try {
+    const proxied = await pageJson('mcp_http', { url: localUrl, headers: { Authorization: 'Bearer live' }, body: '{"jsonrpc":"2.0"}' });
+    assert.equal(proxied.status, 200);
+    assert.equal(proxied.sessionId, 'live-sess');
+    const inner = JSON.parse(proxied.text);
+    assert.equal(inner.auth, 'Bearer live');
+    assert.equal(inner.body, '{"jsonrpc":"2.0"}');
+    await pageFail('mcp_http', { url: 'http://example.com/mcp', body: '{}' });
+  } finally { local.close(); }
+  step('helper mcp_http proxy sends POST locally and refuses unsafe http');
 
   const gh = env.Skills.CATALOG.find(s => s.id === 'github-repo');
   const r = env.Skills.install(gh);

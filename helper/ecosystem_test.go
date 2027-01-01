@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -86,16 +88,28 @@ func TestLinkPairApproveAskFlow(t *testing.T) {
 	if res.StatusCode != 403 {
 		t.Fatalf("pair while off = %d, want 403", res.StatusCode)
 	}
-	// CORS preflight works even while off.
+	// CORS preflight works for the Sagi page, and pairing never allows every website.
 	req, _ := http.NewRequest("OPTIONS", srv.URL+"/link/v1/pair", nil)
 	req.Host = addr
+	req.Header.Set("Origin", origin)
 	res2, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	res2.Body.Close()
-	if res2.StatusCode != 204 || res2.Header.Get("Access-Control-Allow-Origin") != "*" {
+	if res2.StatusCode != 204 || res2.Header.Get("Access-Control-Allow-Origin") != origin {
 		t.Fatalf("preflight = %d, ACAO=%q", res2.StatusCode, res2.Header.Get("Access-Control-Allow-Origin"))
+	}
+	req, _ = http.NewRequest("OPTIONS", srv.URL+"/link/v1/pair", nil)
+	req.Host = addr
+	req.Header.Set("Origin", "https://evil.example")
+	res3, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res3.Body.Close()
+	if res3.StatusCode != 403 || res3.Header.Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("pair preflight from another site = %d, ACAO=%q", res3.StatusCode, res3.Header.Get("Access-Control-Allow-Origin"))
 	}
 	// Wrong host is refused.
 	res, _ = ecoDo(t, srv.URL, "GET", "/link/v1/pair?id=x", "", "", "evil.example")
@@ -282,10 +296,26 @@ func TestLinkScopesAndDeny(t *testing.T) {
 	}
 }
 
+func syncRead(t *testing.T, folder string) (string, string) {
+	t.Helper()
+	out, err, mine := ecoOp("sync_read", []byte(fmt.Sprintf(`{"folder":%q}`, folder)))
+	if !mine || err != nil {
+		t.Fatalf("sync_read(%q): mine=%v err=%v", folder, mine, err)
+	}
+	var v struct {
+		Data string `json:"data"`
+		Rev  string `json:"rev"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		t.Fatalf("sync_read(%q) JSON: %v (%s)", folder, err, out)
+	}
+	return v.Data, v.Rev
+}
+
 func TestSyncFolderSafetyAndFiles(t *testing.T) {
 	ecoTestSetup(t)
-	if _, err, mine := ecoOp("sync_read", []byte(`{"folder":"SagiSync"}`)); !mine || err != nil {
-		t.Fatalf("read empty: mine=%v err=%v", mine, err)
+	if data, rev := syncRead(t, "SagiSync"); data != "" || rev != "" {
+		t.Fatalf("read empty = %q rev=%q", data, rev)
 	}
 	out, err, _ := ecoOp("sync_write", []byte(`{"folder":"SagiSync","data":"locked-data"}`))
 	if err != nil || string(out) != "ok" {
@@ -298,18 +328,27 @@ func TestSyncFolderSafetyAndFiles(t *testing.T) {
 	if fi.Mode().Perm() != 0o600 {
 		t.Fatalf("file mode = %v, want 0600", fi.Mode().Perm())
 	}
-	out, err, _ = ecoOp("sync_read", []byte(`{"folder":"SagiSync"}`))
-	if err != nil || string(out) != "locked-data" {
-		t.Fatalf("sync_read = %q %v", out, err)
+	data, rev := syncRead(t, "SagiSync")
+	if err != nil || data != "locked-data" || rev == "" || rev != ecoSHA([]byte("locked-data")) {
+		t.Fatalf("sync_read = %q rev=%q err=%v", data, rev, err)
+	}
+	// A stale revision refuses to overwrite a newer copy from another computer.
+	stale := `{"folder":"SagiSync","data":"older","ifRev":"deadbeef"}`
+	if _, err, _ := ecoOp("sync_write", []byte(stale)); err == nil || !strings.Contains(err.Error(), "sync changed on another computer") {
+		t.Fatalf("stale ifRev write = %v", err)
+	}
+	// The matching revision succeeds.
+	ok := fmt.Sprintf(`{"folder":"SagiSync","data":"second","ifRev":%q}`, rev)
+	if out, err, _ := ecoOp("sync_write", []byte(ok)); err != nil || string(out) != "ok" {
+		t.Fatalf("matching ifRev write = %q %v", out, err)
 	}
 	// Nested folder with spaces works (iCloud Drive path).
 	nested := "Library/Mobile Documents/com~apple~CloudDocs/Sagi Sync"
 	if _, err, _ := ecoOp("sync_write", []byte(fmt.Sprintf(`{"folder":%q,"data":"nested"}`, nested))); err != nil {
 		t.Fatalf("nested write: %v", err)
 	}
-	out, err, _ = ecoOp("sync_read", []byte(fmt.Sprintf(`{"folder":%q}`, nested)))
-	if err != nil || string(out) != "nested" {
-		t.Fatalf("nested read = %q %v", out, err)
+	if data, rev := syncRead(t, nested); err != nil || data != "nested" || rev == "" {
+		t.Fatalf("nested read = %q rev=%q err=%v", data, rev, err)
 	}
 	// Any attempt to leave the home folder is refused for reads and writes.
 	for _, f := range []string{"../outside", "/tmp", "SagiSync/../../x", `..\x`, "a/b/../../../c", "."} {
@@ -320,6 +359,59 @@ func TestSyncFolderSafetyAndFiles(t *testing.T) {
 		if _, err, _ := ecoOp("sync_read", []byte(fmt.Sprintf(`{"folder":%q}`, f))); err == nil {
 			t.Fatalf("sync_read accepted unsafe folder %q", f)
 		}
+	}
+}
+
+func TestSyncFolderRefusesSymlinkEscape(t *testing.T) {
+	ecoTestSetup(t)
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(home, "SagiSync")); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	if _, err, _ := ecoOp("sync_write", []byte(`{"folder":"SagiSync","data":"x"}`)); err == nil {
+		t.Fatal("sync_write followed a folder symlink outside home")
+	}
+	if _, err, _ := ecoOp("sync_read", []byte(`{"folder":"SagiSync"}`)); err == nil {
+		t.Fatal("sync_read followed a folder symlink outside home")
+	}
+	if err := os.Symlink(outside, filepath.Join(home, "Link")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err, _ := ecoOp("sync_write", []byte(`{"folder":"Link/Sub","data":"x"}`)); err == nil {
+		t.Fatal("sync_write followed a parent symlink outside home")
+	}
+	// The sync file itself must not be a symlink either.
+	real := filepath.Join(home, "Real")
+	if err := os.Mkdir(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret"), filepath.Join(real, "sagi-sync.enc")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err, _ := ecoOp("sync_read", []byte(`{"folder":"Real"}`)); err == nil {
+		t.Fatal("sync_read followed a file symlink")
+	}
+	if _, err, _ := ecoOp("sync_write", []byte(`{"folder":"Real","data":"x"}`)); err == nil {
+		t.Fatal("sync_write accepted a file symlink")
+	}
+}
+
+func TestEcoRandFailureFailsClosed(t *testing.T) {
+	old := ecoRandRead
+	ecoRandRead = func([]byte) (int, error) { return 0, fmt.Errorf("no entropy") }
+	t.Cleanup(func() { ecoRandRead = old })
+	if v, err := ecoRandHex(8); err == nil || v != "" {
+		t.Fatalf("ecoRandHex on failure = %q, %v", v, err)
+	}
+	if v, err := ecoCode(); err == nil || v != "" {
+		t.Fatalf("ecoCode on failure = %q, %v", v, err)
+	}
+	ecoTestSetup(t)
+	if _, err, _ := ecoOp("sync_write", []byte(`{"folder":"SagiSync","data":"x"}`)); err == nil {
+		t.Fatal("sync_write succeeded without secure randomness")
+	}
+	if _, statErr := os.Stat(filepath.Join(home, "SagiSync", "sagi-sync.enc")); statErr == nil {
+		t.Fatal("sync file was written without secure randomness")
 	}
 }
 
@@ -369,6 +461,13 @@ func TestFetchHostsAndRedirectPolicy(t *testing.T) {
 	}
 	if err := ecoRedirectPolicy(nil)(req("http://example.com/a"), nil); err == nil {
 		t.Fatal("http redirect was allowed")
+	}
+	from := []*http.Request{req("https://api.github.com/a")}
+	if err := ecoRedirectPolicy(nil)(req("https://api.github.com/b"), from); err != nil {
+		t.Fatalf("same-origin redirect refused: %v", err)
+	}
+	if err := ecoRedirectPolicy(nil)(req("https://evil.example/b"), from); err == nil {
+		t.Fatal("cross-origin redirect was allowed")
 	}
 	via := make([]*http.Request, 5)
 	if err := policy(req("https://api.github.com/a"), via); err == nil {
@@ -574,7 +673,7 @@ func TestMCPListAndCall(t *testing.T) {
 	// A changed command starts a new process and stops the old group.
 	changed, _ := json.Marshal(map[string]any{
 		"id": "mc_test", "command": exe, "args": args,
-		"env": map[string]string{"MCP_HELPER": "1", "MCP_EXTRA": "x"},
+		"env":    map[string]string{"MCP_HELPER": "1", "MCP_EXTRA": "x"},
 		"action": "call", "tool": "echo", "arguments": map[string]any{"text": "new"},
 	})
 	out, err, _ = ecoOp("mcp", changed)
@@ -602,5 +701,294 @@ func TestMCPListAndCall(t *testing.T) {
 	// Missing command is refused before starting anything.
 	if _, err, _ := ecoOp("mcp", []byte(`{"command":"","action":"list"}`)); err == nil {
 		t.Fatal("empty command accepted")
+	}
+}
+
+func TestMcpHTTPProxy(t *testing.T) {
+	var gotMethod, gotAuth, gotBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotMethod, gotAuth, gotBody = r.Method, r.Header.Get("Authorization"), string(b)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Mcp-Session-Id", "sess-42")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	raw := fmt.Sprintf(`{"url":%q,"headers":{"Authorization":"Bearer tok","X-Test":"1"},"body":"{\"jsonrpc\":\"2.0\"}"}`, srv.URL)
+	out, err, mine := ecoOp("mcp_http", []byte(raw))
+	if !mine || err != nil {
+		t.Fatalf("mcp_http = mine=%v err=%v", mine, err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal(out, &v); err != nil {
+		t.Fatal(err)
+	}
+	if v["status"].(float64) != 200 || v["sessionId"] != "sess-42" || v["type"] != "application/json" || v["text"] != `{"ok":true}` {
+		t.Fatalf("mcp_http answer = %v", v)
+	}
+	if gotMethod != "POST" || gotAuth != "Bearer tok" || gotBody != `{"jsonrpc":"2.0"}` {
+		t.Fatalf("connector got method=%q auth=%q body=%q", gotMethod, gotAuth, gotBody)
+	}
+	bad := []string{
+		`{"url":"http://example.com/mcp","body":"{}"}`,
+		`{"url":"https://user:pass@example.com/mcp"}`,
+		`{"url":"not a url"}`,
+		`{"url":"https://example.com/mcp","headers":{"Host":"evil"}}`,
+		`{"url":"https://example.com/mcp","headers":{"Connection":"keep-alive"}}`,
+		`{"url":"https://example.com/mcp","headers":{"Bad Header":"x"}}`,
+	}
+	for _, b := range bad {
+		if _, err, mine := ecoOp("mcp_http", []byte(b)); !mine || err == nil {
+			t.Fatalf("mcp_http accepted bad request %s (mine=%v err=%v)", b, mine, err)
+		}
+	}
+}
+
+func TestLinkAutomateJob(t *testing.T) {
+	ecoTestSetup(t)
+	srv := httptest.NewServer(http.HandlerFunc(serve))
+	defer srv.Close()
+	linkState = linkStore{Enabled: true, Apps: []*linkApp{{ID: "app1", Name: "Runner", Token: "slk_test", Scopes: []string{"read", "automate"}}}}
+
+	res, body := ecoDo(t, srv.URL, "POST", "/link/v1/automate", `{"id":"Morning plan"}`, "slk_test", "")
+	if res.StatusCode != 200 {
+		t.Fatalf("automate = %d %s", res.StatusCode, body)
+	}
+	out := ecoPage(t, "link_poll", `{}`)
+	jobs, _ := out["jobs"].([]any)
+	if len(jobs) != 1 {
+		t.Fatalf("poll = %v, want 1 automate job", out)
+	}
+	j, _ := jobs[0].(map[string]any)
+	if j["type"] != "automate" || j["text"] != "Morning plan" {
+		t.Fatalf("automate job = %v", j)
+	}
+	id, _ := j["id"].(string)
+	ecoPage(t, "link_reply", fmt.Sprintf(`{"id":%q,"reply":"Done."}`, id))
+	_, body = ecoDo(t, srv.URL, "GET", "/link/v1/result?id="+id, "", "slk_test", "")
+	if !strings.Contains(body, `"Done."`) {
+		t.Fatalf("automate result = %s", body)
+	}
+	// An app without the automate scope cannot run a rule.
+	linkState.Apps = append(linkState.Apps, &linkApp{ID: "app2", Name: "Read only", Token: "slk_read", Scopes: []string{"read"}})
+	res, _ = ecoDo(t, srv.URL, "POST", "/link/v1/automate", `{"id":"Morning plan"}`, "slk_read", "")
+	if res.StatusCode != 403 {
+		t.Fatalf("automate without scope = %d, want 403", res.StatusCode)
+	}
+}
+
+func TestLinkPairingOriginAndLimit(t *testing.T) {
+	ecoTestSetup(t)
+	srv := httptest.NewServer(http.HandlerFunc(serve))
+	defer srv.Close()
+	ecoPage(t, "link_toggle", `{"on":true}`)
+
+	// A page from another site cannot queue pairing prompts.
+	req, _ := http.NewRequest("POST", srv.URL+"/link/v1/pair", strings.NewReader(`{"name":"Bad site"}`))
+	req.Host = addr
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "https://evil.example")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 403 || res.Header.Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("cross-site pair = %d ACAO=%q", res.StatusCode, res.Header.Get("Access-Control-Allow-Origin"))
+	}
+	// No-origin requests (apps and scripts) work, but pending requests are capped.
+	for i := 0; i < linkMaxPending; i++ {
+		res, body := ecoDo(t, srv.URL, "POST", "/link/v1/pair", fmt.Sprintf(`{"name":"App %d"}`, i), "", "")
+		if res.StatusCode != 200 {
+			t.Fatalf("pair %d = %d %s", i, res.StatusCode, body)
+		}
+	}
+	res, body := ecoDo(t, srv.URL, "POST", "/link/v1/pair", `{"name":"Too many"}`, "", "")
+	if res.StatusCode != 429 {
+		t.Fatalf("extra pair = %d %s, want 429", res.StatusCode, body)
+	}
+}
+
+func TestLinkTokenExpiryAndCompare(t *testing.T) {
+	ecoTestSetup(t)
+	if !ecoTokenEqual("slk_abcdef", "slk_abcdef") || ecoTokenEqual("slk_abcdef", "slk_abcdeg") || ecoTokenEqual("", "") {
+		t.Fatal("constant-time token compare is wrong")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(serve))
+	defer srv.Close()
+	linkState = linkStore{Enabled: true, Apps: []*linkApp{{ID: "app1", Name: "Old", Token: "slk_token123456", Scopes: []string{"read"}, ExpiresAt: time.Now().Add(-time.Minute).UnixMilli()}}}
+	res, _ := ecoDo(t, srv.URL, "GET", "/link/v1/status", "", "slk_token123456", "")
+	if res.StatusCode != 401 {
+		t.Fatalf("expired token = %d, want 401", res.StatusCode)
+	}
+	linkState.Apps[0].ExpiresAt = time.Now().Add(time.Hour).UnixMilli()
+	res, body := ecoDo(t, srv.URL, "GET", "/link/v1/status", "", "slk_token123456", "")
+	if res.StatusCode != 200 {
+		t.Fatalf("valid token = %d %s", res.StatusCode, body)
+	}
+	res, _ = ecoDo(t, srv.URL, "GET", "/link/v1/status", "", "slk_wrongtoken", "")
+	if res.StatusCode != 401 {
+		t.Fatalf("wrong token = %d, want 401", res.StatusCode)
+	}
+}
+
+func TestLinkSaveFailureSurfacesAndRollsBack(t *testing.T) {
+	ecoTestSetup(t)
+	srv := httptest.NewServer(http.HandlerFunc(serve))
+	defer srv.Close()
+	ecoPage(t, "link_toggle", `{"on":true}`)
+	res, body := ecoDo(t, srv.URL, "POST", "/link/v1/pair", `{"name":"Disk Full"}`, "", "")
+	if res.StatusCode != 200 {
+		t.Fatalf("pair = %d %s", res.StatusCode, body)
+	}
+	var p struct {
+		ID        string `json:"id"`
+		Code      string `json:"code"`
+		ExpiresAt int64  `json:"expiresAt"`
+	}
+	if err := json.Unmarshal([]byte(body), &p); err != nil {
+		t.Fatal(err)
+	}
+	oldRand := ecoRandRead
+	fail := func() { ecoRandRead = func([]byte) (int, error) { return 0, fmt.Errorf("no entropy") } }
+	ok := func() { ecoRandRead = oldRand }
+	defer ok()
+	fail()
+
+	// A failed save must not leave the pair approved or the app added in memory.
+	if _, err, _ := ecoOp("link_approve", []byte(fmt.Sprintf(`{"code":%q}`, p.Code))); err == nil {
+		t.Fatal("approve succeeded without secure randomness")
+	}
+	linkMu.Lock()
+	apps := len(linkState.Apps)
+	pair := linkPairByLocked(p.ID)
+	state, exp := "", int64(0)
+	if pair != nil {
+		state, exp = pair.State, pair.ExpiresAt
+	}
+	linkMu.Unlock()
+	if apps != 0 || state != "pending" || exp != p.ExpiresAt {
+		t.Fatalf("failed approve was not rolled back: apps=%d state=%q exp=%d want %d", apps, state, exp, p.ExpiresAt)
+	}
+
+	// A failed toggle save must not change the enabled state.
+	if _, err, _ := ecoOp("link_toggle", []byte(`{"on":false}`)); err == nil {
+		t.Fatal("toggle save succeeded without secure randomness")
+	}
+	if st := ecoPage(t, "link_status", `{}`); st["enabled"] != true {
+		t.Fatalf("failed toggle changed enabled state: %v", st)
+	}
+
+	// Approve with working randomness, then make the token save fail.
+	ok()
+	if out := ecoPage(t, "link_approve", fmt.Sprintf(`{"code":%q}`, p.Code)); out["ok"] != true {
+		t.Fatalf("approve failed: %v", out)
+	}
+	_, body = ecoDo(t, srv.URL, "GET", "/link/v1/pair?id="+p.ID, "", "", "")
+	var polled struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(body), &polled); err != nil || polled.Token == "" {
+		t.Fatalf("no token: %s (%v)", body, err)
+	}
+	appID := ""
+	if st := ecoPage(t, "link_status", `{}`); len(st["apps"].([]any)) == 1 {
+		appID = st["apps"].([]any)[0].(map[string]any)["id"].(string)
+	}
+	fail()
+	// A valid token must not look unpaired (401) when only the LastUsed save fails.
+	res, body = ecoDo(t, srv.URL, "GET", "/link/v1/status", "", polled.Token, "")
+	if res.StatusCode != 500 || !strings.Contains(body, "safe random") {
+		t.Fatalf("token save failure = %d %s, want 500 with save error", res.StatusCode, body)
+	}
+	// Revoke also rolls back when its save fails.
+	if _, err, _ := ecoOp("link_revoke", []byte(fmt.Sprintf(`{"id":%q}`, appID))); err == nil {
+		t.Fatal("revoke save succeeded without secure randomness")
+	}
+	if st := ecoPage(t, "link_status", `{}`); len(st["apps"].([]any)) != 1 {
+		t.Fatalf("failed revoke removed the app: %v", st)
+	}
+	ok()
+	if res, _ := ecoDo(t, srv.URL, "GET", "/link/v1/status", "", polled.Token, ""); res.StatusCode != 200 {
+		t.Fatalf("valid token after restore = %d, want 200", res.StatusCode)
+	}
+}
+
+func TestLinkDamagedFileFailsClosed(t *testing.T) {
+	ecoTestSetup(t)
+	if err := os.WriteFile(filepath.Join(dir, "link.json"), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(serve))
+	defer srv.Close()
+	res, body := ecoDo(t, srv.URL, "GET", "/link/v1/status", "", "slk_any", "")
+	if res.StatusCode != 500 || !strings.Contains(body, "damaged") {
+		t.Fatalf("damaged link.json = %d %s", res.StatusCode, body)
+	}
+}
+
+func TestMcpRedirectDoesNotLeakHeaders(t *testing.T) {
+	var hits int
+	var leaked string
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		leaked = r.Header.Get("X-API-Key")
+		w.WriteHeader(200)
+	}))
+	defer target.Close()
+	start := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/steal", http.StatusFound)
+	}))
+	defer start.Close()
+	raw := fmt.Sprintf(`{"url":%q,"headers":{"X-API-Key":"secret-key"},"body":"{}"}`, start.URL)
+	if _, err, _ := ecoOp("mcp_http", []byte(raw)); err == nil {
+		t.Fatal("connector redirect to another origin was allowed")
+	}
+	if hits != 0 || leaked != "" {
+		t.Fatalf("redirect target was contacted (hits=%d leaked=%q)", hits, leaked)
+	}
+}
+
+func TestEcoDialGuardAndOrigin(t *testing.T) {
+	blocked := ecoDialGuard("example.com", false)
+	if err := blocked("tcp", "127.0.0.1:80", nil); err == nil {
+		t.Fatal("public name -> loopback was allowed")
+	}
+	if err := blocked("tcp", "93.184.216.34:443", nil); err != nil {
+		t.Fatalf("public address was refused: %v", err)
+	}
+	local := ecoDialGuard("127.0.0.1", true)
+	if err := local("tcp", "127.0.0.1:8765", nil); err != nil {
+		t.Fatalf("literal local connector was refused: %v", err)
+	}
+	if err := local("tcp", "192.168.1.9:80", nil); err == nil {
+		t.Fatal("literal loopback connector dialing a LAN address was allowed")
+	}
+	u1, _ := url.Parse("https://example.com:443/a")
+	u2, _ := url.Parse("https://example.com/b")
+	u3, _ := url.Parse("https://example.com:8443/b")
+	if !ecoSameOrigin(u1, u2) || ecoSameOrigin(u1, u3) {
+		t.Fatal("same-origin check is wrong")
+	}
+}
+
+func TestVideoRedirectGuard(t *testing.T) {
+	req := func(raw string) *http.Request {
+		r, _ := http.NewRequest("GET", raw, nil)
+		return r
+	}
+	if err := videoRedirectPolicy(req("https://upload.wikimedia.org/a.jpg"), nil); err != nil {
+		t.Fatalf("wikimedia redirect refused: %v", err)
+	}
+	if err := videoRedirectPolicy(req("https://www.youtube.com/a"), nil); err != nil {
+		t.Fatalf("youtube redirect refused: %v", err)
+	}
+	for _, u := range []string{"https://evil.example/a", "http://www.youtube.com/a", "https://youtube.com.evil.example/a"} {
+		if err := videoRedirectPolicy(req(u), nil); err == nil {
+			t.Fatalf("unsafe redirect allowed: %s", u)
+		}
+	}
+	if extraClient.Timeout <= 0 || extraClient.Transport.(*http.Transport).ResponseHeaderTimeout <= 0 {
+		t.Fatal("extra client has no timeout")
 	}
 }

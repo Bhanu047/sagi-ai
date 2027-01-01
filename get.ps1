@@ -1,6 +1,6 @@
 # Installs the newest Sagi on Windows, or updates it. Chats, notes, email and reminders stay as they are.
 #   irm https://raw.githubusercontent.com/Bhanu047/sagi-ai/main/get.ps1 | iex
-# The app's Update button uses this too: first with -DownloadOnly, then with -From once the download is checked.
+# The Update button runs this file in the background. The Windows setup program uses -From once its download is checked.
 param([string]$From, [switch]$DownloadOnly)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -41,7 +41,42 @@ if ($DownloadOnly) { return $From }
 Get-Process -Name Sagi -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$dest\Sagi.exe" } | Stop-Process -Force -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*$dest\start.ps1*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep 1
-$null = New-Item $dest -ItemType Directory -Force
-Copy-Item (Join-Path $From '*') $dest -Recurse -Force
+
+# Put the new files into a new folder first, with a copy of the old folder so chats and settings stay.
+# A copy that stops halfway must never break the Sagi that is already working.
+$stage = "$dest.new"; $old = "$dest.old"
+# If a previous update stopped between the two moves, put the owner's old folder back first.
+if ((Test-Path $old) -and -not (Test-Path $dest)) { Move-Item -LiteralPath $old -Destination $dest -Force }
+try {
+  if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+  if (Test-Path $dest) { Copy-Item $dest $stage -Recurse -Force }
+  else { $null = New-Item $stage -ItemType Directory -Force }
+  Copy-Item (Join-Path $From '*') $stage -Recurse -Force
+  if (-not (Test-Path "$stage\install.ps1") -or -not (Test-Path "$stage\www\index.html")) { throw 'The new files are not complete. Please try again.' }
+} catch {
+  Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+  if ((Split-Path $From -Leaf) -like 'sagi-new-*') { Remove-Item $From -Recurse -Force -ErrorAction SilentlyContinue }
+  throw
+}
 if ((Split-Path $From -Leaf) -like 'sagi-new-*') { Remove-Item $From -Recurse -Force -ErrorAction SilentlyContinue }
-& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dest\install.ps1"
+
+# Swap the folders. The old copy stays as Sagi.old until the new setup has finished.
+$swapped = $false
+try {
+  if (Test-Path $old) { Remove-Item $old -Recurse -Force }
+  if (Test-Path $dest) { Move-Item -LiteralPath $dest -Destination $old -Force }
+  Move-Item -LiteralPath $stage -Destination $dest -Force
+  $swapped = $true
+  & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dest\install.ps1"
+  if ($LASTEXITCODE -ne 0) { throw "The setup stopped with code $LASTEXITCODE." }
+  if (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
+} catch {
+  if ($swapped) {
+    if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $old) { Move-Item -LiteralPath $old -Destination $dest -Force }
+  } else {
+    if (Test-Path $stage) { Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    if ((Test-Path $old) -and -not (Test-Path $dest)) { Move-Item -LiteralPath $old -Destination $dest -Force }
+  }
+  throw
+}

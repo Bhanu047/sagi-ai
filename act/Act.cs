@@ -344,7 +344,8 @@ public static partial class SagiAct {
   [StructLayout(LayoutKind.Sequential)] struct MouseIn { public int X, Y; public uint Data, Flags, Time; public IntPtr Extra; }
   [StructLayout(LayoutKind.Sequential)] struct Input { public uint Type; public Either U; }
   [DllImport("user32", SetLastError = true)] static extern uint SendInput(uint n, Input[] l, int size);
-  static readonly HashSet<string> Shells = Set("cmd powershell pwsh powershell_ise windowsterminal wt conhost openconsole regedit mmc taskmgr putty mintty bash wsl ubuntu consent credentialuibroker lockapp keepass keepassxc 1password bitwarden");
+  // One deny list for Act, Control and Pilot: shells, system tools, password managers, sign-in windows and Sagi itself.
+  static readonly HashSet<string> Shells = Set("cmd powershell pwsh powershell_ise windowsterminal wt conhost openconsole regedit mmc taskmgr putty mintty bash wsl ubuntu consent credentialuibroker lockapp logonui keepass keepassxc 1password bitwarden lastpass dashlane nordpass enpass roboform proton-pass protonpass securityhealthsystray sechealthui sagi");
   static string Title(IntPtr h) { StringBuilder s = new StringBuilder(400); GetWindowText(h, s, 400); return s.ToString(); }
   static string Program(IntPtr h) { try { uint id; GetWindowThreadProcessId(h, out id); using (Process p = Process.GetProcessById((int)id)) return p.ProcessName; } catch { return ""; } }
   // The window with that name, or else the one that was used before Sagi.
@@ -483,8 +484,21 @@ public static partial class SagiAct {
   }
   static bool AtHome(IPAddress ip) {
     byte[] b = ip.GetAddressBytes();
-    if (b.Length == 16) { if (b[0] == 0 && b[1] == 0 && b[10] == 255 && b[11] == 255) b = new[] { b[12], b[13], b[14], b[15] }; else return IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.IPv6Any) || (b[0] & 0xFE) == 0xFC || (b[0] == 0xFE && (b[1] & 0xC0) == 0x80); }
+    if (b.Length == 16) { if (b[0] == 0 && b[1] == 0 && b[10] == 255 && b[11] == 255) b = new[] { b[12], b[13], b[14], b[15] }; else return IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.IPv6Any) || (b[0] & 0xFE) == 0xFC || (b[0] == 0xFE && (b[1] & 0xC0) == 0x80 || b[0] == 0xFF); }
     return b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] == 169 && b[1] == 254 || b[0] == 172 && b[1] >= 16 && b[1] < 32 || b[0] == 192 && b[1] == 168 || b[0] == 100 && b[1] >= 64 && b[1] < 128 || b[0] >= 224;
+  }
+  // One bind delegate per ServicePoint (it can be set only once). Each request clears its slot, then checks the address really used.
+  static readonly Dictionary<ServicePoint, IPAddress[]> Bound = new Dictionary<ServicePoint, IPAddress[]>();
+  static IPAddress[] PinConnection(HttpWebRequest q) {
+    ServicePoint sp = q.ServicePoint; IPAddress[] slot;
+    lock (Bound) {
+      if (!Bound.TryGetValue(sp, out slot)) {
+        slot = new IPAddress[1]; Bound[sp] = slot;
+        try { sp.BindIPEndPointDelegate = (s, remote, retry) => { IPAddress[] a; lock (Bound) if (Bound.TryGetValue(s, out a)) a[0] = remote.Address; return null; }; } catch (InvalidOperationException) { }
+      }
+      slot[0] = null;
+    }
+    return slot;
   }
   static byte[] WebPage(string url) {
     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -492,14 +506,15 @@ public static partial class SagiAct {
       Uri u = Public(url); HttpWebRequest q = (HttpWebRequest)WebRequest.Create(u);
       // The name was checked above, but it is asked again for the connection. A trick website can answer with a home address the
       // second time. So the address that was really connected to is checked too, and nothing from a home address is used.
-      bool direct = q.Proxy == null || q.Proxy.IsBypassed(u); IPAddress[] used = new IPAddress[1]; q.KeepAlive = false;
-      if (direct) q.ServicePoint.BindIPEndPointDelegate = (sp, remote, retry) => { lock (used) used[0] = remote.Address; return null; };
+      // Go straight to the checked public address, never through a system proxy. The address that was really connected to is checked after too.
+      q.Proxy = null; q.KeepAlive = false; IPAddress[] used = PinConnection(q);
       q.Timeout = q.ReadWriteTimeout = 15000; q.AllowAutoRedirect = false; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
       q.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Sagi"; q.Accept = "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5"; q.Headers["Accept-Language"] = "en-US,en;q=0.8";
       HttpWebResponse w;
       try { w = (HttpWebResponse)q.GetResponse(); } catch (WebException e) { HttpWebResponse r = e.Response as HttpWebResponse; if (r == null) throw new Exception("The website did not answer."); int c = (int)r.StatusCode; r.Close(); throw new Exception(c == 404 ? "That page does not exist." : "The website did not let Sagi in (" + c + ")."); }
       using (w) {
-        if (direct) lock (used) if (used[0] == null || AtHome(used[0])) throw new Exception("Sagi only reads websites on the public internet.");
+        bool reached; lock (Bound) reached = used[0] != null && !AtHome(used[0]);
+        if (!reached) throw new Exception("Sagi only reads websites on the public internet.");
         string to = w.Headers["Location"]; if ((int)w.StatusCode >= 300 && (int)w.StatusCode < 400 && to != null) { url = new Uri(u, to).AbsoluteUri; continue; }
         if (!Regex.IsMatch(w.ContentType ?? "", "text/|html|xml|json", RegexOptions.IgnoreCase)) throw new Exception("That address is a file, not a page.");
         MemoryStream m = new MemoryStream(); byte[] part = new byte[65536];
@@ -514,14 +529,85 @@ public static partial class SagiAct {
   static byte[] Render(string url) {
     IPAddress[] at; Uri u = Public(url, out at); string exe = Browser("edge") ?? Browser("chrome") ?? Browser("brave"); if (exe == null) throw new Exception("No browser was found.");
     string dir = Path.Combine(Path.GetTempPath(), "sagi-page-" + Guid.NewGuid().ToString("N"));
+    FilterProxy proxy = new FilterProxy();
     try {
-      ProcessStartInfo i = new ProcessStartInfo(exe, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --mute-audio --user-data-dir=\"" + dir + "\"" + Pin(u, at) + " --virtual-time-budget=9000 --timeout=15000 --dump-dom \"" + u.AbsoluteUri.Replace("\"", "%22") + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+      ProcessStartInfo i = new ProcessStartInfo(exe, "--headless=new --disable-gpu --disable-quic --disable-background-networking --no-first-run --no-default-browser-check --disable-extensions --mute-audio --user-data-dir=\"" + dir + "\"" + " --proxy-server=\"http://127.0.0.1:" + proxy.Port + "\" --proxy-bypass-list=\"<-loopback>\"" + " --virtual-time-budget=9000 --timeout=15000 --dump-dom \"" + u.AbsoluteUri.Replace("\"", "%22") + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
       using (Process p = Process.Start(i)) {
         System.Threading.Tasks.Task<string> o = p.StandardOutput.ReadToEndAsync(); p.ErrorDataReceived += delegate { }; p.BeginErrorReadLine();
         if (!o.Wait(28000)) { try { p.Kill(); } catch { } throw new Exception("The page took too long."); }
         return Out(new { url = u.AbsoluteUri, html = o.Result.Length > 4000000 ? o.Result.Substring(0, 4000000) : o.Result });
       }
-    } finally { for (int k = 0; k < 5; k++) try { if (Directory.Exists(dir)) Directory.Delete(dir, true); break; } catch { System.Threading.Thread.Sleep(300); } }
+    } finally { proxy.Stop(); for (int k = 0; k < 5; k++) try { if (Directory.Exists(dir)) Directory.Delete(dir, true); break; } catch { System.Threading.Thread.Sleep(300); } }
+  }
+  // A tiny local proxy just for Render. Every connection the browser makes must go to a public internet address.
+  sealed class FilterProxy {
+    readonly TcpListener listener; readonly Thread loop; volatile bool on = true;
+    public int Port;
+    public FilterProxy() {
+      listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(50);
+      Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+      loop = new Thread(Accept); loop.IsBackground = true; loop.Start();
+    }
+    public void Stop() { on = false; try { listener.Stop(); } catch { } }
+    void Accept() {
+      while (on) {
+        TcpClient c;
+        try { c = listener.AcceptTcpClient(); } catch { return; }
+        if (!on) { try { c.Close(); } catch { } return; }
+        ThreadPool.QueueUserWorkItem(delegate(object state) {
+          TcpClient s = (TcpClient)state;
+          try { Handle(s); } catch { } finally { try { s.Close(); } catch { } }
+        }, c);
+      }
+    }
+    static void Refuse(Stream s) { try { byte[] b = Encoding.ASCII.GetBytes("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); s.Write(b, 0, b.Length); s.Flush(); } catch { } }
+    static void Handle(TcpClient c) {
+      c.ReceiveTimeout = 15000; c.SendTimeout = 15000;
+      NetworkStream cs = c.GetStream(); byte[] buf = new byte[32768]; int n = 0, end = -1;
+      while (end < 0) {
+        if (n == buf.Length) { Refuse(cs); return; }
+        int k = cs.Read(buf, n, buf.Length - n); if (k <= 0) return;
+        for (int i = Math.Max(3, n); i < n + k; i++) if (buf[i] == 10 && buf[i - 1] == 13 && buf[i - 2] == 10 && buf[i - 3] == 13) { end = i + 1; break; }
+        n += k;
+      }
+      string head = Encoding.ASCII.GetString(buf, 0, end); string[] lines = head.Split(new[] { "\r\n" }, StringSplitOptions.None);
+      if (lines.Length == 0) return;
+      string[] first = lines[0].Split(' '); if (first.Length < 3) return;
+      bool tunnel = first[0].Equals("CONNECT", StringComparison.OrdinalIgnoreCase);
+      string host; int port = tunnel ? 443 : 80; string ask = first[1];
+      if (tunnel) {
+        int cut = ask.LastIndexOf(':'); if (cut < 1) { Refuse(cs); return; }
+        host = ask.Substring(0, cut).Trim('[', ']'); if (!int.TryParse(ask.Substring(cut + 1), out port) || port < 1 || port > 65535) { Refuse(cs); return; }
+      } else {
+        Uri u;
+        if (!Uri.TryCreate(ask, UriKind.Absolute, out u) || !u.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) || u.UserInfo != "") { Refuse(cs); return; }
+        host = u.DnsSafeHost; port = u.Port;
+        lines[0] = first[0] + " " + u.PathAndQuery + " " + first[2]; head = string.Join("\r\n", lines);
+      }
+      IPAddress to = PublicAddress(host); if (to == null) { Refuse(cs); return; }
+      TcpClient up = new TcpClient();
+      try {
+        IAsyncResult ar = up.BeginConnect(to, port, null, null);
+        if (!ar.AsyncWaitHandle.WaitOne(8000)) { up.Close(); Refuse(cs); return; }
+        up.EndConnect(ar);
+      } catch { try { up.Close(); } catch { } Refuse(cs); return; }
+      try {
+        up.NoDelay = true; up.ReceiveTimeout = 15000; up.SendTimeout = 15000; NetworkStream us = up.GetStream();
+        if (tunnel) { byte[] ok = Encoding.ASCII.GetBytes("HTTP/1.1 200 Connection Established\r\n\r\n"); cs.Write(ok, 0, ok.Length); cs.Flush(); }
+        else { byte[] hb = Encoding.ASCII.GetBytes(head); us.Write(hb, 0, hb.Length); us.Flush(); }
+        Thread back = new Thread(delegate() { Copy(cs, us, c, up); }); back.IsBackground = true; back.Start();
+        Copy(us, cs, up, c);
+      } finally { try { up.Close(); } catch { } }
+    }
+    static IPAddress PublicAddress(string host) {
+      IPAddress[] all; try { all = Dns.GetHostAddresses(host); } catch { return null; }
+      foreach (IPAddress ip in all) if (!AtHome(ip)) return ip;
+      return null;
+    }
+    static void Copy(Stream from, Stream to, TcpClient a, TcpClient b) {
+      try { byte[] part = new byte[16384]; int k; while ((k = from.Read(part, 0, part.Length)) > 0) { to.Write(part, 0, k); to.Flush(); } } catch { }
+      try { a.Close(); } catch { } try { b.Close(); } catch { }
+    }
   }
   static byte[] Write(string p, byte[] b, bool replace) {
     if (!Creatable.Contains(Ext(p))) throw new Exception("Sagi can make Word (.docx), text (.txt, .md), table (.csv) and .json files.");
@@ -558,20 +644,37 @@ public static partial class SagiAct {
   }
   static byte[] CalGet(string url) {
     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-    HttpWebRequest q = (HttpWebRequest)WebRequest.Create(url);
-    q.Timeout = q.ReadWriteTimeout = 25000; q.UserAgent = "Sagi"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-    byte[] b;
-    try {
-      using (WebResponse w = q.GetResponse())
-      using (Stream i = w.GetResponseStream()) {
-        if (w.ResponseUri.Scheme != "https") throw new Exception("not safe");
-        MemoryStream m = new MemoryStream(); byte[] part = new byte[65536];
-        for (int n; (n = i.Read(part, 0, part.Length)) > 0;) { m.Write(part, 0, n); if (m.Length > 30000000) throw new Exception("too big"); }
-        b = m.ToArray();
-      }
-    } catch { throw new Exception("Your calendar could not be opened. Check the address and your internet connection. Use the secret address, not the public one."); }
-    if (Utf8.GetString(b, 0, Math.Min(b.Length, 300)).IndexOf("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase) < 0) throw new Exception("That address is not a calendar. Copy the secret address in iCal format.");
-    return b;
+    string bad = "Your calendar could not be opened. Check the address and your internet connection. Use the secret address, not the public one.";
+    for (int hop = 0; hop < 6; hop++) {
+      Uri u;
+      try { u = Public(url); } catch { throw new Exception(bad); }
+      if (u.Scheme != "https") throw new Exception(bad);
+      HttpWebRequest q = (HttpWebRequest)WebRequest.Create(u);
+      // Read only a public https address, checked again on every redirect, and the address really connected to is checked too.
+      q.Proxy = null; q.KeepAlive = false; IPAddress[] used = PinConnection(q);
+      q.Timeout = q.ReadWriteTimeout = 25000; q.UserAgent = "Sagi"; q.AllowAutoRedirect = false; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+      byte[] b = null; string next = null;
+      try {
+        using (HttpWebResponse w = (HttpWebResponse)q.GetResponse()) {
+          bool reached; lock (Bound) reached = used[0] != null && !AtHome(used[0]);
+          if (!reached) throw new Exception(bad);
+          string to = w.Headers["Location"];
+          if ((int)w.StatusCode >= 300 && (int)w.StatusCode < 400 && to != null) next = new Uri(u, to).AbsoluteUri;
+          else {
+            if (w.ResponseUri.Scheme != "https") throw new Exception(bad);
+            using (Stream i = w.GetResponseStream()) {
+              MemoryStream m = new MemoryStream(); byte[] part = new byte[65536];
+              for (int n; (n = i.Read(part, 0, part.Length)) > 0;) { m.Write(part, 0, n); if (m.Length > 30000000) throw new Exception(bad); }
+              b = m.ToArray();
+            }
+          }
+        }
+      } catch { throw new Exception(bad); }
+      if (next != null) { url = next; continue; }
+      if (b == null || Utf8.GetString(b, 0, Math.Min(b.Length, 300)).IndexOf("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase) < 0) throw new Exception("That address is not a calendar. Copy the secret address in iCal format.");
+      return b;
+    }
+    throw new Exception("Your calendar address keeps sending Sagi to another address.");
   }
 
   // ---- smart home, through the free Home Assistant that runs in the owner's own home. The key is locked like the email password.
@@ -780,7 +883,16 @@ public static partial class SagiAct {
   class Account { public int n; public string email; public string kind; public string imap; public string smtp; public string secret; }
   static string AccountFile { get { return Path.Combine(data, "mail.json"); } }
   static List<Account> Accounts() { return File.Exists(AccountFile) ? Json.Deserialize<List<Account>>(File.ReadAllText(AccountFile, Utf8)) : new List<Account>(); }
-  static void SaveAccounts(List<Account> l) { File.WriteAllText(AccountFile, Json.Serialize(l), Utf8); }
+  static void SaveAccounts(List<Account> l) {
+    string p = AccountFile, tmp = p + "." + Guid.NewGuid().ToString("N") + ".tmp";
+    try {
+      File.WriteAllText(tmp, Json.Serialize(l), Utf8);
+      if (File.Exists(p)) {
+        try { File.Replace(tmp, p, null); }
+        catch { File.Delete(p); File.Move(tmp, p); }
+      } else File.Move(tmp, p);
+    } finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+  }
   static Account Get(Dictionary<string, object> a) {
     string e = S(a, "email");
     Account x = Accounts().FirstOrDefault(k => k.email.Equals(e, StringComparison.OrdinalIgnoreCase));

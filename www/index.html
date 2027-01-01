@@ -28,6 +28,7 @@
     <button id="openCal" class="tbtn" data-i="cal"><span>Calendar</span></button>
     <button id="openPc" class="tbtn" data-i="folder"><span>Files</span></button>
     <button id="openWrite" class="tbtn" data-i="pen"><span>Writing</span></button>
+    <button id="chatExport" class="tbtn" data-i="save"><span>Export chat</span></button>
     <button id="openDaily" class="tbtn" data-i="clock"><span>Daily</span></button>
     <button id="openMeet" class="tbtn" data-i="mic"><span>Meetings</span></button>
     <button id="openJobs" class="tbtn" data-i="case"><span>Jobs</span></button>
@@ -51,6 +52,7 @@
     <button id="goDash" class="snavi" data-i="panel"><span>Dashboard</span></button>
     <button id="openTodo" class="snavi" data-i="check" title="To-do and reminders"><span>Plan</span></button>
     <button id="goChat" class="snavi" data-i="chat"><span>Chat</span></button>
+    <button id="openProjects" class="snavi" data-i="folder"><span>Projects</span></button>
     <button id="openCore" class="snavi" data-i="spark"><span>Sagi Core</span></button>
     <button id="openEco" class="snavi" data-i="app"><span>Ecosystem</span></button>
     <p class="slab">Trackers</p>
@@ -59,6 +61,7 @@
     <button class="snavi" data-tr="reflect" data-i="bulb"><span>Reflect</span></button>
     <button class="snavi" data-tr="gym" data-i="wave"><span>Gym</span></button>
     <button class="snavi" data-tr="meals" data-i="sun"><span>Nutrition</span></button>
+    <button class="snavi" data-tr="ring" data-i="wave"><span>Even R1</span></button>
     <p class="slab slCh">Chats</p>
     <nav id="list" aria-label="Saved chats"></nav>
   </div>
@@ -140,6 +143,7 @@
   </div>
   <div id="bar" hidden><span>Practice interview</span><button id="finish">Finish and get feedback</button></div>
   <form id="form">
+    <div id="projBar" class="proj-bar" hidden><span>Project: <b id="projName"></b></span><button id="projLeave" type="button" class="quiet">Leave</button></div>
     <div id="chips"></div>
     <textarea id="box" rows="1" placeholder="Message Sagi" aria-label="Message Sagi"></textarea>
     <div class="row">
@@ -174,6 +178,7 @@
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
+    <label class="f">Custom instructions<textarea id="customIn" rows="3" maxlength="2000" placeholder="Always answer in simple English. Do not use emoji. Call me by my name."></textarea></label>
     <label class="f">Sagi's voice<select id="voice"></select></label>
     <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
@@ -186,6 +191,21 @@
     <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
     <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it. Ctrl + Alt + Space starts Talk from any program</small></span><input type="checkbox" id="key"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
+    <p class="f">AI engine</p>
+    <p class="hint">Sagi uses Ollama on this computer by default. You can choose an OpenAI-compatible engine, such as LM Studio, vLLM, OmniRoute or a cloud service. For OmniRoute, use http://127.0.0.1:20128/v1 and model auto. A remote engine receives your messages. Only use an engine you trust.</p>
+    <label class="f">Engine<select id="engKind"><option value="ollama">Local Ollama (on this computer)</option><option value="openai">OpenAI-compatible engine</option></select></label>
+    <div id="engOpenai" hidden>
+      <label class="f">Base address<input id="engUrl" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:1234/v1"></label>
+      <label class="f">Model name<input id="engModel" autocomplete="off" spellcheck="false" placeholder="The model name from your engine"></label>
+      <label class="f">API key (optional, kept on this computer)<input id="engKey" type="password" autocomplete="off" placeholder="Leave empty for a local engine"></label>
+      <label class="sw"><span>This engine can read pictures<small>Turn on only if the model supports images</small></span><input type="checkbox" id="engVision"></label>
+      <p class="f">Next engines</p>
+      <p class="hint">If the first engine is busy, out of tokens or fails, Sagi tries the next engine in this list. Each engine keeps its own address, model and key. Keys stay on this computer.</p>
+      <div id="engChain"></div>
+      <p id="engChainEmpty" class="hint">No next engines yet.</p>
+      <div class="bk"><button id="engAdd" type="button" class="quiet">Add another engine</button><button id="engTest" type="button">Test engine</button></div>
+      <p id="engNote" class="hint eco-status" role="status"></p>
+    </div>
     <p class="f">App lock</p>
     <p class="hint">With a PIN, Sagi asks for it when she opens, and locks herself when you are away. This keeps other people at this computer out of your chats, notes and email. To protect the files on the disk too, turn on BitLocker (Windows) or FileVault (Mac).</p>
     <div class="bk"><button id="lockSet">Set a PIN</button><button id="lockNow" class="quiet" hidden>Lock now</button><button id="lockOff" class="quiet" hidden>Remove the PIN</button></div>
@@ -395,6 +415,7 @@
     <button data-tab="reflect" role="tab">Reflect</button>
     <button data-tab="gym" role="tab">Gym</button>
     <button data-tab="meals" role="tab">Nutrition</button>
+    <button data-tab="ring" role="tab">Even R1</button>
   </div>
   <section id="tabRoutines" class="trp">
     <form id="rtForm" class="addrow"><input id="rtName" maxlength="80" placeholder="New routine, like Morning walk" autocomplete="off" aria-label="New routine"><select id="rtDays" aria-label="Repeat"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekend">Weekends</option></select><button>Add</button></form>
@@ -425,6 +446,17 @@
     <form id="mlForm" class="addrow"><input id="mlName" maxlength="80" placeholder="Meal, like Turkey sandwich" autocomplete="off" aria-label="Meal"><input id="mlKcal" type="number" min="0" max="5000" placeholder="kcal" aria-label="Calories"><select id="mlType" aria-label="Meal type"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select><button>Add meal</button></form>
     <div class="water big"><span id="twL">Water 0.0 L</span><button id="tw250">+250 ml</button><button id="tw500">+500 ml</button><button id="twMinus" class="quiet">−250</button></div>
     <ul id="mlList" class="trlist"></ul>
+  </section>
+  <section id="tabRing" class="trp" hidden>
+    <p class="hint">Health data from your Even R1 ring. In the Even Realities app, open Health, press the settings icon, then <b>Export Health data</b>. Put the ZIP in your Downloads folder, or import it below.</p>
+    <div class="ringBox">
+      <label class="sw"><span>Import new exports by themselves<small>Checks your folder while Sagi is open. Needs Sagi's desktop helper.</small></span><input type="checkbox" id="ringAuto"></label>
+      <label class="f">Folder<input id="ringFolder" type="text" maxlength="60" placeholder="Downloads" autocomplete="off"></label>
+      <div class="bk"><input id="ringPick" type="file" accept=".zip,.csv,application/zip,text/csv" multiple hidden><button id="ringImport" type="button">Import ZIP or CSV</button><button id="ringNow" type="button" class="quiet">Check folder now</button></div>
+      <p id="ringNote" class="hint" role="status" aria-live="polite"></p>
+    </div>
+    <p id="ringSum" class="hint"></p>
+    <ul id="ringList" class="trlist"></ul>
   </section>
 </dialog>
 <dialog id="core" class="sheet" aria-labelledby="coreT">
@@ -474,6 +506,18 @@
   <section id="ecoTabSync" class="eco-panel" role="tabpanel" hidden></section>
   <section id="ecoTabAutomations" class="eco-panel" role="tabpanel" hidden></section>
 </dialog>
+<dialog id="projects" class="sheet" aria-labelledby="projectsT">
+  <div class="dhead"><h2 id="projectsT">Projects</h2><button id="closeProjects" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Keep one topic together. Sagi follows the project instructions in every chat in that project. Everything stays on this computer and is included in your backup and Sync.</p>
+  <ul id="projectList" class="rows proj-list"></ul>
+  <form id="projectForm" class="proj-form" autocomplete="off">
+    <h3 class="eco-sub" id="projectFormT">New project</h3>
+    <label class="f">Name<input id="projectName" maxlength="60" placeholder="Work, Studies, Home papers" required></label>
+    <label class="f">Instructions<textarea id="projectNote" rows="3" maxlength="4000" placeholder="What should Sagi know or do in this project?"></textarea></label>
+    <div class="bk"><button type="submit" id="projectSave">Add project</button><button type="button" id="projectCancel" class="quiet" hidden>Cancel</button></div>
+    <p id="projectErr" class="err" role="alert"></p>
+  </form>
+</dialog>
 <dialog id="lockSetD" aria-labelledby="lockSetT">
   <div class="dhead"><h2 id="lockSetT">Set a PIN</h2><button id="lockX" class="ib" data-i="x" aria-label="Close"></button></div>
   <form id="lockForm">
@@ -494,6 +538,8 @@
 <script src="/files.js"></script>
 <script src="/core.js"></script>
 <script src="/app.js"></script>
+<script src="/projects.js"></script>
+<script src="/engine.js"></script>
 <script src="/cal.js"></script>
 <script src="/sagiapp.js"></script>
 <script src="/act.js"></script>
@@ -535,6 +581,7 @@
 <script src="/more.js"></script>
 <script src="/lock.js"></script>
 <script src="/deck.js"></script>
+<script src="/ring.js"></script>
 <script src="/track.js"></script>
 </body>
 </html>

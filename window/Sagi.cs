@@ -186,7 +186,13 @@ class SagiWindow : Form {
       c.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs e) { if (Mine(e.Source)) Message(e.TryGetWebMessageAsString()); };
       // The page says when it is drawn. If that message never comes, show it anyway.
       c.NavigationCompleted += async delegate { await Task.Delay(2500); Reveal(); };
-      if (!await helper) { waiting.Text = "Sagi could not start. Please run the setup again."; return; }
+      if (!await helper)
+      {
+        waiting.Text = "Sagi could not start. Please run the setup again.";
+        Front(); waiting.Invalidate(); waiting.Refresh();
+        MessageBox.Show(this, waiting.Text, "Sagi AI", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Close(); return;
+      }
       c.Navigate(Program.Url);
     } catch (Exception e) {
       // No WebView2 on this computer: use the browser instead.

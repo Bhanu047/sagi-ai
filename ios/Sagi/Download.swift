@@ -13,10 +13,14 @@ import Foundation
   func pause() { task?.cancel { d in Task { @MainActor in self.resume = d; self.busy = false; self.state = "Paused" } } }
   nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten n: Int64, totalBytesExpectedToWrite: Int64) { Task { @MainActor in self.part = Double(n) / Double(Self.size) } }
   nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo l: URL) {
-    let to = Store.folder.appending(path: "check.gguf"); try? FileManager.default.removeItem(at: to); do { try FileManager.default.moveItem(at: l, to: to) } catch { return }
-    Task { @MainActor in self.state = "Checking the file" }; var h = SHA256(), good = false; if let f = try? FileHandle(forReadingFrom: to) { while let d = try? f.read(upToCount: 1 << 22), !d.isEmpty { h.update(data: d) }; good = h.finalize().map { String(format: "%02x", $0) }.joined() == Self.sum }
-    if good { try? FileManager.default.removeItem(at: Self.fixed); try? FileManager.default.moveItem(at: to, to: Self.fixed); var u = Self.fixed; var v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) } else { try? FileManager.default.removeItem(at: to) }
-    let ok = good; Task { @MainActor in self.busy = false; self.ready = ok; self.state = ok ? "" : "The download was damaged. Please try again." }
+    let to = Store.folder.appending(path: "check.gguf"); try? FileManager.default.removeItem(at: to)
+    do { try FileManager.default.moveItem(at: l, to: to) } catch { Task { @MainActor in self.busy = false; self.state = "Sagi could not save the download. Check free space and try again." }; return }
+    Task { @MainActor in self.state = "Checking the file" }
+    var h = SHA256(), good = false
+    do { let f = try FileHandle(forReadingFrom: to); defer { try? f.close() }; while true { let d = try f.read(upToCount: 1 << 22) ?? Data(); if d.isEmpty { break }; h.update(data: d) }; good = h.finalize().map { String(format: "%02x", $0) }.joined() == Self.sum } catch { good = false }
+    var saved = false
+    if good { try? FileManager.default.removeItem(at: Self.fixed); do { try FileManager.default.moveItem(at: to, to: Self.fixed); saved = true } catch { saved = false }; if saved { var u = Self.fixed; var v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) } else { try? FileManager.default.removeItem(at: to) } } else { try? FileManager.default.removeItem(at: to) }
+    Task { @MainActor in self.busy = false; self.ready = saved; self.state = saved ? "" : (good ? "Sagi could not save the download. Check free space and try again." : "The download was damaged. Please try again.") }
   }
   nonisolated static let fixed = URL.applicationSupportDirectory.appending(path: "Sagi/qwen3.5-2b.gguf")
   nonisolated func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) { guard let e = e as NSError?, e.code != NSURLErrorCancelled else { return }; let d = e.userInfo[NSURLSessionDownloadTaskResumeData] as? Data; Task { @MainActor in self.resume = d; self.busy = false; self.state = "The download stopped. Check your internet and press Go on." } }

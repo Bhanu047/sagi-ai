@@ -6,6 +6,7 @@ const Daily = (() => {
   const key = d => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
   const label = days => days === 'all' ? 'Every day' : days === 'work' ? 'Monday to Friday' : 'Every ' + DAY[+days];
   const nice = at => { const [h, m] = at.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + two(m) : '') + (h < 12 ? ' AM' : ' PM'); };
+  const locked = () => { try { return typeof Lock !== 'undefined' && Lock.on && Lock.on(); } catch { return false; } };
   const on = (j, d) => j.days === 'all' || (j.days === 'work' ? d.getDay() % 6 !== 0 : d.getDay() === +j.days);
   // Due when today is one of its days, the time has come (up to 12 hours ago), and it has not run today.
   function due(j, now = new Date()) { if (j.off || !on(j, now) || j.last === key(now)) return false; const [h, m] = j.at.split(':').map(Number), t = new Date(now); t.setHours(h, m, 0, 0); return now >= t && now - t < 432e5; }
@@ -26,11 +27,12 @@ const Daily = (() => {
   }
   let running = false;
   async function tick() {
-    if (running || job || conv || rec || pend.length || Meeting.on) return; const j = (set.daily || []).find(j => due(j)); if (!j) return;
+    if (running || locked() || job || conv || rec || pend.length || Meeting.on) return; const j = (set.daily || []).find(j => due(j)); if (!j) return;
     running = true; j.last = key(new Date()); j.updatedAt = Date.now(); saveSet();
     try {
       const chat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: 'Daily: ' + j.text.slice(0, 50), m: [], t: Date.now() };
       const a = await send(j.text, false, { chat, aloud: j.aloud });
+      if (locked()) { j.tries = 0; j.last = ''; j.updatedAt = Date.now(); saveSet(); return; }
       if (a?.err) { j.tries = (j.tries || 0) + 1; j.updatedAt = Date.now(); if (j.tries < 4) { j.last = ''; await new Promise(r => setTimeout(r, 6e4)); } else j.tries = 0; saveSet(); return; } // Ollama may still be starting
       j.tries = 0; saveSet(); list(); toast('Your daily job is ready: ' + j.text.slice(0, 60), 'Open', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); open(chat.id); });
       if (document.hidden || !document.hasFocus()) More.notify('Ready: ' + j.text.slice(0, 120));

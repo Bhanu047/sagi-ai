@@ -36,14 +36,42 @@ if [ ! -f "$SRC/mac/sagi-helper-$CPU" ]; then
   SRC="$TMP/new"
 fi
 
-# Stop an older copy, then put the new files in place. Chats, notes and reminders are kept.
+# Stop an older copy. The new files go into a new folder first, with a copy of the old folder so chats and settings stay.
+# The old copy stays as Sagi.old until the Sagi files and app icon are in place; a failure before that puts it back.
 pkill -f "$DEST/sagi-helper" 2>/dev/null || true
-mkdir -p "$DEST/voice" "$DEST/speak" "$HOME/Applications"
-cp -R "$SRC/www" "$DEST/"
-cp "$SRC/Sagi.modelfile" "$SRC/LICENSE" "$DEST/"
-cp -R "$SRC/speak/espeak-ng-data" "$SRC/speak/"*.txt "$DEST/speak/"
-cp "$SRC/mac/sagi-helper-$CPU" "$DEST/sagi-helper.new" && mv -f "$DEST/sagi-helper.new" "$DEST/sagi-helper"
-chmod +x "$DEST/sagi-helper"
+mkdir -p "$HOME/Applications"
+STAGE="$DEST.new"; OLD="$DEST.old"; SWAPPED=0; DONE=0
+rollback() {
+  if [ "$SWAPPED" = 1 ]; then
+    rm -rf "$DEST"
+    if [ -d "$OLD" ]; then mv "$OLD" "$DEST"; fi
+    SWAPPED=0
+  else
+    rm -rf "$STAGE"
+    if [ -d "$OLD" ] && [ ! -d "$DEST" ]; then mv "$OLD" "$DEST"; fi
+  fi
+}
+finish() {
+  rc=$?
+  rm -rf "$TMP"
+  if [ "$rc" != 0 ] && [ "$DONE" = 0 ]; then rollback; else rm -rf "$OLD" "$STAGE"; fi
+}
+trap finish EXIT
+# If a previous update stopped between the two moves, put the owner's old folder back first.
+if [ ! -d "$DEST" ] && [ -d "$OLD" ]; then mv "$OLD" "$DEST"; fi
+rm -rf "$STAGE" "$OLD"
+mkdir -p "$STAGE/voice" "$STAGE/speak"
+if [ -d "$DEST" ]; then cp -a "$DEST/." "$STAGE/"; fi
+rm -rf "$STAGE/www"
+cp -R "$SRC/www" "$STAGE/"
+cp "$SRC/Sagi.modelfile" "$SRC/LICENSE" "$STAGE/"
+cp -R "$SRC/speak/espeak-ng-data" "$SRC/speak/"*.txt "$STAGE/speak/"
+cp "$SRC/mac/sagi-helper-$CPU" "$STAGE/sagi-helper"
+chmod +x "$STAGE/sagi-helper"
+[ -s "$STAGE/www/index.html" ] && [ -x "$STAGE/sagi-helper" ] || { echo "The new files are not complete. Please try again."; exit 1; }
+if [ -d "$DEST" ]; then mv "$DEST" "$OLD"; fi
+mv "$STAGE" "$DEST"
+SWAPPED=1
 xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
 
 # The app icon in your own Applications folder.
@@ -82,6 +110,8 @@ PLIST
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 [ "$RUN" = SagiWindow ] && codesign --force --deep -s - "$APP" 2>/dev/null || true
 echo "Added Sagi AI to the Applications folder in your home folder."
+# The new version is in place now. Later steps (Ollama, voice files) must not roll it back.
+DONE=1
 
 # The AI engine. Without it Sagi cannot think, so the setup puts it in when it is missing. No password needed.
 find_ollama() {
@@ -107,7 +137,7 @@ if [ -z "$OLLAMA" ] && [ -z "${SAGI_NO_OLLAMA:-}" ]; then
 fi
 if [ -n "$OLLAMA" ]; then
   # Older versions have a known security hole. Ollama updates itself, but it can be switched off.
-  V="$("$OLLAMA" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  V="$("$OLLAMA" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
   if [ -n "$V" ] && [ "${V%%.*}" = 0 ] && [ "$(echo "$V" | cut -d. -f2)" -lt 35 ]; then echo "Your Ollama is old ($V). Update it from https://ollama.com/download: newer versions fix a security problem."; fi
   if ! "$OLLAMA" list >/dev/null 2>&1; then open -ga "${OLLAMA%/Contents/Resources/ollama}" 2>/dev/null || open -ga Ollama 2>/dev/null || true; for _ in $(seq 30); do "$OLLAMA" list >/dev/null 2>&1 && break; sleep 2; done; fi
   if ! "$OLLAMA" list 2>/dev/null | grep -q '^sagi:' && [ -z "${SAGI_NO_MODEL:-}" ]; then
@@ -147,4 +177,4 @@ fetch "$DEST/speak/voices.bin"              "$K/voices.bin"              1c5a5b9
 fetch "$DEST/speak/model.onnx"              "$K/model.onnx"              b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11
 if [ "$BAD" = 1 ]; then echo "A voice download did not finish. Sagi still works for typing. Run this setup again to retry."; else echo "Voice is ready."; fi
 
-if [ -z "${SAGI_NO_OPEN:-}" ]; then echo "Opening Sagi..."; open "$APP"; fi
+if [ -z "${SAGI_NO_OPEN:-}" ]; then echo "Opening Sagi..."; open "$APP" || true; fi

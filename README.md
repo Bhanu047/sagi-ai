@@ -37,7 +37,7 @@ One-line install options and more details are in the [Install](#install) section
 - **Custom instructions** — set standing rules for every chat in Settings, and pick from 13 built-in skills, including deep research, compare options, study plan, trip plan, meeting brief, explain code and Wikipedia summary.
 - **Projects** — keep one topic together with a local project, standing instructions and its own chats. Export any chat as a Markdown file from Tools.
 - **Even R1 ring** — import the health export from the Even Realities app (a ZIP with CSV files) to keep your sleep, heart rate, HRV, blood oxygen, skin temperature, steps and calories in Sagi. Ring sleep fills the Sleep tracker, and you can ask Sagi about the numbers. Sagi can also pick up a new export from your Downloads folder by itself. Open **Even R1** in the sidebar.
-- **Ecosystem** — connect other apps with Sagi Link and its SDK, install skills, add MCP connectors (the desktop helper removes the CORS limit), sync your computers with a locked file, and let automations start tasks while Sagi is open or from a paired app. Open it from **Ecosystem** in the sidebar.
+- **Ecosystem** — connect other apps with Sagi Link and its SDK, install skills, add MCP connectors (the desktop helper removes the CORS limit), sync your computers with a locked file, and let automations start tasks while Sagi is open or from a paired app. Open it from **Ecosystem** in the sidebar. On Windows, Skills and Automations work; Sagi Link, MCP connectors and file Sync need the Mac or Linux app.
 
 See the full list further down.
 
@@ -73,6 +73,7 @@ This is an early but usable version. Core features (chat, voice, computer contro
 - The app is not yet code-signed, so Windows and Mac show a security warning on first run.
 - Web search requires a free Ollama account.
 - Phone companion requires your computer to be on (or use the separate [Sagi Phone](https://github.com/Bhanu047/sagi-phone) app for on-device AI).
+- On Windows, the Ecosystem hub has Skills and Automations. Sagi Link, MCP connectors and the Sync file need the Mac or Linux app.
 - Glasses support and some multi-language voices are still experimental.
 - Sagi can make mistakes — always check important facts, especially health, legal or money topics.
 

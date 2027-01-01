@@ -34,9 +34,24 @@ function fakeAct() {
 }
 const cat = (Skills, id) => Skills.CATALOG.find(c => c.id === id);
 
+// A very small fake DOM, enough to draw the Skills panel and find its buttons.
+function fakeEl(tag) {
+  return {
+    tagName: String(tag).toUpperCase(), className: '', textContent: '', children: [], dataset: {}, style: {}, hidden: false, disabled: false, value: '', title: '',
+    append(...nodes) { for (const n of nodes) if (n && typeof n === 'object') this.children.push(n); },
+    prepend(...nodes) { for (const n of nodes) if (n && typeof n === 'object') this.children.unshift(n); },
+    setAttribute() { }, getAttribute() { return null; }, remove() { }, focus() { }, reset() { }, select() { },
+    querySelector() { return null; }, querySelectorAll() { return []; }, closest() { return null; },
+    addEventListener() { }, removeEventListener() { }, insertBefore() { }
+  };
+}
+function fakeDoc() {
+  return { createElement: tag => fakeEl(tag), getElementById: () => null, querySelectorAll: () => [], addEventListener: () => { } };
+}
+
 test('the catalog has valid skills with clear permissions', () => {
   const { Skills } = load();
-  assert.equal(Skills.CATALOG.length, 6);
+  assert.equal(Skills.CATALOG.length, 13);
   const ids = new Set();
   for (const c of Skills.CATALOG) {
     assert.equal(ids.has(c.id), false);
@@ -139,6 +154,47 @@ test('prompt skills fill their words and check required inputs', () => {
   assert.equal(Skills.promptFor('note-skill', { text: 'Hi', tail: 'Bye.' }).trim(), 'Write a note. Hi Bye.');
   Skills.install(cat(Skills, 'github-repo'));
   assert.throws(() => Skills.promptFor('github-repo', {}), /no prompt/i);
+});
+
+test('a disabled prompt skill cannot run, and the panel disables its Use button', () => {
+  const toasts = [];
+  const doc = fakeDoc();
+  const { Skills } = load({ document: doc, toast: t => toasts.push(t) });
+  Skills.install({ id: 'quick-note', name: 'Quick note', description: 'Writes a short note.', prompt: 'Write a note.' });
+  Skills.setOn('quick-note', false);
+  assert.throws(() => Skills.promptFor('quick-note', {}), /turned off/i);
+  const root = doc.createElement('div');
+  Skills.panel(root);
+  const uses = [];
+  const walk = n => { if (n.tagName === 'BUTTON' && n.textContent === 'Use') uses.push(n); (n.children || []).forEach(walk); };
+  walk(root);
+  assert.equal(uses.length, 1);
+  assert.equal(uses[0].disabled, true);
+  assert.match(String(uses[0].title), /turned off/i);
+  // Even if the button is clicked by another path, it does not start the skill.
+  uses[0].onclick && uses[0].onclick();
+  assert.ok(toasts.some(t => /turned off/i.test(t)));
+  Skills.setOn('quick-note', true);
+  assert.equal(Skills.promptFor('quick-note', {}).trim(), 'Write a note.');
+});
+
+test('the browser fallback refuses off-host redirects and limits time and size', async () => {
+  const mk = fetchImpl => load({ fetch: fetchImpl, AbortController, setTimeout, clearTimeout });
+  const ok = mk(async (url, opts) => {
+    assert.equal(opts.redirect, 'follow');
+    return { ok: true, status: 200, url: 'https://api.example.com/ok', text: async () => 'allowed' };
+  });
+  assert.equal(await ok.Skills.fetchText('https://api.example.com/x', { hosts: ['api.example.com'] }), 'allowed');
+  const redir = mk(async () => ({ ok: true, status: 200, url: 'https://evil.example/steal', text: async () => 'secret' }));
+  await assert.rejects(() => redir.Skills.fetchText('https://api.example.com/x', { hosts: ['api.example.com'] }), /redirected|not allowed/i);
+  const wrong = mk(async () => { throw Error('fetch must not run'); });
+  await assert.rejects(() => wrong.Skills.fetchText('https://other.example/x', { hosts: ['api.example.com'] }), /sites it lists/i);
+  const big = mk(async () => ({ ok: true, status: 200, url: 'https://api.example.com/x', headers: { get: n => n === 'content-length' ? '600000' : null }, text: async () => 'x' }));
+  await assert.rejects(() => big.Skills.fetchText('https://api.example.com/x'), /too large/i);
+  const slow = mk((url, opts) => new Promise((resolve, reject) => {
+    opts.signal.addEventListener('abort', () => { const e = Error('aborted'); e.name = 'AbortError'; reject(e); });
+  }));
+  await assert.rejects(() => slow.Skills.fetchText('https://api.example.com/x', { timeoutMs: 25 }), /took too long/i);
 });
 
 test('web skills register one tool and follow switches and removals', () => {

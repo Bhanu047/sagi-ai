@@ -9,7 +9,7 @@
   'use strict';
   const VERSION = '1.0.0';
   const BASE = 'http://localhost:8765';
-  const SCOPES = ['read', 'ask', 'remember', 'notify'];
+  const SCOPES = ['read', 'ask', 'remember', 'notify', 'automate'];
   const sleep = (ms, signal) => new Promise((res, rej) => {
     if (signal && signal.aborted) return rej(abortError());
     const t = setTimeout(() => { if (signal) signal.removeEventListener('abort', on); res(); }, ms);
@@ -50,7 +50,7 @@
   function safeScopes(scopes) {
     const list = Array.isArray(scopes) && scopes.length ? scopes : ['read'];
     const bad = list.filter(s => !SCOPES.includes(s));
-    if (bad.length) throw Error('Unknown scope: ' + bad.join(', ') + '. Use read, ask, remember or notify.');
+    if (bad.length) throw Error('Unknown scope: ' + bad.join(', ') + '. Use read, ask, remember, notify or automate.');
     return list.slice();
   }
 
@@ -123,6 +123,11 @@
         const body = { text: t.slice(0, 200) }; if (o.title) body.title = String(o.title).slice(0, 60);
         await request(base + '/notify', { method: 'POST', headers, body }, o.signal);
         return true;
+      },
+      async runAutomation(idOrName, o) {
+        const t = String(idOrName == null ? '' : idOrName).replace(/\s+/g, ' ').trim();
+        if (!t) throw Error('Choose an automation first.');
+        return make('/automate', { id: t.slice(0, 80) }, o);
       },
       result
     };

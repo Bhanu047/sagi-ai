@@ -42,8 +42,8 @@ const Life = (() => {
     weather_now: {
       hidden: true, about: '', args: {},
       async plan(a) {
-        const p = String(a.place || set.town || '').trim(); if (!p) throw Error('I do not know your town yet. Say "I live in Dallas, Texas", or ask "What is the weather in Dallas?"');
-        return { quiet: true, doing: 'Checking the weather...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : e instanceof TypeError ? Error('I cannot reach the internet for the weather. Check your internet connection.') : Error('I could not find the weather for "' + p + '".'); }), l = r.text.split('\n'), k = a.day === 'tomorrow' ? 3 : 2, place = l[0].replace(/^Weather for /, '').split(', ').slice(0, 2).join(', '), day = (l[k] || '').replace(/^[^:]*: ?/, ''); return a.day === 'tomorrow' ? place + ' tomorrow: ' + day + '.' : place + ' now: ' + l[1].replace(/^Now: /, '') + '. Today: ' + day + '.'; } };
+        const p = String(a.place || set.town || '').trim();
+        return { quiet: true, doing: 'Checking the weather...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : e instanceof TypeError ? Error('I cannot reach the internet for the weather. Check your internet connection.') : Error(p ? 'I could not find the weather for "' + p + '".' : 'I could not find your town. Say "I live in Dallas, Texas", or ask "What is the weather in Dallas?"'); }), l = r.text.split('\n'), k = a.day === 'tomorrow' ? 3 : 2, place = l[0].replace(/^Weather for /, '').split(', ').slice(0, 2).join(', '), day = (l[k] || '').replace(/^[^:]*: ?/, ''); return a.day === 'tomorrow' ? place + ' tomorrow: ' + day + '.' : place + ' now: ' + l[1].replace(/^Now: /, '') + '. Today: ' + day + '.'; } };
       }
     },
     add_reminder: {
@@ -80,11 +80,11 @@ const Life = (() => {
       about: 'Everything about today at once: weather, to-do list, calendar and unread email. Use it for "good morning", "how does my day look" or "what is important today".', args: {},
       async plan() {
         const mail = Act.readable(), r = range('today', 1);
-        return { ask: 'Look at your day?', rows: [['Reads', [set.town && 'the weather in ' + set.town, 'your to-do list', hasCal && 'your calendar', mail.length && 'your unread email'].filter(Boolean).join(', ')]], yes: 'Yes, look', safe: true, doing: 'Looking at your day...', done: 'Looked at your day',
+        return { ask: 'Look at your day?', rows: [['Reads', [set.town ? 'the weather in ' + set.town : 'the weather (find your town)', 'your to-do list', hasCal && 'your calendar', mail.length && 'your unread email'].filter(Boolean).join(', ')]], yes: 'Yes, look', safe: true, doing: 'Looking at your day...', done: 'Looked at your day',
           run: async (_, sig) => {
             const safe = async (name, f) => { try { return name + '\n' + await f(); } catch (e) { if (e.name === 'AbortError') throw e; return name + '\nCould not be read just now.'; } };
             const parts = await Promise.all([
-              set.town ? safe('WEATHER', async () => (await More.weather(set.town, sig)).text.split('\n').slice(0, 3).join('\n')) : 'WEATHER\nThe town is not known. At the end, ask which town the owner lives in. When you get the answer, call save_town.',
+              safe('WEATHER', async () => { try { return (await More.weather(set.town || '', sig)).text.split('\n').slice(0, 3).join('\n'); } catch (e) { if (e.name === 'AbortError') throw e; return 'The town is not known. At the end, ask which town the owner lives in. When you get the answer, call save_town.'; } }),
               'TO-DO LIST\n' + More.dayList(),
               hasCal ? safe('CALENDAR TODAY', async () => Cal.words(Cal.between(await events(sig), Math.max(+r.from, Date.now() - 36e5), +r.to), +r.from) || 'Nothing planned.') : '',
               ...mail.map(m => safe('UNREAD EMAIL, ' + m.email, () => Act.unread(m, sig)))]);
@@ -92,7 +92,7 @@ const Life = (() => {
           } };
       }
     },
-    save_town: { about: 'Remember the town the owner lives in, for the weather.', args: { town: str('Town, with the state or country') }, must: ['town'], async plan(a) { const t = need(a.town, 'town').slice(0, 80); return { quiet: true, doing: 'Saving...', done: 'Saved your town: ' + t, run: async () => { set.town = t; saveSet(); return 'Saved.'; } }; } },
+    save_town: { about: 'Remember the town the owner lives in, for the weather.', args: { town: str('Town, with the state or country') }, must: ['town'], async plan(a) { const t = need(a.town, 'town').slice(0, 80); return { quiet: true, doing: 'Saving...', done: 'Saved your town: ' + t, run: async () => { set.town = t; delete set.loc; saveSet(); return 'Saved.'; } }; } },
     search_chats: {
       about: 'Look in the owner\'s older chats with you, to remember what was said before. Use it when they say "last time", "you told me", "what did we say about ...".', args: { words: str('Words to look for') }, must: ['words'],
       async plan(a) { const w = need(a.words, 'words'); return { quiet: true, doing: 'Looking in our old chats...', done: 'Looked in old chats: ' + w, run: async () => old(w) || 'Nothing about this was found in the older chats.' }; }
@@ -140,7 +140,7 @@ const Life = (() => {
     $('calForm').onsubmit = async e => { e.preventDefault(); const n = $('calNote'), b = $('calGo'); if (b.disabled) return; b.disabled = true; n.className = 'hint'; n.textContent = 'Connecting...';
       try { await call('caladd', { url: $('calUrl').value.trim() }); $('calUrl').value = ''; feed = null; await load(); panel(); toast('Your calendar is ready'); } catch (x) { n.className = 'err'; n.textContent = x.message; } b.disabled = false; };
     $('calOff').onclick = async () => { try { await call('caldel'); feed = null; toast('Calendar disconnected'); } catch (x) { toast(x.message); } await load(); panel(); };
-    $('town').value = set.town || ''; $('town').onchange = e => { set.town = e.target.value.trim(); saveSet(); };
+    $('town').value = set.town || ''; $('town').onchange = e => { set.town = e.target.value.trim(); delete set.loc; saveSet(); };
     // Stay near the clock after closing: only Sagi's own window can do this.
     const w = window.chrome?.webview; $('trayRow').hidden = !w; const tell = () => w?.postMessage('stay:' + (set.tray ? 1 : 0)); $('tray').checked = !!set.tray; tell();
     $('tray').onchange = e => { set.tray = e.target.checked; saveSet(); tell(); More.startup?.(); if (set.tray) toast('When you close Sagi, she waits near the clock'); };

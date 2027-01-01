@@ -4,15 +4,15 @@
 // A sync folder inside iCloud Drive, Google Drive or Dropbox moves the locked file; export and import work anywhere.
 const Sync = (() => {
   const MARK = 'sagi-sync', ENVELOPE = 'sync', V = 1, FOLDER = 'SagiSync', FILE = 'sagi-sync.enc';
-  const ITER = 150000;
-  const FIELDS = ['name', 'town', 'notes', 'tasks', 'skills', 'automations', 'connectors', 'track', 'daily', 'bills', 'apps', 'routines'];
-  const LISTS = ['tasks', 'daily', 'skills', 'automations', 'bills', 'apps', 'connectors'];
-  const MAPS = ['sleep', 'reflect', 'gym', 'meals', 'water'];
+  const ITER = 600000;
+  const FIELDS = ['name', 'town', 'custom', 'notes', 'projects', 'tasks', 'skills', 'automations', 'connectors', 'track', 'daily', 'bills', 'apps', 'routines'];
+  const LISTS = ['projects', 'tasks', 'daily', 'skills', 'automations', 'bills', 'apps', 'connectors'];
+  const MAPS = ['sleep', 'reflect', 'gym', 'meals', 'water', 'ring'];
   const HELPER_MSG = 'Sync needs Sagi\'s desktop helper on Mac or Linux. You can still export and import the encrypted file on any computer.';
 
   const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   const settings = () => { try { return typeof set !== 'undefined' ? set : null; } catch { return null; } };
-  const save = () => { try { if (typeof saveSet === 'function') saveSet(); else if (typeof put === 'function' && settings()) put('settings', settings()); } catch { } };
+  const save = () => { try { if (typeof saveSet === 'function') return saveSet() !== false; if (typeof put === 'function' && settings()) return put('settings', settings()) !== false; } catch { } return true; };
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
   // ---- what is safe to sync. Never secrets, email passwords, lock codes, phone pairing or this computer's settings.
@@ -48,7 +48,7 @@ const Sync = (() => {
       else if (LISTS.includes(k)) out[k] = cleanList(k, s[k]);
       else if (k === 'routines') out.routines = Array.isArray(s.routines) ? clone(s.routines) : [];
       else if (k === 'track') out.track = isObj(s.track) ? clone(s.track) : {};
-      else if (k === 'name' || k === 'town') out[k] = typeof s[k] === 'string' ? s[k] : '';
+      else if (k === 'name' || k === 'town' || k === 'custom') out[k] = typeof s[k] === 'string' ? s[k] : '';
       else out[k] = clone(s[k]);
     }
     return {
@@ -106,13 +106,49 @@ const Sync = (() => {
     }
     return out;
   }
+  // The time of a tracker day: the entry's own updatedAt (sleep entries, ring days, reflect),
+  // or the day stamp in track.updated for maps that hold plain lists or numbers (gym, meals, water).
+  function dayTime(track, kind, day) {
+    if (!isObj(track)) return 0;
+    const entry = isObj(track[kind]) ? track[kind][day] : undefined;
+    const stamps = isObj(track.updated) && isObj(track.updated[kind]) ? track.updated[kind] : {};
+    return Math.max(+((isObj(entry) && entry.updatedAt) || 0), +((isObj(entry) && entry.t) || 0), +(stamps[day] || 0));
+  }
+  function mergeTrackDay(kind, av, bv, at, bt) {
+    if (kind === 'reflect' && isObj(av) && isObj(bv)) {
+      // The newer check-in wins, but a field that only the older side has is kept.
+      const newer = bt > at ? bv : av, older = bt > at ? av : bv;
+      const m = { ...clone(older), ...clone(newer), updatedAt: Math.max(at, bt) };
+      if (newer.t || older.t) m.t = Math.max(+newer.t || 0, +older.t || 0);
+      return m;
+    }
+    return bt > at ? clone(bv) : clone(av);
+  }
   function mergeTrack(a, b) {
     const A = isObj(a) ? clone(a) : {}, B = isObj(b) ? clone(b) : {};
     if (Array.isArray(A.routines) || Array.isArray(B.routines)) A.routines = mergeRoutines(A.routines, B.routines);
     for (const k of MAPS) {
-      if (!isObj(B[k])) continue;
+      const aDays = isObj(a && a[k]) ? a[k] : {}, bDays = isObj(B[k]) ? B[k] : {};
+      const aStamps = isObj(a && a.updated && a.updated[k]) ? a.updated[k] : {}, bStamps = isObj(B.updated && B.updated[k]) ? B.updated[k] : {};
+      const days = new Set([...Object.keys(aDays), ...Object.keys(bDays), ...Object.keys(aStamps), ...Object.keys(bStamps)]);
+      if (!days.size) continue;
       if (!isObj(A[k])) A[k] = {};
-      for (const [day, v] of Object.entries(B[k])) if (!(day in A[k])) A[k][day] = clone(v);
+      for (const day of days) {
+        const hasA = Object.prototype.hasOwnProperty.call(aDays, day), hasB = Object.prototype.hasOwnProperty.call(bDays, day);
+        const at = dayTime(a, k, day), bt = dayTime(b, k, day);
+        if (hasA && hasB) A[k][day] = mergeTrackDay(k, aDays[day], bDays[day], at, bt);
+        // A newer delete stamp on the other computer removes the day; a newer local delete stamp keeps it removed.
+        else if (hasA && !hasB) { if (bt > at) delete A[k][day]; }
+        else if (!hasA && hasB) { if (!(at > 0 && at >= bt)) A[k][day] = clone(bDays[day]); }
+      }
+    }
+    if (isObj(B.updated)) {
+      if (!isObj(A.updated)) A.updated = {};
+      for (const [kind, days] of Object.entries(B.updated)) {
+        if (!isObj(days)) continue;
+        if (!isObj(A.updated[kind])) A.updated[kind] = {};
+        for (const [day, ts] of Object.entries(days)) A.updated[kind][day] = Math.max(+A.updated[kind][day] || 0, +ts || 0);
+      }
     }
     if (isObj(B.goals)) {
       if (!isObj(A.goals)) A.goals = {};
@@ -120,6 +156,22 @@ const Sync = (() => {
     }
     for (const k of Object.keys(B)) if (!(k in A)) A[k] = clone(B[k]);
     return A;
+  }
+  // name, town and custom instructions: use the side that changed from the last synced value.
+  // If both changed, or there is no saved base value, the edit on this computer stays.
+  function mergeScalar(lv, rv, base, hasBase) {
+    const l = String(lv ?? ''), r = String(rv ?? '');
+    if (l === r) return l;
+    if (hasBase) {
+      const b = String(base ?? '');
+      const lc = l !== b, rc = r !== b;
+      if (lc && !rc) return l;
+      if (rc && !lc) return r;
+    } else {
+      if (!l && r) return r;
+      if (!r) return l;
+    }
+    return l;
   }
   function mergeChats(a, b, dropped) {
     const map = new Map(), order = [];
@@ -131,7 +183,7 @@ const Sync = (() => {
     }
     return order.map(id => map.get(id)).filter(c => !(c && dropped[c.id] != null && +dropped[c.id] >= (+c.t || 0)));
   }
-  function merge(local, remote) {
+  function merge(local, remote, base = null) {
     if (!isObj(local) || local.sagi !== MARK) throw Error('That is not a Sagi sync file.');
     if (!isObj(remote) || remote.sagi !== MARK || remote.v !== V || !isObj(remote.settings)) throw Error('That is not a Sagi sync file.');
     const L = isObj(local.settings) ? local.settings : {}, R = remote.settings, S = {};
@@ -151,8 +203,11 @@ const Sync = (() => {
         if (lv !== undefined || rv !== undefined) S.routines = mergeRoutines(lv, rv);
       } else if (k === 'track') {
         if (lv !== undefined || rv !== undefined) S.track = mergeTrack(lv, rv);
-      } else if (k === 'name' || k === 'town') {
-        if (lv !== undefined || rv !== undefined) S[k] = String(lv || rv || '');
+      } else if (k === 'name' || k === 'town' || k === 'custom') {
+        if (lv !== undefined || rv !== undefined) {
+          const has = isObj(base) && Object.prototype.hasOwnProperty.call(base, k);
+          S[k] = mergeScalar(lv, rv, has ? base[k] : '', has);
+        }
       } else if (lv !== undefined) S[k] = clone(lv);
       else if (rv !== undefined) S[k] = clone(rv);
     }
@@ -186,12 +241,17 @@ const Sync = (() => {
         else s[k] = clone(doc.settings[k]);
       }
       if (isObj(doc.dropped)) s.dropped = clone(doc.dropped);
+      noteScalars(s);
     }
     const kept = new Set();
+    let chatFailed = false;
     for (const c of Array.isArray(doc.chats) ? doc.chats : []) {
       if (!isObj(c) || c.id == null || !Array.isArray(c.m)) continue;
       kept.add(String(c.id));
-      try { if (typeof saveChat === 'function') saveChat(clone(c)); else if (typeof put === 'function') put('chat.' + c.id, clone(c)); } catch { }
+      try {
+        if (typeof saveChat === 'function') { if (saveChat(clone(c)) === false) chatFailed = true; }
+        else if (typeof put === 'function') { if (put('chat.' + c.id, clone(c)) === false) chatFailed = true; }
+      } catch { chatFailed = true; }
     }
     // Chats deleted on another computer stay deleted.
     const dropped = isObj(doc.dropped) ? doc.dropped : {};
@@ -204,7 +264,7 @@ const Sync = (() => {
         }
       } catch { }
     }
-    save();
+    if (!save() || chatFailed) throw Error('Sagi could not save the synced changes on this computer.');
     if (typeof Sync.after === 'function') { try { Sync.after(doc); } catch { } }
     const run = (name, fn) => { try { if (fn) fn(); } catch { } };
     run('draw', typeof draw === 'function' ? draw : null);
@@ -257,7 +317,7 @@ const Sync = (() => {
   async function exportText(pass) { return encryptDoc(collect(), pass); }
   async function importText(pass, text) {
     const remote = await decryptDoc(text, pass);
-    const merged = merge(collect(), remote);
+    const merged = merge(collect(), remote, ensureSync().scalars || null);
     apply(merged);
     return { ok: true, merged: true };
   }
@@ -272,6 +332,13 @@ const Sync = (() => {
     if (!s.sync.device) { s.sync.device = 'dv_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); fresh = true; }
     if (fresh) save();
     return s.sync;
+  }
+  // Remember the last synced name, town and custom instructions on this computer only.
+  function noteScalars(src = settings()) {
+    if (!src) return;
+    const sy = ensureSync();
+    sy.scalars = { name: typeof src.name === 'string' ? src.name : '', town: typeof src.town === 'string' ? src.town : '', custom: typeof src.custom === 'string' ? src.custom : '' };
+    save();
   }
   function deviceId() { const sy = ensureSync(); return sy.device || ''; }
   function safeFolder(raw) {
@@ -295,22 +362,39 @@ const Sync = (() => {
       throw e;
     }
   }
+  // The helper now returns the locked text with its hash: {"data":"...","rev":"..."}.
+  // Older helpers return just the text; then there is no revision check.
+  function parseRemote(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text) return { text: '', rev: '' };
+    try {
+      const o = JSON.parse(text);
+      if (isObj(o) && typeof o.data === 'string' && typeof o.rev === 'string') return { text: o.data, rev: o.rev };
+    } catch { }
+    return { text, rev: null };
+  }
+  const conflict = e => /sync changed/i.test(String(e && e.message || e || ''));
   async function syncNow(passphrase, signal) {
     checkPass(passphrase);
     const sy = ensureSync(), folder = safeFolder(sy.folder);
-    const local = collect();
-    let remoteText = '';
-    try { remoteText = String(await helper('sync_read', { folder }, signal) || '').trim(); } catch (e) { throw e; }
-    let merged = local, pulled = false;
-    if (remoteText) {
-      const remote = await decryptDoc(remoteText, passphrase);
-      merged = merge(local, remote);
-      pulled = true;
-      apply(merged);
+    const local = collect(), base = isObj(sy.scalars) ? sy.scalars : null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const remote = parseRemote(await helper('sync_read', { folder }, signal));
+      let merged = local, pulled = false;
+      if (remote.text) {
+        const doc = await decryptDoc(remote.text, passphrase);
+        merged = merge(local, doc, base);
+        pulled = true;
+      }
+      const locked = await encryptDoc(merged, passphrase);
+      const body = { folder, data: locked };
+      if (remote.rev !== null) body.ifRev = remote.rev;
+      try { await helper('sync_write', body, signal); }
+      catch (e) { if (attempt === 0 && conflict(e)) continue; throw e; }
+      if (pulled) apply(merged);
+      else noteScalars(merged.settings || settings());
+      return { ok: true, pulled, merged: pulled, pushed: true, folder, counts: counts(merged) };
     }
-    const locked = await encryptDoc(merged, passphrase);
-    try { await helper('sync_write', { folder, data: locked }, signal); } catch (e) { throw e; }
-    return { ok: true, pulled, merged: pulled, pushed: true, folder, counts: counts(merged) };
   }
   function begin() { ensureSync(); }
 

@@ -16,13 +16,15 @@ const Track = (() => {
     if (!set.track || typeof set.track !== 'object') set.track = {};
     const t = set.track;
     if (!Array.isArray(t.routines)) t.routines = [];
-    for (const k of ['sleep', 'reflect', 'gym', 'meals', 'water']) if (!t[k] || typeof t[k] !== 'object') t[k] = {};
+    for (const k of ['sleep', 'reflect', 'gym', 'meals', 'water', 'ring']) if (!t[k] || typeof t[k] !== 'object') t[k] = {};
     if (!t.goals || typeof t.goals !== 'object') t.goals = {};
     if (!(+t.goals.kcal >= 800)) t.goals.kcal = 2000;
     if (!(+t.goals.water >= 500)) t.goals.water = 2000;
     return t;
   }
   const save = () => { if (typeof saveSet === 'function') saveSet(); else { try { localStorage.setItem('sagi.settings', JSON.stringify(set)); } catch (e) { } } };
+  // Day stamps for tracker maps that hold plain lists or numbers (Sync uses them to pick the newer day).
+  const mark = (kind, day, ts = Date.now()) => { const t = T(); if (!t.updated || typeof t.updated !== 'object') t.updated = {}; const m = t.updated[kind] || (t.updated[kind] = {}); m[day] = Math.max(+m[day] || 0, ts); return ts; };
   const planOf = typeof More !== 'undefined' && More.change ? fn => More.change(fn) : fn => { fn(); save(); };
   function changed() { save(); dash(); if ($id('track') && $id('track').open) render(); }
 
@@ -57,10 +59,10 @@ const Track = (() => {
     if (d <= 0) d += 1440;
     return d / 60;
   }
-  function addWater(ml) { const t = T(), k = dk(); t.water[k] = Math.max(0, Math.round(num(t.water[k], 0) + ml)); changed(); }
+  function addWater(ml) { const t = T(), k = dk(); t.water[k] = Math.max(0, Math.round(num(t.water[k], 0) + ml)); mark('water', k); changed(); }
   function setReflect(field, v) {
     const t = T(), k = dk(), e = t.reflect[k] || {};
-    e[field] = v; e.t = Date.now(); t.reflect[k] = e; save(); dash();
+    e[field] = v; e.t = e.updatedAt = Date.now(); t.reflect[k] = e; mark('reflect', k, e.t); save(); dash();
     if ($id('track') && $id('track').open) { renderScales(); renderReflect(); }
   }
 
@@ -163,9 +165,9 @@ const Track = (() => {
   }
 
   // ---- trackers dialog
-  const TITLES = { routines: 'Routines', sleep: 'Sleep', reflect: 'Reflect', gym: 'Gym', meals: 'Nutrition' };
+  const TITLES = { routines: 'Routines', sleep: 'Sleep', reflect: 'Reflect', gym: 'Gym', meals: 'Nutrition', ring: 'Even R1' };
   let tab = 'routines';
-  function renderScales() { const re = T().reflect[dk()] || {}; scales(); const m = $id('rfMsg'); if (m) m.textContent = ''; void re; }
+  function renderScales() { scales(); const m = $id('rfMsg'); if (m) m.textContent = ''; }
   function listRow(parts) { const li = el('li'); for (const p of parts) li.append(p); return li; }
   function delBtn(label, fn) { const b = el('button', 'del', '×'); b.type = 'button'; b.setAttribute('aria-label', 'Remove ' + label); b.onclick = fn; return b; }
 
@@ -190,7 +192,7 @@ const Track = (() => {
     for (const k of keys) {
       const e = t.sleep[k], li = el('li');
       li.append(el('span', 'grow', hm(num(e.hours, 0))), el('span', 'tag', fmtDay(k) + ' · ' + clockT(e.bed) + ' → ' + clockT(e.wake)),
-        delBtn('sleep of ' + fmtDay(k), () => { const tt = T(); delete tt.sleep[k]; changed(); }));
+        delBtn('sleep of ' + fmtDay(k), () => { const tt = T(); delete tt.sleep[k]; mark('sleep', k); changed(); }));
       u.append(li);
     }
     if (!keys.length) u.append(el('li', 'empty', 'No sleep logged yet.'));
@@ -212,7 +214,7 @@ const Track = (() => {
       const e = t.reflect[k], li = el('li'), txt = (e.mood ? 'Mood ' + e.mood : '') + (e.mood && e.energy ? ' · ' : '') + (e.energy ? 'Energy ' + e.energy : '');
       const g = el('span', 'grow', e.note ? e.note : (txt || 'Saved'));
       const tag = el('span', 'tag', fmtDay(k) + (e.note && txt ? ' · ' + txt : ''));
-      li.append(g, tag, delBtn('journal entry of ' + fmtDay(k), () => { const tt = T(); delete tt.reflect[k]; changed(); }));
+      li.append(g, tag, delBtn('journal entry of ' + fmtDay(k), () => { const tt = T(); delete tt.reflect[k]; mark('reflect', k); changed(); }));
       u.append(li);
     }
     if (!keys.length) u.append(el('li', 'empty', 'No check-ins yet. Pick a mood, add a note, and save.'));
@@ -223,7 +225,7 @@ const Track = (() => {
     setText('gmHint', l.length ? sets + ' set' + (sets === 1 ? '' : 's') + ' logged today.' : 'Log sets, reps and weight. Follow a plan or just start.');
     for (const x of l) {
       const li = el('li');
-      li.append(el('span', 'grow', x.ex), el('span', 'tag', x.sets + ' × ' + x.reps + (x.kg ? ' · ' + x.kg + ' kg' : '')), delBtn(x.ex, () => { const tt = T(), a = tt.gym[k] || []; tt.gym[k] = a.filter(o => o.id !== x.id); changed(); }));
+      li.append(el('span', 'grow', x.ex), el('span', 'tag', x.sets + ' × ' + x.reps + (x.kg ? ' · ' + x.kg + ' kg' : '')), delBtn(x.ex, () => { const tt = T(), a = tt.gym[k] || []; tt.gym[k] = a.filter(o => o.id !== x.id); mark('gym', k); changed(); }));
       u.append(li);
     }
     if (!l.length) u.append(el('li', 'empty', 'No workout logged today.'));
@@ -234,13 +236,13 @@ const Track = (() => {
     setText('mlSum', l.length ? 'Today: ' + kcal.toLocaleString('en-US') + ' kcal of ' + goal.toLocaleString('en-US') : '');
     for (const x of l) {
       const li = el('li');
-      li.append(el('span', 'grow', x.name), el('span', 'tag', (x.type || 'Meal') + ' · ' + num(x.kcal, 0).toLocaleString('en-US') + ' kcal'), delBtn(x.name, () => { const tt = T(), a = tt.meals[k] || []; tt.meals[k] = a.filter(o => o.id !== x.id); changed(); }));
+      li.append(el('span', 'grow', x.name), el('span', 'tag', (x.type || 'Meal') + ' · ' + num(x.kcal, 0).toLocaleString('en-US') + ' kcal'), delBtn(x.name, () => { const tt = T(), a = tt.meals[k] || []; tt.meals[k] = a.filter(o => o.id !== x.id); mark('meals', k); changed(); }));
       u.append(li);
     }
     if (!l.length) u.append(el('li', 'empty', 'No meals logged today. Describe one above.'));
     if ($id('twL')) $id('twL').textContent = 'Water ' + (num(t.water[k], 0) / 1000).toFixed(2).replace(/\.?0+$/, '') + ' of ' + (num(t.goals.water, 2000) / 1000) + ' L';
   }
-  function render() { renderScales(); renderRoutines(); renderSleep(); renderWeek(); renderReflect(); renderGym(); renderMeals(); }
+  function render() { renderScales(); renderRoutines(); renderSleep(); renderWeek(); renderReflect(); renderGym(); renderMeals(); if (typeof Ring !== 'undefined' && Ring.draw) Ring.draw(); }
   function fill() {
     const t = T(), k = dk(), se = t.sleep[k] || {}, re = t.reflect[k] || {};
     if ($id('fdGoal')) $id('fdGoal').value = t.goals.kcal;
@@ -307,14 +309,14 @@ const Track = (() => {
       e.preventDefault(); const bed = $id('slBed').value, wake = $id('slWake').value;
       if (!bed || !wake) return toast('Add both bed and wake times.');
       if (bed === wake) return toast('Bed and wake time must be different.');
-      const h = calcSleep(bed, wake); T().sleep[dk()] = { bed: bed, wake: wake, hours: h };
+      const h = calcSleep(bed, wake), now = mark('sleep', dk()); T().sleep[dk()] = { bed: bed, wake: wake, hours: h, updatedAt: now };
       changed(); setText('slHint', 'Saved: ' + hm(h) + ' of sleep last night.');
     };
     // reflect
     const rs = $id('rfSave'); if (rs) rs.onclick = () => {
       const t = T(), k = dk(), e = t.reflect[k] || {};
       if (!e.mood && !e.energy) return toast('Pick a mood or energy level first.');
-      e.note = $id('rfNote').value.trim(); e.t = Date.now(); t.reflect[k] = e; save(); dash(); renderScales(); renderReflect();
+      e.note = $id('rfNote').value.trim(); e.t = e.updatedAt = Date.now(); t.reflect[k] = e; mark('reflect', k, e.t); save(); dash(); renderScales(); renderReflect();
       setText('rfMsg', 'Saved for today.');
     };
     // gym form
@@ -322,14 +324,14 @@ const Track = (() => {
       e.preventDefault(); const ex = $id('gmEx').value.trim(), sets = Math.round(+$id('gmSets').value), reps = Math.round(+$id('gmReps').value), kg = num($id('gmKg').value, 0);
       if (!ex) return toast('Add the name of the exercise.');
       if (!(sets >= 1) || !(reps >= 1)) return toast('Add sets and reps, like 3 and 8.');
-      const t = T(); (t.gym[dk()] = t.gym[dk()] || []).push({ id: uid(), ex: ex.slice(0, 60), sets: sets, reps: reps, kg: kg });
+      const k = dk(), t = T(); (t.gym[k] = t.gym[k] || []).push({ id: uid(), ex: ex.slice(0, 60), sets: sets, reps: reps, kg: kg }); mark('gym', k);
       $id('gmEx').value = ''; $id('gmKg').value = ''; changed();
     };
     // meals form and goals
     const mf = $id('mlForm'); if (mf) mf.onsubmit = e => {
       e.preventDefault(); const name = $id('mlName').value.trim(); if (!name) return toast('Add the meal name.');
       const kcal = Math.max(0, Math.round(num($id('mlKcal').value, 0))), t = T();
-      (t.meals[dk()] = t.meals[dk()] || []).push({ id: uid(), name: name.slice(0, 80), kcal: kcal, type: $id('mlType').value });
+      const d = dk(); (t.meals[d] = t.meals[d] || []).push({ id: uid(), name: name.slice(0, 80), kcal: kcal, type: $id('mlType').value }); mark('meals', d);
       $id('mlName').value = ''; $id('mlKcal').value = ''; changed();
     };
     const fg = $id('fdGoal'); if (fg) fg.onchange = () => { const t = T(); t.goals.kcal = Math.min(8000, Math.max(800, Math.round(num(fg.value, 2000)))); fg.value = t.goals.kcal; changed(); };
@@ -343,7 +345,6 @@ const Track = (() => {
     });
     const w = $id('welcome');
     if (w) new MutationObserver(() => dash()).observe(w, { attributes: true, attributeFilter: ['hidden'] });
-    const tt = $id('closeTrack'); void tt;
     dash();
     setInterval(() => { const d = $id('track'); if (!d || !d.open) dash(); }, 60000);
   }

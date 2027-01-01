@@ -97,8 +97,17 @@ const Act = (() => {
       }
     },
     get_weather: {
-      about: 'Get the weather now and for the next 7 days.', args: { place: str('Town or city. If it is not known, ask the owner.') }, must: ['place'],
-      async plan(a, x) { const p = need(a.place, 'place'); return { ask: 'Check the weather online?', rows: [['Place', p]], yes: 'Yes, check', web: true, doing: 'Checking the weather for ' + p + '...', done: '', run: async (_, sig) => { const r = await More.weather(p, sig).catch(e => { throw e.name === 'AbortError' ? e : e instanceof TypeError ? e : Error('The weather for "' + p + '" was not found.'); }); x.m.src = r.src; x.m.q = 'weather in ' + p; return r.text; } }; }
+      about: 'Get the weather now and for the next 7 days. Leave place empty to use the owner\'s saved town or to find it by location.', args: { place: str('Town or city. Leave empty when the owner did not name one.') },
+      async plan(a, x) {
+        const asked = String(a.place || '').trim(), p = asked || (typeof set !== 'undefined' && set.town) || 'your location';
+        return { ask: 'Check the weather online?', rows: [['Place', p]], yes: 'Yes, check', web: true, doing: 'Checking the weather for ' + p + '...', done: '', run: async (_, sig) => {
+          const r = await More.weather(asked, sig).catch(e => {
+            if (e.name === 'AbortError' || e instanceof TypeError) throw e;
+            throw Error(asked ? 'The weather for "' + asked + '" was not found.' : 'I could not find your town. Say "I live in Dallas, Texas", or ask "What is the weather in Dallas?"');
+          });
+          x.m.src = r.src; x.m.q = 'weather in ' + (r.place || p); return r.text;
+        } };
+      }
     },
     find_files: {
       about: 'Find files and folders on this computer by words in their name, newest first. Leave words empty and give a folder to see what is in that folder.',
@@ -352,14 +361,21 @@ const Act = (() => {
       m.wait = 'One moment...'; x.paint();
       x.m = m; const p = await t.plan(args || {}, x), choice = p.account && p.account[0].length > 1 && !p.account[1];
       let v = { account: p.account && (p.account[1] || p.account[0][0]).email };
-      // A daily job or the phone: reading is fine, because the owner asked for it. The phone can ask for a Yes there; sending and
-      // deleting show the card on the computer. A daily job has nobody to ask.
+      // A daily job or the phone: reading is fine, because the owner asked for it. Simple actions the phone can confirm itself.
+      // Sending, deleting, moving, writing, typing and an account choice show the card on the computer. A daily job has nobody to ask.
       const named = name === 'open_website' && String(args?.url || '').toLowerCase().split(/[^a-z0-9]+/).some(w => w.length > 3 && !/^(https?|www|html)$/.test(w) && x.text.toLowerCase().includes(w));
-      // One safety rule for every part of Sagi: quiet, ask on screen, ask the phone, or stop.
-      const mode = Core.safety.toolMode(p, { auto: !!x.auto, remote: !!x.ask, web: !!set.web, askMode: set.ask, choice, named });
-      if (x.auto && mode === 'auto-ask') {
-        m.wait = 'Waiting for your Yes...'; x.paint(); const v2 = choice ? await x.here(p, m) : await x.ask(p); if (!v2) { entry.line = 'Not done: ' + p.ask.replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no, or did not answer in time. Do not try this again. Say so in one short sentence.'; } v = { ...v, ...v2 };
-      } else if (x.auto && mode === 'blocked') { entry.no = true; entry.line = 'This needs your Yes on the computer: ' + p.ask.replace(/\?$/, ''); return entry.r = 'Not done. This needs the owner\'s Yes at the computer, and this request came while nobody was there. Say that in one short sentence and go on with the rest.'; }
+      // One safety rule for every part of Sagi: quiet, ask on screen, ask the phone, ask at the computer, or stop.
+      const risk = typeof Core.safety.riskOf === 'function' ? Core.safety.riskOf(name, p) : '';
+      const mode = Core.safety.toolMode(p, { auto: !!x.auto, remote: !!x.ask, web: !!set.web, askMode: set.ask, choice, named, risk });
+      const notDone = () => { entry.line = 'Not done: ' + String(p.ask || 'that action').replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no, or did not answer in time. Do not try this again. Say so in one short sentence.'; };
+      const atComputer = () => { entry.no = true; entry.line = 'This needs your Yes on the computer: ' + String(p.ask || 'that action').replace(/\?$/, ''); return entry.r = 'Not done. This needs the owner\'s Yes at the computer, and this request came while nobody was there. Say that in one short sentence and go on with the rest.'; };
+      if (x.auto && (mode === 'here' || (mode === 'auto-ask' && choice))) {
+        if (typeof x.here !== 'function') return atComputer();
+        m.wait = 'Waiting for your Yes on the computer...'; x.paint(); const v2 = await x.here(p, m); if (!v2) return notDone(); v = { ...v, ...v2 };
+      } else if (x.auto && mode === 'auto-ask') {
+        if (typeof x.ask !== 'function') return atComputer();
+        m.wait = 'Waiting for your Yes...'; x.paint(); const v2 = await x.ask(p); if (!v2) return notDone(); v = { ...v, ...v2 };
+      } else if (x.auto && mode === 'blocked') { return atComputer(); }
       if (mode === 'card' && !x.auto) { if (conv) hush(); v = await card(p, m, x.paint, x.signal); }
       if (!v) { entry.line = 'You said no: ' + p.ask.replace(/\?$/, ''); entry.no = true; return entry.r = 'The owner said no. Do not try this again. Ask what they would like instead.'; }
       m.wait = p.doing; x.paint(); entry.r = await p.run(v, x.signal);

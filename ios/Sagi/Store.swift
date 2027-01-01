@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import UserNotifications
 
 struct Message: Codable, Identifiable, Equatable { var id = UUID(); var r: String; var c: String; var did: String = ""
@@ -7,19 +8,104 @@ struct Message: Codable, Identifiable, Equatable { var id = UUID(); var r: Strin
   init(from d: Decoder) throws { let k = try d.container(keyedBy: CodingKeys.self); r = try k.decode(String.self, forKey: .r); c = try k.decodeIfPresent(String.self, forKey: .c) ?? ""; did = try k.decodeIfPresent(String.self, forKey: .did) ?? "" } }
 struct Chat: Codable, Identifiable, Equatable { var id: String; var title: String; var t: Double; var m: [Message] }
 struct Todo: Codable, Identifiable, Equatable { var id: String; var text: String; var due: Double = 0; var done = false; var date: Date? { due > 0 ? Date(timeIntervalSince1970: due / 1000) : nil } }
-struct Settings: Codable { var name = "", town = "", notes: [String] = [], speak = false, language = "en-IN", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0, dropped: [String: Double]? = nil, hey: Bool? = nil, look: String? = nil, also: String? = nil }
+struct Settings: Codable {
+  var name = "", town = "", notes: [String] = [], speak = false, language = "en-IN", voice = "", pcAddress = "", pcKey = "", usePc = false, synced: [String] = [], lastSync = 0.0, dropped: [String: Double]? = nil, hey: Bool? = nil, look: String? = nil, also: String? = nil
+  init() {}
+  enum CodingKeys: String, CodingKey { case name, town, notes, speak, language, voice, pcAddress, usePc, synced, lastSync, dropped, hey, look, also, pcKey }
+  init(from d: Decoder) throws {
+    let k = try d.container(keyedBy: CodingKeys.self)
+    name = try k.decodeIfPresent(String.self, forKey: .name) ?? ""
+    town = try k.decodeIfPresent(String.self, forKey: .town) ?? ""
+    notes = try k.decodeIfPresent([String].self, forKey: .notes) ?? []
+    speak = try k.decodeIfPresent(Bool.self, forKey: .speak) ?? false
+    language = try k.decodeIfPresent(String.self, forKey: .language) ?? "en-IN"
+    voice = try k.decodeIfPresent(String.self, forKey: .voice) ?? ""
+    pcAddress = try k.decodeIfPresent(String.self, forKey: .pcAddress) ?? ""
+    pcKey = try k.decodeIfPresent(String.self, forKey: .pcKey) ?? ""
+    usePc = try k.decodeIfPresent(Bool.self, forKey: .usePc) ?? false
+    synced = try k.decodeIfPresent([String].self, forKey: .synced) ?? []
+    lastSync = try k.decodeIfPresent(Double.self, forKey: .lastSync) ?? 0
+    dropped = try k.decodeIfPresent([String: Double].self, forKey: .dropped)
+    hey = try k.decodeIfPresent(Bool.self, forKey: .hey)
+    look = try k.decodeIfPresent(String.self, forKey: .look)
+    also = try k.decodeIfPresent(String.self, forKey: .also)
+  }
+  /// The computer pairing key is never written into settings.json. It is kept in the iOS Keychain.
+  func encode(to e: Encoder) throws {
+    var k = e.container(keyedBy: CodingKeys.self)
+    try k.encode(name, forKey: .name)
+    try k.encode(town, forKey: .town)
+    try k.encode(notes, forKey: .notes)
+    try k.encode(speak, forKey: .speak)
+    try k.encode(language, forKey: .language)
+    try k.encode(voice, forKey: .voice)
+    try k.encode(pcAddress, forKey: .pcAddress)
+    try k.encode(usePc, forKey: .usePc)
+    try k.encode(synced, forKey: .synced)
+    try k.encode(lastSync, forKey: .lastSync)
+    try k.encodeIfPresent(dropped, forKey: .dropped)
+    try k.encodeIfPresent(hey, forKey: .hey)
+    try k.encodeIfPresent(look, forKey: .look)
+    try k.encodeIfPresent(also, forKey: .also)
+  }
+}
+
+/// The computer pairing key lives in the iOS Keychain, never in the plain settings file.
+enum PCKeychain {
+  private static let service = "com.bhanuvejendla.sagi.pcKey", account = "pcKey"
+  private static var base: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account] }
+  static func read() -> String {
+    var q = base; q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, let s = String(data: d, encoding: .utf8) else { return "" }
+    return s
+  }
+  @discardableResult static func write(_ value: String) -> Bool {
+    if value.isEmpty { let s = SecItemDelete(base as CFDictionary); return s == errSecSuccess || s == errSecItemNotFound }
+    let data = Data(value.utf8)
+    // Update in place first, so a failed save keeps the old key. Add only when there is no item yet.
+    let status = SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+    if status == errSecItemNotFound {
+      var add = base; add[kSecValueData as String] = data; add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+    return status == errSecSuccess
+  }
+}
 
 func newId() -> String { String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 1000...45000), radix: 36) }
 func nice(_ d: Date) -> String { let c = Calendar.current, t = d.formatted(date: .omitted, time: .shortened); if c.isDateInToday(d) { return "today at " + t }; if c.isDateInTomorrow(d) { return "tomorrow at " + t }; return d.formatted(.dateTime.weekday(.wide).month().day()) + " at " + t }
 
 /// Everything the owner has on this phone: chats, to-do list, notes and settings. Kept in one folder, only on the phone.
 @MainActor final class Store: ObservableObject {
-  @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings()
+  @Published var chats: [Chat] = []; @Published var todos: [Todo] = []; @Published var settings = Settings(); @Published var lastError = ""
   nonisolated static let folder: URL = { let f = URL.applicationSupportDirectory.appending(path: "Sagi"); try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }()
-  init() { chats = load("chats") ?? []; todos = load("todos") ?? []; settings = load("settings") ?? Settings(); if settings.also == nil { settings.also = "te-IN"; if settings.language == "en-US" || settings.language == "te-IN" { settings.language = "en-IN" } } }
+  init() {
+    chats = load("chats") ?? []; todos = load("todos") ?? []
+    var loaded = load("settings") ?? Settings()
+    if loaded.also == nil { loaded.also = "te-IN"; if loaded.language == "en-US" || loaded.language == "te-IN" { loaded.language = "en-IN" } }
+    // Move the old plain-text pairing key into the Keychain and remove it from settings.json.
+    let oldKey = loaded.pcKey, kept = PCKeychain.read()
+    var keySaved = true
+    if !kept.isEmpty { loaded.pcKey = kept }
+    else if !oldKey.isEmpty { keySaved = PCKeychain.write(oldKey); if !keySaved { lastError = "Sagi could not save the computer key in the iPhone Keychain." } }
+    settings = loaded
+    if keySaved, let d = try? JSONEncoder().encode(settings) { try? d.write(to: Self.folder.appending(path: "settings.json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+  }
   private func load<T: Decodable>(_ n: String) -> T? { guard let d = try? Data(contentsOf: Self.folder.appending(path: n + ".json")) else { return nil }; return try? JSONDecoder().decode(T.self, from: d) }
-  private func write<T: Encodable>(_ v: T, _ n: String) { if let d = try? JSONEncoder().encode(v) { try? d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } }
-  func save() { write(chats, "chats"); write(todos, "todos"); write(settings, "settings") }
+  @discardableResult private func write<T: Encodable>(_ v: T, _ n: String) -> Bool {
+    do { let d = try JSONEncoder().encode(v); try d.write(to: Self.folder.appending(path: n + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); return true }
+    catch { lastError = "Sagi could not save your data. Check free space and try again."; return false }
+  }
+  @discardableResult func save() -> Bool {
+    let a = write(chats, "chats"), b = write(todos, "todos")
+    let k = PCKeychain.read() == settings.pcKey ? true : PCKeychain.write(settings.pcKey)
+    // If the key could not be kept, do not save settings without it: the old file stays and the error is shown.
+    let c = k ? write(settings, "settings") : false
+    if !k { lastError = "Sagi could not save the computer key in the iPhone Keychain." }
+    if a && b && k && c { lastError = ""; return true }
+    return false
+  }
   func put(_ c: Chat) { if let d = settings.dropped?[c.id] { if c.t <= d { return }; settings.dropped?[c.id] = nil }; if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i] = c } else { chats.append(c) }; chats.sort { $0.t > $1.t }; write(chats, "chats") }
   /// A deleted chat is remembered by its number, so that the computer deletes it too and does not send it back.
   func remove(_ id: String) { chats.removeAll { $0.id == id }; var d = settings.dropped ?? [:]; d[id] = Date().timeIntervalSince1970 * 1000; if d.count > 300, let o = d.min(by: { $0.value < $1.value }) { d[o.key] = nil }; settings.dropped = d; save() }

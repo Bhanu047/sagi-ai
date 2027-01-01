@@ -152,14 +152,81 @@ const Connectors = (() => {
     return found.find(x => x.id === id) || found.find(x => x.result !== undefined || x.error !== undefined) || found[found.length - 1] || null;
   }
   const reqHeaders = c => ({ 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', ...(c.headers || {}) });
+  // Browser fallback for a remote server: time limit, final host must match the connector, and a 1 MB answer cap.
+  async function browserRpc(c, headers, msg, opts) {
+    const want = (() => { try { return new URL(c.url).origin; } catch { return ''; } })();
+    let ctl = null, timer = null, timedOut = false;
+    const onAbort = () => { try { if (ctl) ctl.abort(); } catch { } };
+    if (typeof AbortController === 'function') {
+      ctl = new AbortController();
+      if (opts.signal) { if (opts.signal.aborted) ctl.abort(); else if (typeof opts.signal.addEventListener === 'function') opts.signal.addEventListener('abort', onAbort, { once: true }); }
+      if (typeof setTimeout === 'function') timer = setTimeout(() => { timedOut = true; try { ctl.abort(); } catch { } }, 30000);
+    }
+    try {
+      let res;
+      try { res = await fetch(c.url, { method: 'POST', headers, body: JSON.stringify(msg), signal: ctl ? ctl.signal : opts.signal, redirect: 'follow' }); }
+      catch (e) {
+        if (e && e.name === 'AbortError' && (opts.signal && opts.signal.aborted || !timedOut)) throw e;
+        throw Error(timedOut ? 'The connector did not answer in time.' : 'Sagi could not reach this connector. Check the address and your internet connection.');
+      }
+      if (res && res.url && want) {
+        let got = '';
+        try { got = new URL(res.url).origin; } catch { }
+        if (got !== want) throw Error('The connector redirected to another address. Check the connector URL.');
+      }
+      const MAX = 1024 * 1024;
+      const len = Number(res && res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : 0) || 0;
+      if (len > MAX) throw Error('The connector sent an answer that is too large.');
+      let text = '';
+      if (res && res.body && typeof res.body.getReader === 'function' && typeof TextDecoder !== 'undefined') {
+        const reader = res.body.getReader(), dec = new TextDecoder(); let size = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value ? value.byteLength : 0;
+          if (size > MAX) { try { await reader.cancel(); } catch { } throw Error('The connector sent an answer that is too large.'); }
+          text += dec.decode(value, { stream: true });
+        }
+        text += dec.decode();
+      } else text = res ? String(await res.text()) : '';
+      if (text.length > MAX) throw Error('The connector sent an answer that is too large.');
+      return { status: res.status, ok: res.ok, url: res.url || c.url, headers: res.headers, text: async () => text };
+    } finally {
+      if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+      if (ctl && opts.signal && typeof opts.signal.removeEventListener === 'function') opts.signal.removeEventListener('abort', onAbort);
+    }
+  }
   async function httpRpc(c, method, params, opts = {}) {
     const id = ++rpcId;
     const msg = opts.notify ? { jsonrpc: '2.0', method } : (params === undefined ? { jsonrpc: '2.0', id, method } : { jsonrpc: '2.0', id, method, params });
     const headers = reqHeaders(c);
     if (opts.sessionId) headers['Mcp-Session-Id'] = opts.sessionId;
-    let r;
-    try { r = await fetch(c.url, { method: 'POST', headers, body: JSON.stringify(msg), signal: opts.signal }); }
-    catch (e) { if (e?.name === 'AbortError') throw e; throw Error('Sagi could not reach this connector. Check the address and your internet connection.'); }
+    let r, viaHelper = false;
+    const helperOff = e => /helper is not running|not installed yet|does not know how to do that|unknown op|not supported|not found|404/i.test(String(e && e.message || e || ''));
+    try {
+      if (typeof Act !== 'undefined' && Act.kit && typeof Act.kit.call === 'function') {
+        try {
+          const res = await Act.kit.call('mcp_http', { url: c.url, headers, body: JSON.stringify(msg) }, opts.signal);
+          const j = res && typeof res.json === 'function' ? await res.json() : res;
+          const status = Number(j && j.status) || 0;
+          r = {
+            status, ok: status >= 200 && status < 300,
+            headers: { get: n => { n = String(n).toLowerCase(); if (n === 'mcp-session-id') return (j && (j.sessionId || j.headers && j.headers['mcp-session-id'])) || null; if (n === 'content-type') return (j && j.type) || ''; return null; } },
+            text: async () => String((j && (j.text ?? j.body)) ?? '')
+          };
+          viaHelper = true;
+        } catch (e) {
+          if (e?.name === 'AbortError') throw e;
+          if (!helperOff(e)) throw Error('Sagi could not reach this connector. Check the address and your internet connection.');
+        }
+      }
+      if (!r) r = await browserRpc(c, headers, msg, opts);
+    }
+    catch (e) {
+      if (e?.name === 'AbortError') throw e;
+      if (/^(?:The connector (?:redirected|did not answer|sent an answer))/.test(String(e && e.message || ''))) throw e;
+      throw Error('Sagi could not reach this connector. Check the address and your internet connection.');
+    }
     const sid = r.headers?.get?.('mcp-session-id') || '';
     if (r.status === 401 || r.status === 403) { const e = Error('This connector needs permission or a token. Add a header if your server needs one.'); e.status = r.status; throw e; }
     if (opts.notify) {
@@ -180,6 +247,8 @@ const Connectors = (() => {
     if (data?.error) throw Error(String(data.error?.message || data.error || 'The connector reported an error.'));
     return { result: data?.result, sessionId: sid };
   }
+  // A server that sends no session id on a new connection must not keep the old one.
+  function setSession(id, sid) { if (sid) sessions.set(id, sid); else sessions.delete(id); }
   async function openSession(c) {
     const init = await httpRpc(c, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'Sagi', version: '1.0.0' } });
     const sid = init.sessionId || '';
@@ -199,13 +268,13 @@ const Connectors = (() => {
   }
   async function callHttpTool(c, tool, args, signal) {
     let sid = sessions.get(c.id), fresh = false;
-    if (sid === undefined) { sid = await openSession(c); sessions.set(c.id, sid); fresh = true; }
+    if (sid === undefined) { sid = await openSession(c); setSession(c.id, sid); fresh = true; }
     try {
       const r = await httpRpc(c, 'tools/call', { name: tool, arguments: args || {} }, { sessionId: sid, signal });
       return r.result || {};
     } catch (e) {
       if (e?.name === 'AbortError' || fresh || (e?.status !== 400 && e?.status !== 404)) throw e;
-      const s2 = await openSession(c); sessions.set(c.id, s2);
+      const s2 = await openSession(c); setSession(c.id, s2);
       const r = await httpRpc(c, 'tools/call', { name: tool, arguments: args || {} }, { sessionId: s2, signal });
       return r.result || {};
     }
@@ -241,7 +310,7 @@ const Connectors = (() => {
       return Array.isArray(j?.tools) ? j.tools : [];
     }
     const opened = await openHttp(c);
-    if (opened.sessionId) sessions.set(c.id, opened.sessionId);
+    setSession(c.id, opened.sessionId);
     return opened.tools;
   }
 

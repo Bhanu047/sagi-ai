@@ -7,7 +7,7 @@ import Foundation
 
   static let tools: [[String: Any]] = [
     tool("web_search", "Look up news, people, places and facts online. Use it for anything recent or that you are not sure of.", ["words": "Short search words", "kind": "news or facts"], ["words", "kind"]),
-    tool("get_weather", "The weather now and for the next days.", ["place": "Town, with state or country"], ["place"]),
+    tool("get_weather", "The weather now and for the next days.", ["place": "Town, with state or country. Leave out to use the owner's town or to find it."], []),
     tool("add_reminder", "Put something on the owner's to-do list, with a reminder when a time is given.", ["text": "What to do", "when": "Like: tomorrow at 5 pm. Leave this out when the owner gave no time. Never make up a time"], ["text"]),
     tool("show_list", "Read the owner's to-do list and reminders.", [:], []),
     tool("finish_task", "Check off something on the to-do list.", ["text": "Words from the task"], ["text"]),
@@ -70,7 +70,7 @@ import Foundation
     let t = text.trimmingCharacters(in: CharacterSet(charactersIn: " ?.!\n")), o: String.CompareOptions = [.regularExpression, .caseInsensitive]; if t.count > 110 || t.contains("\n") { return nil }
     if t.range(of: #"\b(weather|forecast|umbrella|raining|snowing)\b|\b(?:will|is|does|did|going to|chance of) .{0,20}\b(?:rain|snow)\b|\bhow (?:hot|cold|warm) (?:is it|will it|is the weather)\b"#, options: o) != nil {
       var place = store.settings.town; if let m = t.range(of: #"\b(?:in|for|at) (?!the\b|my\b|a\b|an\b|this\b|next\b|today\b|tomorrow\b|tonight\b|\d)[^\d?!]{2,50}$"#, options: o) { place = String(t[m]).replacingOccurrences(of: #"^\w+ |\s+(?:today|tomorrow|tonight|now|right now|this week|this weekend|next week|on \w+day)$"#, with: "", options: o) }
-      return place.isEmpty ? nil : Call(name: "get_weather", args: ["place": place]) }
+      return Call(name: "get_weather", args: ["place": place]) }
     if t.range(of: #"\b(news|headlines)\b"#, options: o) != nil {
       let w = t.replacingOccurrences(of: #"\b(?:what(?:'s| is| are)?|whats|tell me|give me|show me|read me|can you|please|sagi|hey|the|any|some|latest|today'?s?|headlines|news|about|from|on|for|in|happening|me|of)\b|[?,.!]"#, with: " ", options: o).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces); return Call(name: "web_search", args: ["words": w.isEmpty ? "top news" : w + " news", "kind": "news"]) }
     return nil }
@@ -86,7 +86,7 @@ import Foundation
     func a(_ k: String) -> String { (c.args[k] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
     switch c.name {
     case "web_search": let w = a("words"); if w.isEmpty { return ("Missing: words.", "") }; do { return (Self.outside + (try await Web.search(w, news: a("kind") != "facts")), "Looked online: " + w) } catch { return ("It did not work: no internet, or nothing was found. Tell the owner. Do not guess.", "Could not look online") }
-    case "get_weather": let p = a("place").isEmpty ? store.settings.town : a("place"); if p.isEmpty { return ("Ask the owner for the town.", "") }; do { return (try await Web.weather(p), "Checked the weather for " + p) } catch { return ("The weather could not be loaded. Tell the owner.", "Could not check the weather") }
+    case "get_weather": var p = a("place").isEmpty ? store.settings.town : a("place"); if p.isEmpty, let t = await Web.town() { p = t; store.settings.town = t; store.save() }; if p.isEmpty { return ("Ask the owner for the town.", "") }; do { return (try await Web.weather(p), "Checked the weather for " + p) } catch { return ("The weather could not be loaded. Tell the owner.", "Could not check the weather") }
     case "add_reminder": let t = a("text"); if t.isEmpty { return ("Missing: text.", "") }; let w = a("when"), d = w.isEmpty ? nil : When.find(w)?.date; if !w.isEmpty, d == nil { return ("The time is not clear. Ask the owner.", "") }; if let d, d <= Date() { return ("That time has passed. Ask for a new time.", "") }
       store.add(When.tidy(t), d); return ("Saved" + (d.map { ", the reminder comes " + nice($0) } ?? " on the list, without a time") + ".", d.map { "Reminder " + nice($0) } ?? "Added to your list")
     case "show_list": return (store.listText, "Looked at your list")
@@ -137,6 +137,13 @@ enum Web {
   static func headlines(_ w: String) async throws -> String { let general = w.lowercased().replacingOccurrences(of: #"\b(latest|news|today|todays|top|headlines|breaking|the|now|current)\b|'s"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces).isEmpty
     let d = general ? try await get("https://news.google.com/rss", ["hl": "en-US", "gl": "US", "ceid": "US:en"]) : try await get("https://news.google.com/rss/search", ["q": w, "hl": "en-US", "gl": "US", "ceid": "US:en"]), p = XMLParser(data: d), f = Feed(); p.delegate = f; p.parse(); return f.items.prefix(8).map { "- " + $0.0 + " (" + $0.2.prefix(16) + ")" }.joined(separator: "\n") }
   static func facts(_ w: String) async throws -> String { let d = try await get("https://en.wikipedia.org/w/api.php", ["action": "query", "format": "json", "generator": "search", "gsrsearch": w, "gsrlimit": "3", "prop": "extracts", "exintro": "1", "explaintext": "1", "exchars": "900"]); let o = try JSONSerialization.jsonObject(with: d) as? [String: Any], p = (o?["query"] as? [String: Any])?["pages"] as? [String: [String: Any]] ?? [:]; return p.values.sorted { ($0["index"] as? Int ?? 9) < ($1["index"] as? Int ?? 9) }.map { (($0["title"] as? String) ?? "") + ": " + (($0["extract"] as? String) ?? "") }.joined(separator: "\n\n") }
+  static func town() async -> String? {
+    guard let u = URL(string: "https://get.geojs.io/v1/ip/geo.json") else { return nil }; var r = URLRequest(url: u); r.timeoutInterval = 10; r.setValue("SagiAI/1.0 (https://github.com/Bhanu047/sagi-ai)", forHTTPHeaderField: "User-Agent")
+    guard let (d, h) = try? await URLSession.shared.data(for: r), (h as? HTTPURLResponse)?.statusCode == 200, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+    let parts = [o["city"] as? String, o["region"] as? String].compactMap { $0 }.filter { !$0.isEmpty }
+    if !parts.isEmpty { return parts.joined(separator: ", ") }
+    return (o["country"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+  }
   static func weather(_ place: String) async throws -> String {
     struct G: Decodable { struct P: Decodable { var name: String, admin1: String?, country: String?, country_code: String?, latitude: Double, longitude: Double }; var results: [P]? }
     func look(_ n: String) async throws -> G.P? { try JSONDecoder().decode(G.self, from: try await get("https://geocoding-api.open-meteo.com/v1/search", ["name": n, "count": "5"])).results?.first }

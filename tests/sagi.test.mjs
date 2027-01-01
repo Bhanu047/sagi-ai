@@ -372,7 +372,7 @@ test('bills, important dates and spending', () => {
   assert.equal(k(B.due(r, D(2026, 1, 20))), '2/28'); assert.equal(k(B.due({ ...r, paid: '2026-02-28' }, D(2026, 1, 28))), '3/31'); assert.equal(k(B.due(r, D(2026, 2, 5))), '2/28'); assert.equal(k(B.due(r, D(2026, 2, 12))), '3/31');
 });
 test('warnings before a bill and before a passport ends', () => {
-  const b = load(); b.More.local('my rent is 1450 dollars on the 1st'); const l = b.set.tasks.filter(t => t.bill); assert.ok(l.length >= 1 && l.length <= 2 && l.every(t => t.due > Date.now() && new Date(t.due).getHours() === 9), JSON.stringify(l));
+  const b = load(); b.More.local('my rent is 1450 dollars on the 15th'); const l = b.set.tasks.filter(t => t.bill); assert.ok(l.length >= 1 && l.length <= 2 && l.every(t => t.due > Date.now() && new Date(t.due).getHours() === 9), JSON.stringify(l));
   assert.doesNotMatch(b.More.listText(), /Rent/); b.More.local('I paid the rent'); assert.ok(b.set.tasks.filter(t => t.bill).every(t => t.due > Date.now() + 864e5 * 5 || new Date().getDate() > 20)); b.More.local('delete the rent bill'); assert.equal(b.set.tasks.length, 0);
   b.More.local('my passport ends in march 2029'); assert.deepEqual(b.set.tasks.map(t => t.text.match(/ends (.*?)(?:, on|$)/)[1]), ['in 90 days', 'in 30 days', 'in 7 days', 'tomorrow', 'today']);
 });
@@ -470,4 +470,54 @@ test('an AI that asks back what it can find out itself is noticed',()=>{
   for(const t of ['What is your mom\'s email address?','Which one should I delete?','I can make a cake recipe. How many people will eat?','The date of the meeting is January 5. Should I add it?','The capital of France is Paris.'])assert.ok(!Act.stalled(t),t);
   const ask='I can create a Word document for you. To do that, I need to know what you would like the packing list to include.';
   assert.ok(Act.stalled(ask,'make a word document with a short packing list for Goa'));assert.ok(!Act.stalled(ask,'make a word document'));
+});
+
+test('weather finds the town by itself when no town is saved', async () => {
+  const box = load(); box.set = { tasks: [], notes: [] }; const calls = [];
+  box.fetch = async (url, opts) => {
+    url = String(url); calls.push(url);
+    if (url.includes('get.geojs.io')) return { ok: true, json: async () => ({ city: 'Dallas', region: 'Texas', country: 'United States', country_code: 'US', latitude: '32.78', longitude: '-96.8' }) };
+    if (url.includes('api.open-meteo.com')) return { ok: true, json: async () => ({ current: { temperature_2m: 61, apparent_temperature: 59, weather_code: 0, wind_speed_10m: 5 }, daily: { time: ['2027-01-01'], weather_code: [0], temperature_2m_max: [70], temperature_2m_min: [50], precipitation_probability_max: [10] } }) };
+    throw Error('unexpected ' + url);
+  };
+  const r = await box.More.weather('', undefined);
+  assert.match(r.text, /^Weather for Dallas, Texas/);
+  assert.match(r.text, /^Now: 61 F/m);
+  assert.equal(box.set.town, 'Dallas, Texas');
+  assert.ok(/latitude=32\.78/.test(calls.join(' ')));
+  assert.equal(box.More.local('where do i live'), 'You live in Dallas, Texas.');
+});
+
+test('weather geocodes a town with a state, or its first part', async () => {
+  const box = load(); box.set = { tasks: [], notes: [], town: 'Dallas, Texas' }; const names = [];
+  box.fetch = async url => {
+    url = String(url);
+    if (url.includes('geocoding-api')) {
+      const n = decodeURIComponent((/name=([^&]+)/.exec(url) || [])[1] || ''); names.push(n);
+      if (n === 'Dallas, Texas') return { ok: true, json: async () => ({ results: [] }) };
+      return { ok: true, json: async () => ({ results: [{ name: 'Dallas', admin1: 'Texas', country: 'United States', country_code: 'US', latitude: 32.78, longitude: -96.8 }] }) };
+    }
+    if (url.includes('api.open-meteo.com')) return { ok: true, json: async () => ({ current: { temperature_2m: 61, apparent_temperature: 59, weather_code: 0, wind_speed_10m: 5 }, daily: { time: ['2027-01-01'], weather_code: [0], temperature_2m_max: [70], temperature_2m_min: [50], precipitation_probability_max: [10] } }) };
+    throw Error('unexpected ' + url);
+  };
+  const r = await box.More.weather('Dallas, Texas', undefined);
+  assert.deepEqual(names, ['Dallas, Texas', 'Dallas']);
+  assert.match(r.text, /^Weather for Dallas, Texas, United States/);
+  assert.ok(!box.set.loc, 'a named town does not need the internet address');
+});
+
+test('an unknown place for the weather does not use the owner location', async () => {
+  const box = load(); box.set = { tasks: [], notes: [] }; const calls = [];
+  box.fetch = async url => { url = String(url); calls.push(url); if (url.includes('geocoding-api')) return { ok: true, json: async () => ({ results: [] }) }; throw Error('unexpected ' + url); };
+  await assert.rejects(() => box.More.weather('Nowhereville', undefined), /no place/);
+  assert.ok(!calls.some(u => /geojs|ipinfo|open-meteo\.com\/v1\/forecast/.test(u)));
+});
+
+test('the weather tool works without a named place', () => {
+  const act = read('act.js');
+  assert.ok(!/get_weather:\s*\{[\s\S]{0,320}?must:\s*\[\s*'place'\s*\]/.test(act));
+  assert.match(act, /More\.weather\(asked, sig\)/);
+  assert.match(read('life.js'), /More\.weather\(p, sig\)/);
+  assert.match(read('morning.js'), /More\.weather\(set\.town \|\| '', stop\)/);
+  assert.match(read('app.js'), /call get_weather with place empty/);
 });

@@ -144,6 +144,58 @@ test('run supports skill actions and keeps errors', async () => {
   assert.match(none.error, /skill/i);
 });
 
+test('a failed run does not use up its slot, and retries', async () => {
+  const now = new Date(2027, 0, 4, 8, 0);
+  const { A } = load();
+  const r = A.add({ name: 'Morning plan', on: 'schedule', time: '08:00', days: 'all', prompt: 'Plan my day' }, new Date(2027, 0, 4, 7, 0));
+  assert.equal(r.lastDay, undefined);
+  assert.equal(A.due(r, now), true);
+  let calls = 0;
+  A.testRunner = async () => { calls++; if (calls === 1) throw Error('model missing'); return { c: 'Plan ready.' }; };
+  const bad = await A.run(r, now);
+  assert.equal(bad.ok, false);
+  assert.equal(r.lastDay, undefined);
+  assert.equal(A.due(r, now), true);
+  const good = await A.run(r, now);
+  assert.equal(good.ok, true);
+  assert.equal(r.lastDay, '2027-01-04');
+  assert.equal(A.due(r, now), false);
+  // A runner that returns an error is also a failure, so the slot is put back.
+  const r2 = A.add({ name: 'Often', on: 'interval', every: 30, prompt: 'x' }, now);
+  r2.lastAt = now.getTime() - 60 * 60000;
+  const old = r2.lastAt;
+  A.testRunner = async () => ({ err: 'model missing' });
+  assert.equal((await A.run(r2, now)).ok, false);
+  assert.equal(r2.lastAt, old);
+  assert.equal(A.due(r2, now), true);
+  A.testRunner = async () => ({ c: 'ok' });
+  assert.equal((await A.run(r2, now)).ok, true);
+  assert.equal(r2.lastAt, now.getTime());
+});
+
+test('a disabled skill makes the automation fail clearly and stay due', async () => {
+  const { A } = load({ Skills: { promptFor: () => { throw Error('That skill is turned off. Enable it first.'); } } });
+  const now = new Date(2027, 0, 4, 8, 0);
+  const r = A.add({ name: 'Skill run', on: 'schedule', time: '08:00', days: 'all', action: 'skill', skillId: 'weekly', skillInputs: {} }, new Date(2027, 0, 4, 7, 0));
+  const res = await A.run(r, now);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /turned off/i);
+  assert.equal(r.lastDay, undefined);
+  assert.equal(A.due(r, now), true);
+});
+
+test('stop clears both the one-shot and the repeating timer', () => {
+  let n = 0; const cleared = [];
+  const { A } = load({
+    setTimeout: () => 'to' + (++n), setInterval: () => 'iv' + (++n),
+    clearTimeout: id => cleared.push('t:' + id), clearInterval: id => cleared.push('i:' + id)
+  });
+  A.begin();
+  A.stop();
+  assert.ok(cleared.includes('i:iv2'));
+  assert.ok(cleared.includes('t:to1'));
+});
+
 test('default runner uses Sagi send with a new chat, and tick uses startup session', async () => {
   const sent = [];
   const { A, ctx } = load({
@@ -165,4 +217,36 @@ test('default runner uses Sagi send with a new chat, and tick uses startup sessi
   assert.equal(sent[0].aloud, false);
   assert.equal(sent[0].title, 'Automation: Startup rule');
   A.stop();
+});
+
+test('update edits a rule, keeps its id and enabled state, and resets timing', () => {
+  const { A, store } = load();
+  const now = new Date(2027, 0, 4, 12, 0);
+  const r = A.add({ name: 'Morning', on: 'schedule', time: '08:00', days: 'all', prompt: 'old' }, now);
+  A.setOn(r.id, false);
+  const before = r.updatedAt;
+  const u = A.update(r.id, { name: 'Evening', on: 'schedule', time: '20:00', days: 'work', prompt: 'new', aloud: true });
+  assert.equal(u.id, r.id);
+  assert.equal(u.name, 'Evening');
+  assert.equal(u.time, '20:00');
+  assert.equal(u.days, 'work');
+  assert.equal(u.prompt, 'new');
+  assert.equal(u.aloud, true);
+  assert.equal(u.enabled, false);
+  assert.ok(u.updatedAt >= before);
+  assert.equal(store.set.automations.length, 1);
+  assert.throws(() => A.update('missing', { name: 'X', prompt: 'x' }), /not here/);
+  assert.throws(() => A.update(r.id, { name: '', prompt: 'x' }), /name/i);
+});
+
+test('two automation runs do not overlap', async () => {
+  const { A } = load();
+  let release; const gate = new Promise(r => { release = r; });
+  A.testRunner = async () => { await gate; return { c: 'Done.' }; };
+  const rule = A.add({ name: 'Slow', on: 'schedule', time: '08:00', days: 'all', action: 'ask', prompt: 'Wait' });
+  const first = A.run(rule);
+  const second = await A.run(rule);
+  assert.equal(second.ok, false); assert.match(second.error, /already running/i);
+  release();
+  assert.equal((await first).ok, true);
 });

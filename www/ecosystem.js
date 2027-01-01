@@ -5,8 +5,22 @@ const Ecosystem = (() => {
   const $id = id => typeof document !== 'undefined' ? document.getElementById(id) : null;
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const say = t => { try { if (typeof toast === 'function') toast(t); } catch { } };
-  const TABS = ['link', 'skills', 'connectors', 'sync', 'automations'];
-  let tab = 'link', link = { ok: null, data: null, msg: '' }, pollTimer = 0, heartTimer = 0, pollBusy = false, linkAt = 0, linkSig = '', inited = false;
+  const ALL_TABS = ['link', 'skills', 'connectors', 'sync', 'automations'];
+  const WIN = (() => { try { return typeof OS !== 'undefined' && OS && OS.name === 'Windows'; } catch { return false; } })();
+  // Windows has no Link route, connector proxy or sync file ops in its helper yet. Keep what works there.
+  const TABS = WIN ? ['skills', 'automations'] : ALL_TABS.slice();
+  const isBusy = () => {
+    try {
+      if (typeof job !== 'undefined' && job) return true;
+      if (typeof conv !== 'undefined' && conv) return true;
+      if (typeof rec !== 'undefined' && rec) return true;
+      if (typeof pend !== 'undefined' && pend && pend.length) return true;
+      if (typeof Meeting !== 'undefined' && Meeting && Meeting.on) return true;
+      if (typeof Automate !== 'undefined' && Automate && typeof Automate.busy === 'function' && Automate.busy()) return true;
+    } catch { }
+    return false;
+  };
+  let tab = WIN ? 'skills' : 'link', link = { ok: null, data: null, msg: '' }, pollTimer = 0, heartTimer = 0, pollBusy = false, linkAt = 0, linkSig = '', inited = false;
 
   async function call(op, body, signal) {
     if (typeof Act === 'undefined' || !Act.kit || typeof Act.kit.call !== 'function') throw Error("Sagi's helper is not running.");
@@ -68,6 +82,20 @@ const Ecosystem = (() => {
         await back(job.id, { reply: answer.slice(0, 4000) });
         return true;
       }
+      if (job.type === 'automate') {
+        if (typeof Automate === 'undefined' || !Automate) throw Error('Automations are not ready.');
+        const want = String(job.text || '').trim();
+        const rule = Automate.rules().find(r => r && (r.id === want || String(r.name || '').toLowerCase() === want.toLowerCase()));
+        if (!rule) throw Error('There is no automation with that name or id.');
+        if (rule.enabled === false) throw Error('That automation is turned off.');
+        const before = { lastDay: rule.lastDay, lastAt: rule.lastAt, lastStart: rule.lastStart };
+        const res = await Automate.run(rule);
+        rule.lastDay = before.lastDay; rule.lastAt = before.lastAt; rule.lastStart = before.lastStart;
+        try { if (typeof saveSet === 'function') saveSet(); } catch { }
+        if (!res || !res.ok) throw Error((res && res.error) || 'That automation did not finish.');
+        await back(job.id, { reply: String(res.text || 'Done.').slice(0, 8000) });
+        return true;
+      }
       await back(job.id, { error: 'This kind of request is not supported.' });
     } catch (e) {
       const why = typeof Core !== 'undefined' && Core.describe ? Core.describe(e) : String(e && e.message || e || 'That did not work.');
@@ -78,7 +106,7 @@ const Ecosystem = (() => {
   const linkSnap = () => { const d = link.data || {}; return JSON.stringify([d.pending || [], d.apps || [], d.jobs || []]); };
   function refreshLink() {
     const d = $id('eco');
-    if (!d || !d.open || tab !== 'link' || !link.ok || pollBusy || Date.now() - linkAt < 4000) return;
+    if (!d || !d.open || tab !== 'link' || !link.ok || pollBusy || isBusy() || Date.now() - linkAt < 4000) return;
     linkStatus().then(() => {
       if (tab !== 'link' || !$id('eco') || !$id('eco').open || pollBusy || !link.ok) return;
       const sig = linkSnap();
@@ -88,6 +116,7 @@ const Ecosystem = (() => {
   }
   async function pollNow() {
     if (pollBusy || !link.ok || typeof Act === 'undefined' || !Act.kit || typeof Act.kit.call !== 'function') return [];
+    if (isBusy()) return [];
     pollBusy = true;
     const done = [];
     try {
@@ -189,8 +218,8 @@ const Ecosystem = (() => {
 
     wrap.append(mk('h3', 'eco-sub', 'Use it in another app'));
     wrap.append(mk('p', 'hint', 'Load the small SDK from Sagi at /sagi-sdk.js, or copy it from the Sagi folder. The app shows the code to you, and you press Approve here.'));
-    wrap.append(mk('pre', 'eco-code', "const sagi = await SagiSDK.pair('My app', ['read', 'ask', 'remember', 'notify']);\nconst answer = await sagi.ask('Summarize what is on my calendar today.');\nawait sagi.remember('I prefer short answers.');\nawait sagi.notify('Your files are ready.');"));
-    wrap.append(mk('p', 'hint eco-note', 'Scopes: read (status only), ask (questions to Sagi), remember (add a memory note), notify (a desktop notice). Tokens stay on this computer and you can revoke any app here.'));
+    wrap.append(mk('pre', 'eco-code', "const sagi = await SagiSDK.pair('My app', ['read', 'ask', 'remember', 'notify', 'automate']);\nconst answer = await sagi.ask('Summarize what is on my calendar today.');\nawait sagi.remember('I prefer short answers.');\nawait sagi.notify('Your files are ready.');\nawait sagi.runAutomation('Morning plan');"));
+    wrap.append(mk('p', 'hint eco-note', 'Scopes: read (status only), ask (questions to Sagi), remember (add a memory note), notify (a desktop notice), automate (run one of your saved automations by name or id). Tokens stay on this computer and you can revoke any app here.'));
     root.append(wrap);
     linkSig = linkSnap();
   }
@@ -204,25 +233,25 @@ const Ecosystem = (() => {
     return null;
   }
   function showTab(t, force) {
-    if (!TABS.includes(t)) t = 'link';
+    if (!TABS.includes(t)) t = TABS[0] || 'skills';
     tab = t;
     document.querySelectorAll('#ecoTabs button').forEach(b => { const on = b.dataset.ecotab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    for (const k of TABS) { const sec = k === 'link' ? $id('ecoLink') : panelFor(k); if (sec) sec.hidden = k !== t; }
-    if (t === 'link') renderLink();
+    for (const k of ALL_TABS) { const sec = k === 'link' ? $id('ecoLink') : panelFor(k); if (sec) sec.hidden = k !== t; }
+    if (!WIN && t === 'link') renderLink();
     else if (t === 'skills' && typeof Skills !== 'undefined') Skills.panel($id('ecoTabSkills'));
     else if (t === 'connectors' && typeof Connectors !== 'undefined') Connectors.panel($id('ecoTabConnectors'));
     else if (t === 'sync' && typeof Sync !== 'undefined') Sync.panel($id('ecoTabSync'));
     else if (t === 'automations' && typeof Automate !== 'undefined') Automate.panel($id('ecoTabAutomations'));
     if (typeof Connectors !== 'undefined' && typeof Connectors.closePanel === 'function' && t !== 'connectors') { try { Connectors.closePanel(); } catch { } }
   }
-  function render() { if (tab === 'link') renderLink(); else showTab(tab, true); }
+  function render() { if (!WIN && tab === 'link') renderLink(); else showTab(tab, true); }
   async function open(t) {
     const d = $id('eco'); if (!d) return;
     document.body.classList.remove('nav');
     if (!d.open) d.showModal();
-    await linkStatus();
-    showTab(t || tab || 'link', true);
-    if (!heartTimer && link.ok) { heartbeat(); heartTimer = setInterval(heartbeat, 20000); }
+    if (!WIN) await linkStatus();
+    showTab(t || tab || TABS[0], true);
+    if (!WIN && !heartTimer && link.ok) { heartbeat(); heartTimer = setInterval(heartbeat, 20000); }
   }
   function close() { const d = $id('eco'); if (d && d.open) d.close(); }
 
@@ -231,13 +260,26 @@ const Ecosystem = (() => {
     inited = true;
     const on = $id('openEco'); if (on) on.onclick = () => open();
     const x = $id('closeEco'); if (x) x.onclick = close;
-    document.querySelectorAll('#ecoTabs button').forEach(b => { b.onclick = () => showTab(b.dataset.ecotab, true); });
+    if (WIN) {
+      document.querySelectorAll('#ecoTabs button').forEach(b => {
+        if (!TABS.includes(b.dataset.ecotab)) { b.hidden = true; b.disabled = true; }
+        else b.onclick = () => showTab(b.dataset.ecotab, true);
+      });
+      const tabsEl = $id('ecoTabs');
+      if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(mk('p', 'hint eco-win-note', 'On Windows, Skills and Automations work here. Sagi Link, Connectors and Sync need the Sagi app on a Mac or Linux computer.'), tabsEl);
+    } else {
+      document.querySelectorAll('#ecoTabs button').forEach(b => { b.onclick = () => showTab(b.dataset.ecotab, true); });
+    }
     try { if (typeof Skills !== 'undefined') Skills.begin(); } catch (e) { try { Diag.note && Diag.note('skills', e); } catch { } }
-    try { if (typeof Connectors !== 'undefined') Connectors.begin(); } catch (e) { try { Diag.note && Diag.note('connectors', e); } catch { } }
-    try { if (typeof Sync !== 'undefined') { Sync.begin(); Sync.after = () => { try { if (typeof Skills !== 'undefined') Skills.registerAll(); } catch { } try { if (typeof Connectors !== 'undefined') Connectors.reload(); } catch { } try { if (typeof draw === 'function') draw(); } catch { } try { if (typeof list === 'function') list(); } catch { } try { if (typeof Track !== 'undefined' && Track.dash) Track.dash(); } catch { } }; } } catch (e) { try { Diag.note && Diag.note('sync', e); } catch { } }
+    if (!WIN) {
+      try { if (typeof Connectors !== 'undefined') Connectors.begin(); } catch (e) { try { Diag.note && Diag.note('connectors', e); } catch { } }
+      try { if (typeof Sync !== 'undefined') { Sync.begin(); Sync.after = () => { try { if (typeof Skills !== 'undefined') Skills.registerAll(); } catch { } try { if (typeof Connectors !== 'undefined') Connectors.reload(); } catch { } try { if (typeof draw === 'function') draw(); } catch { } try { if (typeof list === 'function') list(); } catch { } try { if (typeof Track !== 'undefined' && Track.dash) Track.dash(); } catch { } }; } } catch (e) { try { Diag.note && Diag.note('sync', e); } catch { } }
+    }
     try { if (typeof Automate !== 'undefined') Automate.begin(); } catch (e) { try { Diag.note && Diag.note('automations', e); } catch { } }
-    linkStatus().then(() => { if (link.ok) { heartbeat(); if (!heartTimer) heartTimer = setInterval(heartbeat, 20000); } });
-    if (!pollTimer) pollTimer = setInterval(() => { pollNow(); refreshLink(); }, 2500);
+    if (!WIN) {
+      linkStatus().then(() => { if (link.ok) { heartbeat(); if (!heartTimer) heartTimer = setInterval(heartbeat, 20000); } });
+      if (!pollTimer) pollTimer = setInterval(() => { pollNow(); refreshLink(); }, 2500);
+    }
   }
   return { begin, open, close, render, showTab: t => showTab(t, true), pollNow, heartbeat, linkStatus, handleJob, get tab() { return tab; }, get link() { return link; }, get timer() { return pollTimer; }, PANELS: TABS.slice() };
 })();

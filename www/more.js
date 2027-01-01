@@ -238,9 +238,39 @@ const More=(()=>{
 
  // ---- web search. Only the search words leave this PC.
  const WMO=c=>c===0?'clear sky':c<=2?'partly cloudy':c===3?'cloudy':c<=48?'fog':c<=57?'drizzle':c<=67?'rain':c<=77?'snow':c<=82?'rain showers':c<=86?'snow showers':'thunderstorms';
- async function weather(place,signal){const g=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(place),{signal})).json(),p=g.results?.[0];if(!p)throw Error('no place');
-  const us=p.country_code==='US',w=await(await fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.latitude+'&longitude='+p.longitude+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto'+(us?'&temperature_unit=fahrenheit&wind_speed_unit=mph':''),{signal})).json(),d=w.daily,u=us?'F':'C';
-  return{src:[{title:'Open-Meteo weather',url:'https://open-meteo.com/'}],text:'Weather for '+[p.name,p.admin1,p.country].filter(Boolean).join(', ')+'\nNow: '+w.current.temperature_2m+' '+u+', feels like '+w.current.apparent_temperature+' '+u+', '+WMO(w.current.weather_code)+', wind '+w.current.wind_speed_10m+(us?' mph':' km/h')+'\n'+d.time.map((t,i)=>new Date(t+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+': '+WMO(d.weather_code[i])+', high '+d.temperature_2m_max[i]+' '+u+', low '+d.temperature_2m_min[i]+' '+u+', chance of rain or snow '+(d.precipitation_probability_max[i]??'?')+'%').join('\n')}}
+ const LATLNG=(a,b)=>Number.isFinite(+a)&&Number.isFinite(+b)&&Math.abs(+a)<=90&&Math.abs(+b)<=180;
+ // The town from the internet address. It runs only when the owner asks for the weather and no town is saved.
+ async function ipLookup(signal){
+  const call=async(url,pick)=>{let ctl=null,timer=null;try{if(typeof AbortController==='function'){ctl=new AbortController();if(signal){if(signal.aborted)ctl.abort();else if(typeof signal.addEventListener==='function')signal.addEventListener('abort',()=>ctl.abort(),{once:true})}if(typeof setTimeout==='function')timer=setTimeout(()=>{try{ctl.abort()}catch{}},9000)}const r=await fetch(url,{signal:ctl?ctl.signal:signal});if(!r||r.ok===false)return null;const x=pick(await r.json());return x&&LATLNG(x.lat,x.lon)&&x.town?x:null}catch(e){if(signal&&signal.aborted)throw e;return null}finally{if(timer&&typeof clearTimeout==='function')clearTimeout(timer)}};
+  return await call('https://get.geojs.io/v1/ip/geo.json',j=>({lat:+j.latitude,lon:+j.longitude,cc:String(j.country_code||'').toUpperCase(),town:[j.city,j.region].filter(Boolean).join(', ')||String(j.country||'')}))
+   || await call('https://ipinfo.io/json',j=>{const [lat,lon]=String(j.loc||'').split(',').map(Number);return{lat,lon,cc:String(j.country||'').toUpperCase(),town:[j.city,j.region].filter(Boolean).join(', ')||String(j.country||'')}});
+ }
+ async function locate(signal,force){
+  const s=typeof set!=='undefined'?set:{},c=s.loc;
+  if(!force&&c&&Date.now()-(+c.at||0)<6*36e5&&LATLNG(c.lat,c.lon)&&c.town)return c;
+  const x=await ipLookup(signal);if(!x)return null;
+  x.at=Date.now();s.loc=x;if(!s.town)s.town=x.town.slice(0,80);if(typeof saveSet==='function')saveSet();return x;
+ }
+ async function geocode(place,signal){
+  const tries=[place],first=place.split(',')[0].trim();if(first&&first!==place)tries.push(first);const cut=place.lastIndexOf(' ');if(cut>2)tries.push(place.slice(0,cut).trim());
+  for(const n of tries){try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(n),{signal});if(!r||r.ok===false)continue;const g=await r.json(),p=g&&g.results&&g.results[0];if(p&&LATLNG(p.latitude,p.longitude))return p}catch(e){if(e&&e.name==='AbortError')throw e}}
+  return null;
+ }
+ async function weather(place,signal){
+  const want=String(place??'').trim(),s=typeof set!=='undefined'?set:{};let p=null,loc=null;
+  if(!want){loc=await locate(signal);if(!loc)throw Error('no place')}
+  else{
+   const own=!!s.town&&want.toLowerCase()===String(s.town).toLowerCase();
+   if(own&&s.loc&&s.loc.town&&String(s.loc.town).toLowerCase()===want.toLowerCase()&&LATLNG(s.loc.lat,s.loc.lon))loc=s.loc;
+   else p=await geocode(want,signal);
+   if(!p&&!loc&&own)loc=await locate(signal,true);
+   if(!p&&!loc)throw Error('no place');
+  }
+  const lat=p?+p.latitude:+loc.lat,lon=p?+p.longitude:+loc.lon,cc=String(p?p.country_code||'':loc.cc||'').toUpperCase(),label=p?[p.name,p.admin1,p.country].filter(Boolean).join(', '):(loc.town||'your location'),us=cc==='US';
+  const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto'+(us?'&temperature_unit=fahrenheit&wind_speed_unit=mph':''),{signal});
+  if(!r||r.ok===false)throw Error('weather service');const w=await r.json(),d=w&&w.daily,u=us?'F':'C';if(!w||!w.current||!d||!Array.isArray(d.time))throw Error('no weather');
+  return{src:[{title:'Open-Meteo weather',url:'https://open-meteo.com/'}],place:label,text:'Weather for '+label+'\nNow: '+w.current.temperature_2m+' '+u+', feels like '+w.current.apparent_temperature+' '+u+', '+WMO(w.current.weather_code)+', wind '+w.current.wind_speed_10m+(us?' mph':' km/h')+'\n'+d.time.map((t,i)=>new Date(t+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+': '+WMO(d.weather_code[i])+', high '+d.temperature_2m_max[i]+' '+u+', low '+d.temperature_2m_min[i]+' '+u+', chance of rain or snow '+(d.precipitation_probability_max[i]??'?')+'%').join('\n')}
+ }
  // Ollama gives a sign-in page for this computer. Nothing is typed into Sagi.
  async function signin(){try{const r=await fetch(API+'/api/me',{method:'POST'}),o=await r.json().catch(()=>({}));if(r.ok)return toast('You are signed in. Ask again.');if(!/^https:\/\/ollama\.com\//.test(o.signin_url||''))throw 0;const w=await post('/act?op=web',JSON.stringify({url:o.signin_url}));if(!w.ok)throw 0;toast('Sign in on the page that opened, then ask again')}
   catch{toast('Paste this in '+OS.term+' to sign in: ollama signin')}}
@@ -323,6 +353,6 @@ const More=(()=>{
   fetch('/startup').then(r=>r.text()).then(t=>{$('boot').checked=t==='on'}).catch(()=>{});More.startup=()=>{if($('boot').checked)post('/startup',set.tray?'tray':'on').catch(()=>{})};
   $('upCheck').onclick=()=>version(true);version();let seen=Date.now();const look=()=>{if(Date.now()-seen>3e5){seen=Date.now();version()}};setInterval(look,12e5);addEventListener('focus',look);
   tick();sync();setInterval(tick,3000);edge()}
- return{change,find,exact,drop1:drop,release:()=>mine,addT,zone,sync,repeats,often,again,num:s=>NUM[s],drop,listText,listNote,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
+ return{change,find,exact,drop1:drop,release:()=>mine,addT,zone,sync,repeats,often,again,num:s=>NUM[s],drop,listText,listNote,at,mine:()=>mine?ver(mine):'',ask,when,dayList,task,tasks,notify,local,addT,nice,web,page,weather,locate,extras,sources,saves,pace,context,bar,hello,start,finish,docx,theme,ver}
 })();
-Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();Backup.begin();Core.begin();Ecosystem.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});
+Act.begin().then(Life.begin).catch(()=>{}).finally(()=>{More.start();Wake.begin();Extra.begin();Daily.begin();Apply.begin();Library.begin();Quick.begin();Meeting.begin();Phone.begin();Backup.begin();Core.begin();Ecosystem.begin();Projects.begin();Engine.begin();draw();check();warm();sweep();$('box').focus();Welcome.free();requestAnimationFrame(()=>requestAnimationFrame(()=>shell?.postMessage('ready')))});

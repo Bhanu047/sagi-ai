@@ -10,7 +10,7 @@ The same rules apply to [Sagi Phone](https://github.com/Bhanu047/sagi-phone) whe
 - Automatic backups of chats and settings, in Sagi's folder on your computer
 - Your voice and recordings used for speech. Meeting notes do not keep the sound
 - Email passwords. On Windows they are locked to your Windows account. On Mac they stay in the Keychain
-- The secret inside the phone pairing code
+- The secret inside the phone pairing code. On the iPhone app the computer pairing key is kept in the iOS Keychain, not in the plain settings file
 
 ## What can leave your computer
 
@@ -46,15 +46,20 @@ Sagi does not press keys, click, or close anything inside a terminal or a passwo
 
 ## Phone and glasses
 
-- The phone page talks to your computer on your home Wi-Fi. The code contains a secret. Do not share a photo of that code.
+- The phone page talks to your computer on your home Wi-Fi. The code contains a secret. Do not share a photo of that code. On the iPhone app, the computer pairing key is stored in the iOS Keychain and is removed from the plain settings file.
+- The old Android app in this repository is retired. It is no longer signed or published; CI only builds it to check the old sources. The Android app is [Sagi Phone](https://github.com/Bhanu047/sagi-phone).
 - [Sagi Phone](https://github.com/Bhanu047/sagi-phone) can also act as a Bluetooth keyboard. Pair it only with a computer you control. On a work laptop, ask IT first. Unpair it from the computer's Bluetooth settings when you are done.
 - Even G2 glasses support is experimental. The computer must be on, and the phone must be unlocked.
+
+## Weather and your town
+
+When you ask for the weather and no town is saved, the app finds your town from your public internet address. It asks `get.geojs.io` first and `ipinfo.io` if that fails, and it saves the town on this computer. The iPhone app does the same with `get.geojs.io` when no town is saved. You can set or change your town in Settings. A named town is sent only to Open-Meteo for geocoding and weather.
 
 ## Code signing (not done yet)
 
 Windows and Mac builds are **not code-signed**. That is why the first open shows a warning. Signing needs a certificate that only you can buy and keep:
 
-The release workflow can sign for you. Add these secrets in GitHub (Settings → Secrets and variables → Actions). When they are missing, the builds stay signed the old way and nothing fails.
+The release workflow can sign for you. Add these secrets in GitHub (Settings → Secrets and variables → Actions). Signing secrets are used only by the release jobs that run for `main`; test jobs on pull requests never receive them. When the secrets are missing, the builds stay unsigned and nothing fails.
 
 | Secret | What it is |
 |---|---|

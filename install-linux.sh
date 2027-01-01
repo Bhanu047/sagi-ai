@@ -61,15 +61,44 @@ if [ ${#need[@]} -gt 0 ] && [ -z "${SAGI_NO_APT:-}" ]; then
   fi
 fi
 
-# Sagi's own files.
+# Sagi's own files. They go into a new folder first, with a copy of the old folder so chats and settings stay.
+# The old copy stays as sagi-ai.old until the Sagi files and app menu are in place; a failure before that puts it back.
 pkill -f "$DEST/sagi-helper" 2>/dev/null || true
-mkdir -p "$DEST/voice" "$DEST/speak" "$(dirname "$MENU")"
-rm -rf "$DEST/www"; cp -R "$SRC/www" "$DEST/"
-cp "$SRC/Sagi.modelfile" "$SRC/LICENSE" "$DEST/"
-cp "$SRC/www/icon.png" "$DEST/sagi.png"
-cp -R "$SRC/speak/espeak-ng-data" "$SRC/speak/"*.txt "$DEST/speak/"
-cp "$SRC/linux/sagi-helper" "$DEST/sagi-helper.new" && chmod +x "$DEST/sagi-helper.new" && mv -f "$DEST/sagi-helper.new" "$DEST/sagi-helper"
-cp "$SRC/install-linux.sh" "$DEST/" 2>/dev/null || true
+mkdir -p "$(dirname "$MENU")"
+STAGE="$DEST.new"; OLD="$DEST.old"; SWAPPED=0; DONE=0
+rollback() {
+  if [ "$SWAPPED" = 1 ]; then
+    rm -rf "$DEST"
+    if [ -d "$OLD" ]; then mv "$OLD" "$DEST"; fi
+    SWAPPED=0
+  else
+    rm -rf "$STAGE"
+    if [ -d "$OLD" ] && [ ! -d "$DEST" ]; then mv "$OLD" "$DEST"; fi
+  fi
+}
+finish() {
+  rc=$?
+  rm -rf "$TMP"
+  if [ "$rc" != 0 ] && [ "$DONE" = 0 ]; then rollback; else rm -rf "$OLD" "$STAGE"; fi
+}
+trap finish EXIT
+# If a previous update stopped between the two moves, put the owner's old folder back first.
+if [ ! -d "$DEST" ] && [ -d "$OLD" ]; then mv "$OLD" "$DEST"; fi
+rm -rf "$STAGE" "$OLD"
+mkdir -p "$STAGE/voice" "$STAGE/speak"
+if [ -d "$DEST" ]; then cp -a "$DEST/." "$STAGE/"; fi
+rm -rf "$STAGE/www"
+cp -R "$SRC/www" "$STAGE/"
+cp "$SRC/Sagi.modelfile" "$SRC/LICENSE" "$STAGE/"
+cp "$SRC/www/icon.png" "$STAGE/sagi.png"
+cp -R "$SRC/speak/espeak-ng-data" "$SRC/speak/"*.txt "$STAGE/speak/"
+cp "$SRC/linux/sagi-helper" "$STAGE/sagi-helper"
+chmod +x "$STAGE/sagi-helper"
+cp "$SRC/install-linux.sh" "$STAGE/" 2>/dev/null || true
+[ -s "$STAGE/www/index.html" ] && [ -x "$STAGE/sagi-helper" ] || { echo "The new files are not complete. Please try again."; exit 1; }
+if [ -d "$DEST" ]; then mv "$DEST" "$OLD"; fi
+mv "$STAGE" "$DEST"
+SWAPPED=1
 
 # Sagi in the app menu (Whisker menu in XFCE). The window class makes the panel show her icon.
 q() { printf '%s' "$1" | sed 's/[\\"`$]/\\&/g'; }
@@ -92,6 +121,8 @@ command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$
 # Sagi starts with the computer only when that is turned on in her settings. If it was on, it points to the new files.
 [ -f "$HOME/.config/autostart/sagi-ai.desktop" ] && sed -i "s#^Exec=.*#Exec=\"$(q "$DEST/sagi-helper")\" -background#" "$HOME/.config/autostart/sagi-ai.desktop"
 echo "Added Sagi AI to the app menu."
+# The new version is in place now. Later steps (Ollama, model, voice files) must not roll it back.
+DONE=1
 
 # The AI engine. Without it Sagi cannot think.
 OLLAMA="$(command -v ollama || true)"

@@ -71,6 +71,15 @@ test('collect keeps only syncable settings and strips connector secrets', () => 
   assert.equal(JSON.parse(e.store.get('sagi.settings')).sync.device, doc.device);
 });
 
+test('Even R1 ring days travel with the trackers', () => {
+  const e = env();
+  const base = { sagi: 'sagi-sync', v: 1, at: 1, device: 'dv_a', settings: { track: { ring: { '2027-01-01': { steps: 100 } } } }, chats: [], dropped: {} };
+  const other = { sagi: 'sagi-sync', v: 1, at: 2, device: 'dv_b', settings: { track: { ring: { '2027-01-02': { steps: 200 } } } }, chats: [], dropped: {} };
+  const m = e.Sync.merge(base, other);
+  assert.deepEqual(Object.keys(m.settings.track.ring).sort(), ['2027-01-01', '2027-01-02']);
+  assert.equal(m.settings.track.ring['2027-01-02'].steps, 200);
+});
+
 test('merge joins notes, lists, trackers, chats and tombstones without changing inputs', () => {
   const e = env();
   const local = {
@@ -145,11 +154,19 @@ test('a sync file is locked, unlocked, merged and hooked into Sagi', async () =>
   assert.equal(envelope.sagi, 'sync');
   assert.equal(envelope.v, 1);
   assert.equal(envelope.kdf, 'PBKDF2-SHA256');
-  assert.equal(envelope.iter, 150000);
+  assert.equal(envelope.iter, 600000);
   assert.ok(envelope.salt && envelope.iv && envelope.data);
   assert.equal(locked.includes('From A'), false);
   assert.equal(locked.includes('Task from A'), false);
   assert.equal(locked.includes('hello'), false);
+
+  const oldLocked = await a.Sync.encrypt(a.Sync.collect(), 'correct horse battery', 150000);
+  assert.equal(JSON.parse(oldLocked).iter, 150000);
+  const oldDoc = await a.Sync.decrypt(oldLocked, 'correct horse battery');
+  assert.equal(oldDoc.sagi, 'sagi-sync');
+  const oldEnv = env({ set: { notes: ['Old local'] } });
+  await oldEnv.Sync.importText('correct horse battery', oldLocked);
+  assert.ok(oldEnv.set.notes.includes('Old local') && oldEnv.set.notes.includes('From A'));
 
   await assert.rejects(() => a.Sync.importText('wrong passphrase', locked), /wrong, or the file is damaged/);
   await assert.rejects(() => a.Sync.importText('correct horse battery', 'not json'), /not a Sagi sync file/);
@@ -286,4 +303,200 @@ test('begin prepares a stable device id and a default folder', () => {
   assert.equal(e.set.sync.device, id);
   assert.equal(JSON.parse(e.store.get('sagi.settings')).sync.device, id);
   assert.equal(e.Sync.deviceId(), id);
+});
+
+test('projects are synced and newer instructions win', () => {
+  const e = env({
+    set: {
+      projects: [
+        { id: 'p1', name: 'Old', instructions: 'old', updatedAt: 1 },
+        { id: 'p2', name: 'Home', instructions: 'home', updatedAt: 5 }
+      ]
+    }
+  });
+  const doc = e.Sync.collect();
+  assert.deepEqual(doc.settings.projects.map(p => p.id), ['p1', 'p2']);
+  assert.equal(e.Sync.WHITELIST.includes('projects'), true);
+  const merged = e.Sync.merge(
+    { sagi: 'sagi-sync', v: 1, settings: { projects: [{ id: 'p1', name: 'Old', instructions: 'old', updatedAt: 1 }] }, chats: [], dropped: {} },
+    { sagi: 'sagi-sync', v: 1, settings: { projects: [{ id: 'p1', name: 'New', instructions: 'new', updatedAt: 9 }] }, chats: [], dropped: {} }
+  );
+  assert.equal(merged.settings.projects[0].name, 'New');
+  assert.equal(merged.settings.projects[0].instructions, 'new');
+});
+
+test('custom instructions sync, and engine addresses and keys never sync', () => {
+  const e = env({
+    set: {
+      custom: 'Always answer in simple English.', name: 'Bhanu', notes: ['Local note'],
+      engine: { kind: 'openai', url: 'https://ai.example/v1', model: 'm', key: 'engine-secret', chain: [{ url: 'https://two.example/v1', model: 'm2', key: 'chain-secret' }] }
+    }
+  });
+  const doc = e.Sync.collect();
+  assert.equal(doc.settings.custom, 'Always answer in simple English.');
+  const text = JSON.stringify(doc);
+  assert.equal(text.includes('engine-secret'), false);
+  assert.equal(text.includes('ai.example'), false);
+  assert.equal(text.includes('chain-secret'), false);
+  assert.equal(text.includes('two.example'), false);
+  assert.equal(text.includes('"engine"'), false);
+  const remote = { sagi: 'sagi-sync', v: 1, at: 200, device: 'dv_b', settings: { custom: 'Remote rules', notes: ['R'] }, chats: [], dropped: {} };
+  const m = e.Sync.merge(doc, remote);
+  assert.equal(m.settings.custom, 'Always answer in simple English.');
+  assert.deepEqual(m.settings.notes, ['Local note', 'R']);
+  const blank = e.Sync.merge({ sagi: 'sagi-sync', v: 1, at: 300, device: 'dv_b', settings: { custom: '', notes: [] }, chats: [], dropped: {} }, { sagi: 'sagi-sync', v: 1, at: 200, device: 'dv_c', settings: { custom: 'From phone', notes: [] }, chats: [], dropped: {} });
+  assert.equal(blank.settings.custom, 'From phone');
+});
+
+test('a newer tracker or ring day replaces the older one; an older day does not', () => {
+  const e = env();
+  const doc = (device, track) => ({ sagi: 'sagi-sync', v: 1, at: 10, device, settings: { track }, chats: [], dropped: {} });
+  const local = doc('dv_a', {
+    sleep: { '2027-01-01': { bed: '22:00', wake: '06:00', hours: 8, updatedAt: 100 }, '2027-01-02': { bed: '23:00', wake: '07:00', hours: 8, updatedAt: 300 } },
+    ring: { '2027-01-01': { steps: 1000, updatedAt: 100 }, '2027-01-02': { steps: 2000, updatedAt: 300 } },
+    gym: { '2027-01-01': [{ id: 'g1', ex: 'Squat' }] }, meals: { '2027-01-01': [{ id: 'm1', kcal: 400 }] }, water: { '2027-01-01': 500 },
+    reflect: { '2027-01-01': { mood: 2, note: 'tired', updatedAt: 100 } },
+    updated: { gym: { '2027-01-01': 100 }, meals: { '2027-01-01': 100 }, water: { '2027-01-01': 100 } }
+  });
+  const remote = doc('dv_b', {
+    sleep: { '2027-01-01': { bed: '23:30', wake: '06:30', hours: 7, updatedAt: 200 }, '2027-01-02': { bed: '21:00', wake: '05:00', hours: 8, updatedAt: 200 } },
+    ring: { '2027-01-01': { steps: 1500, updatedAt: 200 }, '2027-01-02': { steps: 900, updatedAt: 200 } },
+    gym: { '2027-01-01': [{ id: 'g1', ex: 'Squat' }, { id: 'g2', ex: 'Row' }] }, meals: { '2027-01-01': [{ id: 'm1', kcal: 450 }] }, water: { '2027-01-01': 900 },
+    reflect: { '2027-01-01': { mood: 4, note: 'good', updatedAt: 200 } },
+    updated: { gym: { '2027-01-01': 200 }, meals: { '2027-01-01': 200 }, water: { '2027-01-01': 200 } }
+  });
+  const before = JSON.stringify({ local, remote });
+  const m = e.Sync.merge(local, remote);
+  assert.equal(JSON.stringify({ local, remote }), before, 'merge must not change its inputs');
+  assert.equal(m.settings.track.sleep['2027-01-01'].hours, 7, 'remote sleep day is newer');
+  assert.equal(m.settings.track.sleep['2027-01-02'].hours, 8, 'local sleep day is newer');
+  assert.equal(m.settings.track.sleep['2027-01-02'].bed, '23:00');
+  assert.equal(m.settings.track.ring['2027-01-01'].steps, 1500, 'remote ring day is newer');
+  assert.equal(m.settings.track.ring['2027-01-02'].steps, 2000, 'local ring day is newer');
+  assert.equal(m.settings.track.gym['2027-01-01'].length, 2);
+  assert.equal(m.settings.track.meals['2027-01-01'][0].kcal, 450);
+  assert.equal(m.settings.track.water['2027-01-01'], 900);
+  assert.equal(m.settings.track.reflect['2027-01-01'].mood, 4);
+  assert.equal(m.settings.track.reflect['2027-01-01'].note, 'good');
+  assert.equal(m.settings.track.reflect['2027-01-01'].updatedAt, 200);
+  assert.equal(m.settings.track.water['2027-01-01'], 900);
+
+  const older = doc('dv_b', {
+    sleep: { '2027-01-01': { bed: '20:00', wake: '04:00', hours: 3, updatedAt: 50 } },
+    ring: { '2027-01-01': { steps: 1, updatedAt: 50 } },
+    water: { '2027-01-01': 100 },
+    updated: { water: { '2027-01-01': 50 } }
+  });
+  const m2 = e.Sync.merge(local, older);
+  assert.equal(m2.settings.track.sleep['2027-01-01'].hours, 8);
+  assert.equal(m2.settings.track.ring['2027-01-01'].steps, 1000);
+  assert.equal(m2.settings.track.water['2027-01-01'], 500);
+
+  // Days without timestamps keep the old behaviour: an existing local day is kept.
+  const plain = e.Sync.merge(
+    doc('dv_a', { sleep: { '2027-01-01': 8 } }),
+    doc('dv_b', { sleep: { '2027-01-01': 5 } })
+  );
+  assert.equal(plain.settings.track.sleep['2027-01-01'], 8);
+});
+
+test('name, town and custom instructions follow the side that changed from the last sync', () => {
+  const e = env();
+  const base = { name: 'Bhanu', town: 'Dallas', custom: 'Base rules' };
+  const doc = settings => ({ sagi: 'sagi-sync', v: 1, at: 1, device: 'dv_a', settings, chats: [], dropped: {} });
+  let m = e.Sync.merge(doc({ name: 'Bhanu', town: 'Dallas', custom: 'Base rules' }), doc({ name: 'Bhanu', town: 'Austin', custom: 'Base rules' }), base);
+  assert.equal(m.settings.town, 'Austin', 'only the remote side changed');
+  m = e.Sync.merge(doc({ name: 'Bhanu', town: 'Dallas', custom: 'Local rules' }), doc({ name: 'Bhanu', town: 'Dallas', custom: 'Base rules' }), base);
+  assert.equal(m.settings.custom, 'Local rules', 'only the local side changed');
+  m = e.Sync.merge(doc({ name: '', town: 'Dallas', custom: 'Base rules' }), doc({ name: 'Bhanu', town: 'Dallas', custom: 'Base rules' }), base);
+  assert.equal(m.settings.name, '', 'a local clear is a change and is kept');
+  m = e.Sync.merge(doc({ name: 'Bhanu', town: 'Austin', custom: 'Base rules' }), doc({ name: 'Bhanu', town: 'Paris', custom: 'Base rules' }), base);
+  assert.equal(m.settings.town, 'Austin', 'both changed: the edit on this computer stays');
+  m = e.Sync.merge(doc({ custom: 'Local' }), doc({ custom: 'Remote' }));
+  assert.equal(m.settings.custom, 'Local', 'without a base, a non-empty local value stays');
+  m = e.Sync.merge(doc({ custom: '' }), doc({ custom: 'Remote' }));
+  assert.equal(m.settings.custom, 'Remote', 'without a base, an empty local value takes the remote one');
+});
+
+test('apply remembers the last synced values, so one-sided edits sync on the next import', async () => {
+  const a = env({ set: { name: 'Bhanu', town: 'Dallas', custom: 'Base rules', notes: [], sync: {} } });
+  const doc = town => ({ sagi: 'sagi-sync', v: 1, at: 2, device: 'dv_b', settings: { name: 'Bhanu', town, custom: 'Base rules' }, chats: [], dropped: {} });
+  await a.Sync.importText('passphrase one', await a.Sync.encrypt(doc('Dallas'), 'passphrase one'));
+  assert.deepEqual(a.set.sync.scalars, { name: 'Bhanu', town: 'Dallas', custom: 'Base rules' });
+  await a.Sync.importText('passphrase one', await a.Sync.encrypt(doc('Austin'), 'passphrase one'));
+  assert.equal(a.set.town, 'Austin');
+  assert.equal(a.set.sync.scalars.town, 'Austin');
+  await a.Sync.importText('passphrase one', await a.Sync.encrypt(doc('Paris'), 'passphrase one'));
+  assert.equal(a.set.town, 'Paris', 'remote edit applies after the base is recorded');
+  a.set.custom = 'My new rules';
+  await a.Sync.importText('passphrase one', await a.Sync.encrypt(doc('Paris'), 'passphrase one'));
+  assert.equal(a.set.custom, 'My new rules', 'a local edit is not overwritten by the unchanged remote value');
+});
+
+test('syncNow sends the file revision and retries once when another computer wrote first', async () => {
+  const pass = 'passphrase one';
+  const lockDoc = async notes => {
+    const x = env({ set: { notes } });
+    return x.Sync.encrypt(x.Sync.collect(), pass);
+  };
+  const other = await lockDoc(['Other computer']);
+  const shared = { remote: '', rev: '', conflict: true, calls: [] };
+  const act = { kit: { call: async (op, body) => {
+    if (op === 'sync_read') { shared.calls.push(['read', body.folder]); return { text: async () => JSON.stringify({ data: shared.remote, rev: shared.rev }) }; }
+    if (op === 'sync_write') {
+      shared.calls.push(['write', body.ifRev]);
+      if (shared.conflict) { shared.conflict = false; shared.remote = other; shared.rev = 'rev-2'; throw Error('sync changed on another computer. Sync again.'); }
+      if (body.ifRev !== shared.rev) throw Error('sync changed on another computer. Sync again.');
+      shared.remote = body.data; shared.rev = 'rev-3';
+      return { text: async () => 'ok' };
+    }
+    throw Error('unexpected helper op: ' + op);
+  } } };
+  const a = env({ set: { notes: ['Local note'], sync: { folder: 'MySync' } } });
+  a.Act = act;
+  const r = await a.Sync.syncNow(pass);
+  assert.equal(r.ok, true);
+  assert.equal(r.pulled, true);
+  assert.ok(a.set.notes.includes('Local note') && a.set.notes.includes('Other computer'));
+  assert.deepEqual(shared.calls, [['read', 'MySync'], ['write', ''], ['read', 'MySync'], ['write', 'rev-2']]);
+  const saved = await env().Sync.decrypt(shared.remote, pass);
+  assert.ok(saved.settings.notes.includes('Local note') && saved.settings.notes.includes('Other computer'));
+
+  const shared2 = { remote: await lockDoc(['From remote']), rev: 'rev-1', calls: [] };
+  const b = env({ set: { notes: ['B note'], sync: { folder: 'MySync' } } });
+  b.Act = { kit: { call: async (op, body) => {
+    if (op === 'sync_read') return { text: async () => JSON.stringify({ data: shared2.remote, rev: shared2.rev }) };
+    if (op === 'sync_write') {
+      shared2.calls.push(body.ifRev);
+      assert.equal(body.ifRev, shared2.rev);
+      shared2.remote = body.data; shared2.rev = 'rev-2';
+      return { text: async () => 'ok' };
+    }
+    throw Error('unexpected helper op: ' + op);
+  } } };
+  const r2 = await b.Sync.syncNow(pass);
+  assert.equal(r2.pulled, true);
+  assert.deepEqual(shared2.calls, ['rev-1']);
+  const doc = await b.Sync.decrypt(shared2.remote, pass);
+  assert.ok(doc.settings.notes.includes('B note') && doc.settings.notes.includes('From remote'));
+
+  const c = env({ set: { notes: ['C'], sync: { folder: 'MySync' } } });
+  let writes = 0;
+  c.Act = { kit: { call: async op => {
+    if (op === 'sync_read') return { text: async () => JSON.stringify({ data: '', rev: '' }) };
+    writes++; throw Error('sync changed on another computer.');
+  } } };
+  await assert.rejects(() => c.Sync.syncNow(pass), /sync changed/);
+  assert.equal(writes, 2, 'syncNow retries only once');
+});
+
+test('a newer tracker delete stamp removes the day on the other computer', () => {
+  const a = env(), b = env();
+  const local = { sagi: 'sagi-sync', v: 1, at: 1, device: 'dv_a', settings: { track: { sleep: { '2027-01-01': { hours: 8, updatedAt: 100 } }, updated: { sleep: { '2027-01-01': 100 } } } }, chats: [], dropped: {} };
+  const remote = { sagi: 'sagi-sync', v: 1, at: 2, device: 'dv_b', settings: { track: { updated: { sleep: { '2027-01-01': 200 } } } }, chats: [], dropped: {} };
+  const m = a.Sync.merge(local, remote);
+  assert.equal('2027-01-01' in m.settings.track.sleep, false);
+  // A newer local delete is not undone by an older remote day.
+  const m2 = b.Sync.merge(remote, local);
+  assert.equal('2027-01-01' in m2.settings.track.sleep, false);
 });
