@@ -11,6 +11,7 @@ let conv = null, rec = null, cur = null, job = null, count = 0; const fid = () =
 const TNAME = Object.assign(${names}, { kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', mr: 'Marathi' }), isIndian = () => false, mine = () => set.own || 'en';
 const crypto = { getRandomValues: a => { a[0] = Math.random() * 4294967296; return a; } }, navigator = { language: 'en-US' };
 const Act = { T: {}, readable: () => [], kit: { str: x => x } }, Life = { tray() {}, openNum() {} }, News = { words: () => '', can: () => '' }, Speed = { words: () => '' }, Meeting = { on: false, openPanel() {} }, Alert = { order: () => null }, Me = { learning: false, order: () => null, blocks: () => false }, People = { order: () => null }, Home = { order: () => null };
+${read('core.js')}
 ${read('interpret.js')}
 ${read('bills.js')}
 ${read('morning.js')}

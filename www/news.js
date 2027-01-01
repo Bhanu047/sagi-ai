@@ -57,7 +57,7 @@ const News = (() => {
     const field = (label, ph, max) => { const l = el('label', 'f', label), i = el('input'); i.placeholder = ph; i.maxLength = max; i.autocomplete = 'off'; l.append(i); return [l, i]; }, [nl, n] = field('What should I call you?', 'Your name', 60), [tl, t] = field('Which town do you live in? For the weather', 'Like Dallas, Texas', 80);
     const form = el('form'); form.onsubmit = e => { e.preventDefault(); $('hiGo').click(); }; form.append(nl, tl);
     show('Hello, I am Sagi', [el('p', '', 'Your own assistant, on your own computer. What you say and write stays here. Better listening for your accent comes by itself in the background, about 700 MB.'), form, rows(['Press Talk and speak, in any language', 'Say "Remind me at 5 to call Mom" or "Write an email to Asha"', 'Before I send or delete something, I ask you. Just say yes'])], 'Start', () => {
-      if (n.value.trim()) set.name = n.value.trim(); if (t.value.trim()) set.town = t.value.trim(); set.hi = true; set.news = upTo(); saveSet(); $('town').value = set.town || ''; draw(); });
+      if (n.value.trim()) set.name = n.value.trim(); if (t.value.trim()) { set.town = t.value.trim(); delete set.loc; } set.hi = true; set.news = upTo(); saveSet(); $('town').value = set.town || ''; draw(); });
     n.focus();
   }
   // A window that opens while the owner already types would take the keyboard away: a typed "yes" went nowhere.

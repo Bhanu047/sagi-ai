@@ -12,6 +12,7 @@ const Apply = (() => {
     let a = all().find(x => same(x.company, v.company) && (!v.role || !x.role || same(x.role, v.role))), made = !a;
     if (made) { a = { id: fid(), company: v.company.slice(0, 100), role: '', date: iso(new Date()), status: 'Applied', next: plus(7), link: '' }; all().push(a); }
     if (v.role) a.role = v.role.slice(0, 120); if (v.link && /^https?:\/\//i.test(v.link)) a.link = v.link.slice(0, 500); if (v.status) a.status = v.status; if (v.date) a.date = v.date; if (v.next != null) a.next = v.next;
+    a.updatedAt = Date.now();
     saveSet(); remind(a); return { a, made };
   }
   const words = () => { const l = [...all()].sort((a, b) => b.date.localeCompare(a.date)); return l.length ? l.slice(0, 80).map(a => '- ' + a.company + (a.role ? ', ' + a.role : '') + ': ' + a.status + ', applied ' + a.date + (a.next && /Applied|Interview/.test(a.status) ? ', follow up on ' + a.next : '')).join('\n') : ''; };
@@ -29,8 +30,8 @@ const Apply = (() => {
     $('appSum').textContent = l.length ? l.length + (l.length === 1 ? ' application' : ' applications') + STATUS.slice(1).map(s => n(s) ? ', ' + n(s) + ' ' + s.toLowerCase() + (n(s) > 1 && s !== 'Rejected' ? 's' : '') : '').join('') : 'Nothing here yet. Add your first one above, or tell Sagi "I applied at Google".'; $('appSave').hidden = !l.length;
     for (const a of l) {
       const li = el('li'), d = el('div'), t = el('b', '', a.company + (a.role ? ', ' : '')), s = el('select'), f = el('input'), x = el('button', '', 'Delete'), m = el('button', '', 'Write a follow-up'), late = a.next && a.next <= iso(new Date()) && /Applied|Interview/.test(a.status);
-      for (const k of STATUS) s.append(new Option(k, k)); s.value = a.status; s.setAttribute('aria-label', 'Status of ' + a.company); s.onchange = () => { a.status = s.value; saveSet(); remind(a); draw2(); };
-      f.type = 'date'; f.value = a.next || ''; f.setAttribute('aria-label', 'Follow up on'); f.onchange = () => { a.next = f.value; saveSet(); remind(a); draw2(); };
+      for (const k of STATUS) s.append(new Option(k, k)); s.value = a.status; s.setAttribute('aria-label', 'Status of ' + a.company); s.onchange = () => { a.status = s.value; a.updatedAt = Date.now(); saveSet(); remind(a); draw2(); };
+      f.type = 'date'; f.value = a.next || ''; f.setAttribute('aria-label', 'Follow up on'); f.onchange = () => { a.next = f.value; a.updatedAt = Date.now(); saveSet(); remind(a); draw2(); };
       x.onclick = () => { set.apps = all().filter(k => k !== a); saveSet(); More.task('app' + a.id, '', 0); draw2(); toast('Deleted', 'Undo', () => { all().push(a); saveSet(); remind(a); draw2(); }); };
       m.onclick = () => Act.start('Write a short, polite follow-up email for my application' + (a.role ? ' as ' + a.role : '') + ' at ' + a.company + '. I applied on ' + date(a.date) + '. ' + (a.status === 'Interview' ? 'I already had an interview. ' : '') + 'Only write the text, do not send it.', true);
       d.append(t, el('span', '', a.role)); if (a.link) { const k = el('a', '', 'Job post'); k.href = a.link; k.target = '_blank'; k.rel = 'noopener noreferrer'; d.append(' ', k); }

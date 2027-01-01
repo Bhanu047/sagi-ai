@@ -130,9 +130,10 @@ function Start-App([string]$json) {
   return (ConvertTo-Json @{ ok = $true; name = $a.Name } -Compress)
 }
 # Downloads and checks the newest version, then lets it install itself. Sagi closes and opens again.
+# Runs in the background, so the server keeps answering while the new version downloads.
 function Start-Update {
-  $new = & (Join-Path $PSScriptRoot 'get.ps1') -DownloadOnly
-  Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -WorkingDirectory $env:TEMP -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$new\get.ps1`" -From `"$new`""
+  $get = Join-Path $PSScriptRoot 'get.ps1'
+  Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -WorkingDirectory $env:TEMP -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$get`""
 }
 function Invoke-Act([string]$op, [string]$body) {
   if ($op -eq 'update') { Start-Update; return ,[Text.Encoding]::UTF8.GetBytes('{"ok":true}') }
@@ -144,7 +145,22 @@ function Invoke-Act([string]$op, [string]$body) {
   if (-not ('SagiAct' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Act.cs'), (Join-Path $PSScriptRoot 'act\Control.cs') -ReferencedAssemblies System, System.Core, System.Security, System.Web.Extensions, System.Drawing, System.Management, Microsoft.VisualBasic }
   return ,[SagiAct]::Do($op, $body, $PSScriptRoot)
 }
-function Read-Body($request) { (New-Object IO.StreamReader($request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() }
+function Read-Body($request, [int64]$max = 25MB) {
+  if ($request.ContentLength64 -gt $max) { throw 'The request is too large.' }
+  $m = New-Object IO.MemoryStream
+  $buf = New-Object byte[] 81920
+  $total = 0
+  while (($n = $request.InputStream.Read($buf, 0, $buf.Length)) -gt 0) {
+    $total += $n
+    if ($total -gt $max) { throw 'The request is too large.' }
+    $m.Write($buf, 0, $n)
+  }
+  [Text.Encoding]::UTF8.GetString($m.ToArray())
+}
+$errLog = Join-Path $PSScriptRoot 'sagi-error.log'
+function Write-ErrLog([string]$where, $err) {
+  try { [IO.File]::AppendAllText($errLog, (Get-Date).ToString('s') + ' ' + $where + ': ' + $err.Exception.GetBaseException().Message + "`r`n") } catch { }
+}
 
 function Start-Ollama {
   if ($NoWindow -or $Background) { return }
@@ -194,7 +210,7 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
       else {
         $c.Response.ContentType = 'text/plain; charset=utf-8'
         try {
-          $body = Read-Body $c.Request
+          $body = Read-Body $c.Request 1MB
           if ($path -eq '/startup') { Set-Startup $body } else { $script:reminders = Read-Reminders $body; Save-Reminders }
           $bytes = [Text.Encoding]::UTF8.GetBytes('ok')
         } catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes("$($_.Exception.Message)") }
@@ -206,12 +222,13 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
       elseif ((Test-Voice) -and -not $script:earsBad) { try { Start-Listening $c.Request.QueryString['lang'] } catch { $script:earsBad = $true } }
     } elseif ($path -eq '/speak') {
       $c.Response.ContentType = 'text/plain'
-      $bytes = [Text.Encoding]::UTF8.GetBytes($(if (Test-Speak) { 'ready' } else { 'missing' }))
+      if ($c.Request.HttpMethod -ne 'GET') { $c.Response.StatusCode = 405; $bytes = [byte[]]@() }
+      else { $bytes = [Text.Encoding]::UTF8.GetBytes($(if (Test-Speak) { 'ready' } else { 'missing' })) }
     } elseif ($path -eq '/extra') {
       # Better listening and more voices, downloaded in the background after the owner presses Download.
       $c.Response.ContentType = 'text/plain; charset=utf-8'
       $go = $c.Request.HttpMethod -eq 'POST'
-      if ($go -and $c.Request.Headers['Origin'] -ne $url.TrimEnd('/')) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
+      if ($go -and ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -gt 64KB)) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
       else {
         try { if (-not ('SagiSpeak' -as [type])) { Add-Type -Path (Join-Path $speak 'Speak.cs') }; $bytes = [Text.Encoding]::UTF8.GetBytes([SagiSpeak]::Extra($speak, $voice, [string]$c.Request.QueryString['lang'], $go)) }
         catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
@@ -223,13 +240,13 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
       else {
         try {
           if (-not ('SagiPhone' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'act\Phone.cs') -ReferencedAssemblies System, System.Core, System.Web.Extensions }
-          $bytes = [Text.Encoding]::UTF8.GetBytes([SagiPhone]::Local($path, (Read-Body $c.Request), $www))
+          $bytes = [Text.Encoding]::UTF8.GetBytes([SagiPhone]::Local($path, (Read-Body $c.Request 1MB), $www))
         } catch { $c.Response.StatusCode = 500; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
       }
     } elseif ($path -eq '/act' -and $c.Request.HttpMethod -eq 'POST') {
       if ($c.Request.Headers['Origin'] -ne $url.TrimEnd('/') -or $c.Request.ContentLength64 -le 0 -or $c.Request.ContentLength64 -gt 25MB) { $c.Response.StatusCode = 403; $bytes = [byte[]]@() }
       else {
-        try { $bytes = Invoke-Act $c.Request.QueryString['op'] (Read-Body $c.Request); $c.Response.ContentType = 'application/octet-stream' }
+        try { $bytes = Invoke-Act $c.Request.QueryString['op'] (Read-Body $c.Request 25MB); $c.Response.ContentType = 'application/octet-stream' }
         catch { $c.Response.StatusCode = 400; $c.Response.ContentType = 'text/plain; charset=utf-8'; $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.GetBaseException().Message) }
       }
     } elseif ($path -eq '/tts' -and $c.Request.HttpMethod -eq 'POST') {
@@ -268,6 +285,16 @@ while ($idle -lt $IdleSeconds -or (Test-Stay)) {
     $c.Response.ContentLength64 = $bytes.Length
     $c.Response.OutputStream.Write($bytes, 0, $bytes.Length)
     $c.Response.Close()
-  } catch { }
+  } catch {
+    Write-ErrLog $c.Request.Url.AbsolutePath $_
+    try {
+      $msg = [Text.Encoding]::UTF8.GetBytes('Sagi could not finish that request.')
+      $c.Response.StatusCode = 500
+      $c.Response.ContentType = 'text/plain; charset=utf-8'
+      $c.Response.ContentLength64 = $msg.Length
+      $c.Response.OutputStream.Write($msg, 0, $msg.Length)
+      $c.Response.Close()
+    } catch { try { $c.Response.Abort() } catch { } }
+  }
 }
 $server.Stop()

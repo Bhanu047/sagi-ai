@@ -378,6 +378,9 @@ func launch(args ...string) error {
 }
 
 func act(op string, body []byte) ([]byte, error) {
+	if b, err, mine := ecoOp(op, body); mine {
+		return b, err
+	}
 	var a actIn
 	if err := json.Unmarshal(body, &a); err != nil {
 		return nil, errors.New("Sagi did not understand that.")

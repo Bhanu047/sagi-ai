@@ -119,8 +119,9 @@ final class Sagi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegat
   }
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome x: WKDownload) { x.delegate = self }
   func download(_ x: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename n: String, completionHandler d: @escaping (URL?) -> Void) {
-    let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]; var u = dir.appendingPathComponent(n), k = 2
-    while FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent((n as NSString).deletingPathExtension + " \(k)." + (n as NSString).pathExtension); k += 1 }; d(u)
+    let base = (n as NSString).lastPathComponent, safe = base.isEmpty || base == "." || base == ".." ? "download" : base
+    let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]; var u = dir.appendingPathComponent(safe), k = 2
+    while FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent((safe as NSString).deletingPathExtension + " \(k)." + (safe as NSString).pathExtension); k += 1 }; d(u)
   }
   func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler d: @escaping ([URL]?) -> Void) { let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.beginSheetModal(for: window) { d($0 == .OK ? o.urls : nil) } }
 

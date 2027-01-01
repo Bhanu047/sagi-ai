@@ -30,6 +30,22 @@ var (
 
 const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
+// videoHostAllowed keeps YouTube and Wikimedia requests on their own sites, also after redirects.
+func videoHostAllowed(host string) bool {
+	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	return h == "youtube.com" || strings.HasSuffix(h, ".youtube.com") || h == "wikimedia.org" || strings.HasSuffix(h, ".wikimedia.org")
+}
+
+func videoRedirectPolicy(r *http.Request, via []*http.Request) error {
+	if len(via) >= 4 {
+		return errors.New("Too many redirects.")
+	}
+	if r.URL.Scheme != "https" || r.URL.User != nil || !videoHostAllowed(r.URL.Hostname()) {
+		return errors.New("The website tried to send Sagi to an unsafe address.")
+	}
+	return nil
+}
+
 func fetch(u, post, agent string, limit int64) ([]byte, error) {
 	method, body := "GET", io.Reader(nil)
 	if post != "" {
@@ -45,7 +61,8 @@ func fetch(u, post, agent string, limit int64) ([]byte, error) {
 	if post != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	res, err := (&http.Client{Timeout: 20 * time.Second}).Do(r)
+	// Public internet only, no system proxy, and redirects stay on the same site.
+	res, err := (&http.Client{Timeout: 20 * time.Second, Transport: ecoTransport("", false), CheckRedirect: videoRedirectPolicy}).Do(r)
 	if err != nil {
 		return nil, err
 	}

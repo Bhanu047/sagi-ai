@@ -14,7 +14,9 @@ const SagiApp = (() => {
     ['openJobs', 'the Job helper', /^(?:jobs?(?: helper| search| tracker)?|job applications?|career)$/],
     ['openPhone', 'Phone (scan the code with the Sagi app on your phone)', /^(?:phone|mobile|iphone|android|phone app|scan(?:ner)?|pair(?:ing)?|qr(?: code)?)$/],
     ['openLook', 'Appearance', /^(?:look|looks|appearance|theme|themes|designs?|style|colou?rs?|background|motion)$/],
-    ['openMem', 'Settings', /^(?:settings?|setup|options|preferences|memory)$/]
+    ['openMem', 'Settings', /^(?:settings?|setup|options|preferences|memory)$/],
+    ['openCore', 'Sagi Core', /^(?:sagi )?core$|^(?:your |the )?(?:brain|sagi core)$/],
+    ['openEco', 'Ecosystem', /^(?:eco(?:system)?|sagi ecosystem|connect(?:ions?)?|skills?|plugins?|connectors?|automations?)$/]
   ];
   const HOMES = { centre: /^(?:centre|center|command(?: cent(?:re|er))?|cockpit|default)$/, orbit: /^orbit$/, bento: /^bento$/, hud: /^(?:hud|h u d)$/, spatial: /^(?:spatial|glass)$/, daylight: /^(?:daylight|day light|paper|light)$/, terminal: /^(?:terminal|green|hacker)$/, holo: /^(?:holo(?: table)?|hologram)$/, timeline: /^(?:time ?line)$/ };
   const NAME = { centre: 'Command centre', orbit: 'Orbit', bento: 'Bento', hud: 'HUD', spatial: 'Spatial', daylight: 'Daylight', terminal: 'Terminal', holo: 'Holo Table', timeline: 'Timeline' };
@@ -26,7 +28,7 @@ const SagiApp = (() => {
     const d = home(a.design), b = { soft: 'soft', 'soft light': 'soft', stars: 'stars', star: 'stars', plain: 'plain', flat: 'plain' }[String(a.background || '').toLowerCase().trim()], m = { full: 'full', calm: 'calm', slow: 'calm', still: 'still', none: 'still', off: 'still' }[String(a.motion || '').toLowerCase().trim()];
     const bits = []; if (d) bits.push('the ' + NAME[d] + ' design'); if (b) bits.push(b === 'soft' ? 'the Soft light background' : 'the ' + b[0].toUpperCase() + b.slice(1) + ' background'); if (m) bits.push(m[0].toUpperCase() + m.slice(1) + ' motion');
     if (bits.length) return 'Switching to ' + bits.join(', ');
-    const p = part(a.part); if (!p) throw Error('Sagi has no part called "' + (a.part || '') + '". Her parts are: chats, to-do, email, calendar, files, daily jobs, meeting notes, writing helper, job helper, phone, appearance and settings.');
+    const p = part(a.part); if (!p) throw Error('Sagi has no part called "' + (a.part || '') + '". Her parts are: chats, to-do, email, calendar, files, daily jobs, meeting notes, writing helper, job helper, phone, appearance, Sagi Core, Ecosystem and settings.');
     return 'Opening ' + p[1];
   }
   async function run(a) {
@@ -49,6 +51,6 @@ const SagiApp = (() => {
     }
     return null;
   }
-  const ABOUT = '\n\nYour own app, Sagi, has these parts (the owner may call them tabs, apps, panels or pages): Chats (old chats), To-do (list and reminders), Email, Calendar, Files (files and apps on this computer), Daily (jobs Sagi does by herself every day), Meeting (meeting notes), Writing (writing helper), Jobs (job helper and tracker), Phone (put Sagi on the phone: the owner opens Phone on the computer and scans the code with the Sagi app on the phone), Look (nine home designs: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table and Timeline) and Settings. When the owner asks to open one of them, or to change the home design, call sagi_app. Sagi moves less by herself when the animation setting of the computer is off. "Home design" means how Sagi looks, not a house, unless they clearly talk about a room or a house. When they ask what apps or parts you have, list these. Speech can turn "Sagi" into words like Shaggy, Saggy, Sage or Saki: they still mean you.';
+  const ABOUT = '\n\nSAGI stands for Smart Adaptive Generative Intelligence. If anyone asks what SAGI means or what Sagi stands for, say: SAGI is Smart Adaptive Generative Intelligence, your private AI assistant.\n\nYour own app, Sagi, has these parts (the owner may call them tabs, apps, panels or pages): Chats (old chats), To-do (list and reminders), Email, Calendar, Files (files and apps on this computer), Daily (jobs Sagi does by herself every day), Meeting (meeting notes), Writing (writing helper), Jobs (job helper and tracker), Phone (put Sagi on the phone: the owner opens Phone on the computer and scans the code with the Sagi app on the phone), Look (nine home designs: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table and Timeline) and Settings. When the owner asks to open one of them, or to change the home design, call sagi_app. Sagi moves less by herself when the animation setting of the computer is off. "Home design" means how Sagi looks, not a house, unless they clearly talk about a room or a house. When they ask what apps or parts you have, list these. Speech can turn "Sagi" into words like Shaggy, Saggy, Sage or Saki: they still mean you.';
   return { act, run, direct, about: () => ABOUT };
 })();

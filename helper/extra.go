@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -125,6 +126,17 @@ var (
 	extraBusy = map[string]bool{}
 )
 
+// Large downloads get timeouts on connecting and waiting for the answer, but not a short total limit.
+var extraClient = &http.Client{
+	Timeout: 60 * time.Minute,
+	Transport: &http.Transport{
+		DialContext:           (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+		IdleConnTimeout:       60 * time.Second,
+	},
+}
+
 func have(kind string) bool {
 	for _, p := range extras[kind] {
 		if !exists(sub(p.dir, p.name)) {
@@ -158,28 +170,34 @@ func getExtra(kind string) error {
 	}
 	extraBusy[kind], extraNow[kind] = true, "0"
 	go func() {
+		var err error
+		set := func(s string) { extraMu.Lock(); extraNow[kind] = s; extraMu.Unlock() }
+		// The busy flag is always cleared, also after a panic or an early error.
+		defer func() {
+			if p := recover(); p != nil {
+				err = errors.New("The download stopped.")
+			}
+			extraMu.Lock()
+			extraBusy[kind] = false
+			if err != nil {
+				extraNow[kind] = "error: " + err.Error()
+			} else {
+				delete(extraNow, kind)
+			}
+			extraMu.Unlock()
+		}()
 		var all, before int64
 		for _, p := range list {
 			all += p.size
 		}
-		set := func(s string) { extraMu.Lock(); extraNow[kind] = s; extraMu.Unlock() }
-		var err error
 		for _, p := range list {
 			if !exists(sub(p.dir, p.name)) {
 				base := before
 				if err = fetchPart(p, func(n int64) { last.Store(time.Now().UnixNano()); set(fmt.Sprint((base + n) * 100 / all)) }); err != nil {
-					break
+					return
 				}
 			}
 			before += p.size
-		}
-		extraMu.Lock()
-		defer extraMu.Unlock()
-		extraBusy[kind] = false
-		if err != nil {
-			extraNow[kind] = "error: " + err.Error()
-		} else {
-			delete(extraNow, kind)
 		}
 	}()
 	return nil
@@ -204,7 +222,7 @@ func fetchPart(p part, tell func(int64)) error {
 			if at > 0 {
 				r.Header.Set("Range", fmt.Sprintf("bytes=%d-", at))
 			}
-			res, err := http.DefaultClient.Do(r)
+			res, err := extraClient.Do(r)
 			if err != nil {
 				f.Close()
 				continue

@@ -43,7 +43,14 @@ public static class SagiPhone {
         key = S(a, "key"); www = folder; awake = S(a, "awake") == "True"; stirred = DateTime.MinValue;
         if (listener == null) {
           TcpListener l = null; string why = "";
-          foreach (int p in Ports) { try { l = new TcpListener(IPAddress.Any, p); l.Start(20); port = p; break; } catch (SocketException e) { l = null; why = e.Message; } }
+          foreach (int p in Ports) {
+            try {
+              l = new TcpListener(IPAddress.Any, p);
+              // No other program may share or take over this port while Sagi listens on it.
+              try { l.Server.ExclusiveAddressUse = true; } catch (PlatformNotSupportedException) { } catch (NotSupportedException) { }
+              l.Start(20); port = p; break;
+            } catch (SocketException e) { l = null; why = e.Message; }
+          }
           if (l == null) throw new Exception("Windows did not open the door for the phone. " + why);
           listener = l;
           Thread t = new Thread(delegate() { Accept(l); }); t.IsBackground = true; t.Start();
@@ -141,7 +148,7 @@ public static class SagiPhone {
     if (first[1] == "/p/send") {
       string text = S(q, "text"), kind = S(q, "kind"), chat = S(q, "chat");
       lock (Lock) {
-        if (text == "" && kind == "" || kind != "sync" && kind != "hear" && text.Length > 16000 || kind.Length > 10 || chat.Length > 60 || questions.Count > 5) { No(s, 400); return; }
+        if (text == "" && kind == "" || kind != "sync" && kind != "hear" && text.Length > 32000 || kind.Length > 10 || chat.Length > 60 || questions.Count > 5) { No(s, 400); return; }
         foreach (string old in answers.Where(x => DateTime.UtcNow - x.Value.at > TimeSpan.FromHours(1)).Select(x => x.Key).ToArray()) answers.Remove(old);
         if (!answers.ContainsKey(id)) { answers[id] = new Answer(); questions.Enqueue(new Dictionary<string, object> { { "id", id }, { "text", text }, { "fresh", S(q, "fresh") == "True" }, { "kind", kind }, { "chat", chat } }); }
       }
@@ -159,15 +166,27 @@ public static class SagiPhone {
     } else No(s, 404);
   }
 
-  // Five wrong codes in a minute, and that device has to wait.
+  // Compare two secrets without stopping at the first different byte, so the time taken does not show how much was right.
+  static bool Same(string a, string b) {
+    if (a == null || b == null || a.Length == 0 || b.Length == 0) return false;
+    byte[] x = Utf8.GetBytes(a), y = Utf8.GetBytes(b);
+    uint diff = (uint)(x.Length ^ y.Length); int n = Math.Max(x.Length, y.Length);
+    for (int i = 0; i < n; i++) diff |= (uint)(x[i % x.Length] ^ y[i % y.Length]);
+    return diff == 0;
+  }
+  // Five wrong codes in a minute, and that device has to wait. Old addresses are swept so the list cannot grow for ever.
   static bool Right(string from, string given) {
     lock (Lock) {
+      DateTime now = DateTime.UtcNow; string k = key;
+      if (k != "" && Same(k, given ?? "")) {
+        List<DateTime> ok; if (wrong.TryGetValue(from, out ok)) { ok.Clear(); wrong.Remove(from); }
+        return true;
+      }
       List<DateTime> l; if (!wrong.TryGetValue(from, out l)) wrong[from] = l = new List<DateTime>();
-      l.RemoveAll(t => DateTime.UtcNow - t > TimeSpan.FromMinutes(1));
+      l.RemoveAll(t => now - t > TimeSpan.FromMinutes(1));
+      if (wrong.Count > 64) { foreach (string old in wrong.Where(x => x.Value.Count == 0 || now - x.Value[x.Value.Count - 1] > TimeSpan.FromMinutes(1)).Select(x => x.Key).ToArray()) wrong.Remove(old); }
       if (l.Count >= 5) return false;
-      int d = key.Length ^ given.Length; for (int i = 0; i < given.Length && key != ""; i++) d |= given[i] ^ key[i % key.Length];
-      if (key != "" && d == 0) return true;
-      l.Add(DateTime.UtcNow); return false;
+      l.Add(now); return false;
     }
   }
 }

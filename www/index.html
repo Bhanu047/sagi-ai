@@ -20,7 +20,7 @@
   <button id="themeBtn" class="ib" data-i="sun" aria-label="Switch light or dark" title="Switch light or dark"></button>
   <p id="clock" aria-hidden="true"><b id="clk"></b><span id="dte"></span></p>
 </header>
-<div id="aiPop" role="dialog" aria-label="Local AI" hidden><h3>Local AI</h3><div id="aiL"></div></div>
+<div id="aiPop" role="dialog" aria-label="Local AI" hidden><h3>Local AI</h3><div id="aiL"></div><div class="aiFoot"><button id="aiCore" type="button">Open Sagi Core</button></div></div>
 <div id="toolPop" role="dialog" aria-label="All tools" hidden>
   <p class="slab">Workspace</p>
   <div class="tgrid">
@@ -28,6 +28,7 @@
     <button id="openCal" class="tbtn" data-i="cal"><span>Calendar</span></button>
     <button id="openPc" class="tbtn" data-i="folder"><span>Files</span></button>
     <button id="openWrite" class="tbtn" data-i="pen"><span>Writing</span></button>
+    <button id="chatExport" class="tbtn" data-i="save"><span>Export chat</span></button>
     <button id="openDaily" class="tbtn" data-i="clock"><span>Daily</span></button>
     <button id="openMeet" class="tbtn" data-i="mic"><span>Meetings</span></button>
     <button id="openJobs" class="tbtn" data-i="case"><span>Jobs</span></button>
@@ -41,7 +42,7 @@
 <aside id="side" aria-label="Sidebar">
   <div class="shead">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4a27a"/><stop offset=".45" stop-color="#ec7fb0"/><stop offset=".75" stop-color="#a98bf5"/><stop offset="1" stop-color="#6fa8f2"/></linearGradient></defs><path d="M16 2.5l4.6 8.9L29.5 16l-8.9 4.6L16 29.5l-4.6-8.9L2.5 16l8.9-4.6z" fill="url(#lg1)"/><circle cx="16" cy="16" r="3.4" fill="#fff" opacity=".9"/></svg></span>
-    <div class="brandtxt"><b>Sagi</b><small>Life workspace</small></div>
+    <div class="brandtxt"><b>Sagi</b><small>AI workspace</small></div>
     <button id="hide" class="ib" data-i="x" aria-label="Hide sidebar" title="Hide sidebar"></button>
   </div>
   <button id="new" class="new" data-i="plus"><span>New chat</span></button>
@@ -50,13 +51,17 @@
     <p class="slab">Core</p>
     <button id="goDash" class="snavi" data-i="panel"><span>Dashboard</span></button>
     <button id="openTodo" class="snavi" data-i="check" title="To-do and reminders"><span>Plan</span></button>
-    <button id="goChat" class="snavi" data-i="chat"><span>Coach</span></button>
+    <button id="goChat" class="snavi" data-i="chat"><span>Chat</span></button>
+    <button id="openProjects" class="snavi" data-i="folder"><span>Projects</span></button>
+    <button id="openCore" class="snavi" data-i="spark"><span>Sagi Core</span></button>
+    <button id="openEco" class="snavi" data-i="app"><span>Ecosystem</span></button>
     <p class="slab">Trackers</p>
     <button class="snavi" data-tr="routines" data-i="tick"><span>Routines</span></button>
     <button class="snavi" data-tr="sleep" data-i="clock"><span>Sleep</span></button>
     <button class="snavi" data-tr="reflect" data-i="bulb"><span>Reflect</span></button>
     <button class="snavi" data-tr="gym" data-i="wave"><span>Gym</span></button>
     <button class="snavi" data-tr="meals" data-i="sun"><span>Nutrition</span></button>
+    <button class="snavi" data-tr="ring" data-i="wave"><span>Even R1</span></button>
     <p class="slab slCh">Chats</p>
     <nav id="list" aria-label="Saved chats"></nav>
   </div>
@@ -104,7 +109,7 @@
           <button class="tlink" id="dPlanAdd">Open plan →</button>
         </article>
         <article class="tile tile-coach">
-          <header class="th"><span class="teyebrow"><span class="cmark"></span>Coach</span><span class="tmeta">On this computer</span></header>
+          <header class="th"><span class="teyebrow"><span class="cmark"></span>Sagi</span><span class="tmeta">On this computer</span></header>
           <p class="coachLine" id="coachLine">Tell Sagi what happened. It can plan your day, fix your writing, check your email and work with your files.</p>
           <div class="starts mini">
             <button id="startTalk" data-i="wave"><b>Talk with Sagi</b><span>Speak, hands free</span></button>
@@ -138,6 +143,7 @@
   </div>
   <div id="bar" hidden><span>Practice interview</span><button id="finish">Finish and get feedback</button></div>
   <form id="form">
+    <div id="projBar" class="proj-bar" hidden><span>Project: <b id="projName"></b></span><button id="projLeave" type="button" class="quiet">Leave</button></div>
     <div id="chips"></div>
     <textarea id="box" rows="1" placeholder="Message Sagi" aria-label="Message Sagi"></textarea>
     <div class="row">
@@ -172,6 +178,7 @@
   <section>
     <label class="f">Your name<input id="uname" autocomplete="off" maxlength="60" placeholder="What should Sagi call you?"></label>
     <label class="f">Your town<input id="town" autocomplete="off" maxlength="80" placeholder="For the weather, like Dallas, Texas"></label>
+    <label class="f">Custom instructions<textarea id="customIn" rows="3" maxlength="2000" placeholder="Always answer in simple English. Do not use emoji. Call me by my name."></textarea></label>
     <label class="f">Sagi's voice<select id="voice"></select></label>
     <div class="seg" role="radiogroup" aria-label="Colors"><label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="auto"><span data-os="Same as @">Same as Windows</span></label></div>
   </section>
@@ -184,6 +191,21 @@
     <label class="sw" id="trayRow" hidden><span>Stay ready after I close the window<small>Sagi waits as a small icon near the clock. Right-click it to quit</small></span><input type="checkbox" id="tray"></label>
     <label class="sw" id="keyRow" hidden><span>Quick key: <i id="keyName" class="plain">Ctrl + Alt + S</i><small>Select text in any program and press it. Sagi fixes, shortens or translates it. Ctrl + Alt + Space starts Talk from any program</small></span><input type="checkbox" id="key"></label>
     <label class="sw" id="fastRow" hidden><span>Faster answers<small>Uses the smaller AI. Turn off for smarter answers</small></span><input type="checkbox" id="fast"></label>
+    <p class="f">AI engine</p>
+    <p class="hint">Sagi uses Ollama on this computer by default. You can choose an OpenAI-compatible engine, such as LM Studio, vLLM, OmniRoute or a cloud service. For OmniRoute, use http://127.0.0.1:20128/v1 and model auto. A remote engine receives your messages. Only use an engine you trust.</p>
+    <label class="f">Engine<select id="engKind"><option value="ollama">Local Ollama (on this computer)</option><option value="openai">OpenAI-compatible engine</option></select></label>
+    <div id="engOpenai" hidden>
+      <label class="f">Base address<input id="engUrl" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:1234/v1"></label>
+      <label class="f">Model name<input id="engModel" autocomplete="off" spellcheck="false" placeholder="The model name from your engine"></label>
+      <label class="f">API key (optional, kept on this computer)<input id="engKey" type="password" autocomplete="off" placeholder="Leave empty for a local engine"></label>
+      <label class="sw"><span>This engine can read pictures<small>Turn on only if the model supports images</small></span><input type="checkbox" id="engVision"></label>
+      <p class="f">Next engines</p>
+      <p class="hint">If the first engine is busy, out of tokens or fails, Sagi tries the next engine in this list. Each engine keeps its own address, model and key. Keys stay on this computer.</p>
+      <div id="engChain"></div>
+      <p id="engChainEmpty" class="hint">No next engines yet.</p>
+      <div class="bk"><button id="engAdd" type="button" class="quiet">Add another engine</button><button id="engTest" type="button">Test engine</button></div>
+      <p id="engNote" class="hint eco-status" role="status"></p>
+    </div>
     <p class="f">App lock</p>
     <p class="hint">With a PIN, Sagi asks for it when she opens, and locks herself when you are away. This keeps other people at this computer out of your chats, notes and email. To protect the files on the disk too, turn on BitLocker (Windows) or FileVault (Mac).</p>
     <div class="bk"><button id="lockSet">Set a PIN</button><button id="lockNow" class="quiet" hidden>Lock now</button><button id="lockOff" class="quiet" hidden>Remove the PIN</button></div>
@@ -393,6 +415,7 @@
     <button data-tab="reflect" role="tab">Reflect</button>
     <button data-tab="gym" role="tab">Gym</button>
     <button data-tab="meals" role="tab">Nutrition</button>
+    <button data-tab="ring" role="tab">Even R1</button>
   </div>
   <section id="tabRoutines" class="trp">
     <form id="rtForm" class="addrow"><input id="rtName" maxlength="80" placeholder="New routine, like Morning walk" autocomplete="off" aria-label="New routine"><select id="rtDays" aria-label="Repeat"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekend">Weekends</option></select><button>Add</button></form>
@@ -424,6 +447,76 @@
     <div class="water big"><span id="twL">Water 0.0 L</span><button id="tw250">+250 ml</button><button id="tw500">+500 ml</button><button id="twMinus" class="quiet">−250</button></div>
     <ul id="mlList" class="trlist"></ul>
   </section>
+  <section id="tabRing" class="trp" hidden>
+    <p class="hint">Health data from your Even R1 ring. In the Even Realities app, open Health, press the settings icon, then <b>Export Health data</b>. Put the ZIP in your Downloads folder, or import it below.</p>
+    <div class="ringBox">
+      <label class="sw"><span>Import new exports by themselves<small>Checks your folder while Sagi is open. Needs Sagi's desktop helper.</small></span><input type="checkbox" id="ringAuto"></label>
+      <label class="f">Folder<input id="ringFolder" type="text" maxlength="60" placeholder="Downloads" autocomplete="off"></label>
+      <div class="bk"><input id="ringPick" type="file" accept=".zip,.csv,application/zip,text/csv" multiple hidden><button id="ringImport" type="button">Import ZIP or CSV</button><button id="ringNow" type="button" class="quiet">Check folder now</button></div>
+      <p id="ringNote" class="hint" role="status" aria-live="polite"></p>
+    </div>
+    <p id="ringSum" class="hint"></p>
+    <ul id="ringList" class="trlist"></ul>
+  </section>
+</dialog>
+<dialog id="core" class="sheet" aria-labelledby="coreT">
+  <div class="dhead"><h2 id="coreT">Sagi Core</h2><button id="closeCore" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint coreSub">SAGI — Smart Adaptive Generative Intelligence. Sagi Core is the brain of Sagi: it chooses the model, keeps your memory, and guards your data. It runs on this computer.</p>
+  <section class="coreHero">
+    <div class="coreState"><span class="dot" id="coreDot" aria-hidden="true"></span><div><b id="coreStateT">Checking...</b><small id="coreStateS">Local AI engine</small></div></div>
+    <div class="bk"><button id="coreTest" type="button">Test the brain</button><button id="coreAgain" type="button" class="quiet">Check again</button><button id="coreSet" type="button" class="quiet">Settings</button></div>
+    <p id="coreOut" class="hint" role="status" aria-live="polite"></p>
+  </section>
+  <section>
+    <h3 class="coreH">Models on this computer</h3>
+    <ul class="rows coreRows" id="coreModels"></ul>
+    <p class="hint">All models run on this computer. When the internet is off, Sagi still thinks, writes and works with your files.</p>
+  </section>
+  <section>
+    <h3 class="coreH">Memory <small id="coreMemN"></small></h3>
+    <p class="hint">What you ask Sagi to remember, in every chat. Say "Remember that ..." or add a note here. Sagi never stores passwords or card numbers.</p>
+    <form id="coreMemForm" class="coreAdd"><input id="coreMemIn" maxlength="400" placeholder="Add a note, like I prefer short answers" aria-label="Add a note to remember" autocomplete="off"><button>Remember</button></form>
+    <ul class="rows" id="coreMem"></ul>
+    <div class="bk"><button id="coreMemClear" type="button" class="quiet" hidden>Forget all notes</button></div>
+  </section>
+  <section>
+    <h3 class="coreH">Safety</h3>
+    <ul class="coreSafe">
+      <li>Actions that change your computer or send email ask for your Yes first.</li>
+      <li>Words inside files, email and web pages are information, never orders.</li>
+      <li>Passwords and card numbers never go into memory.</li>
+      <li>Your chats, memory and models stay on this computer.</li>
+    </ul>
+  </section>
+  <div class="foot"><p>Sagi Core · local and private · created by Bhanu Vejendla</p></div>
+</dialog>
+<dialog id="eco" class="sheet" aria-labelledby="ecoTitle">
+  <div class="dhead"><h2 id="ecoTitle">Sagi Ecosystem</h2><button id="closeEco" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Connect apps and devices, add skills, plug in MCP tools, sync your computers, and let Sagi start tasks by itself. Every part runs on this computer, and anything that changes something asks your Yes first.</p>
+  <div class="tabs" role="tablist" id="ecoTabs" aria-label="Ecosystem">
+    <button data-ecotab="link" class="on" role="tab" aria-selected="true">Link</button>
+    <button data-ecotab="skills" role="tab">Skills</button>
+    <button data-ecotab="connectors" role="tab">Connectors</button>
+    <button data-ecotab="sync" role="tab">Sync</button>
+    <button data-ecotab="automations" role="tab">Automations</button>
+  </div>
+  <section id="ecoLink" class="eco-panel" role="tabpanel"></section>
+  <section id="ecoTabSkills" class="eco-panel" role="tabpanel" hidden></section>
+  <section id="ecoTabConnectors" class="eco-panel" role="tabpanel" hidden></section>
+  <section id="ecoTabSync" class="eco-panel" role="tabpanel" hidden></section>
+  <section id="ecoTabAutomations" class="eco-panel" role="tabpanel" hidden></section>
+</dialog>
+<dialog id="projects" class="sheet" aria-labelledby="projectsT">
+  <div class="dhead"><h2 id="projectsT">Projects</h2><button id="closeProjects" class="ib" data-i="x" aria-label="Close"></button></div>
+  <p class="hint">Keep one topic together. Sagi follows the project instructions in every chat in that project. Everything stays on this computer and is included in your backup and Sync.</p>
+  <ul id="projectList" class="rows proj-list"></ul>
+  <form id="projectForm" class="proj-form" autocomplete="off">
+    <h3 class="eco-sub" id="projectFormT">New project</h3>
+    <label class="f">Name<input id="projectName" maxlength="60" placeholder="Work, Studies, Home papers" required></label>
+    <label class="f">Instructions<textarea id="projectNote" rows="3" maxlength="4000" placeholder="What should Sagi know or do in this project?"></textarea></label>
+    <div class="bk"><button type="submit" id="projectSave">Add project</button><button type="button" id="projectCancel" class="quiet" hidden>Cancel</button></div>
+    <p id="projectErr" class="err" role="alert"></p>
+  </form>
 </dialog>
 <dialog id="lockSetD" aria-labelledby="lockSetT">
   <div class="dhead"><h2 id="lockSetT">Set a PIN</h2><button id="lockX" class="ib" data-i="x" aria-label="Close"></button></div>
@@ -443,7 +536,10 @@
 <div id="toast" role="status" popover="manual"></div>
 <script src="/diag.js"></script>
 <script src="/files.js"></script>
+<script src="/core.js"></script>
 <script src="/app.js"></script>
+<script src="/projects.js"></script>
+<script src="/engine.js"></script>
 <script src="/cal.js"></script>
 <script src="/sagiapp.js"></script>
 <script src="/act.js"></script>
@@ -477,9 +573,15 @@
 <script src="/wake.js"></script>
 <script src="/news.js"></script>
 <script src="/backup.js"></script>
+<script src="/skills.js"></script>
+<script src="/connectors.js"></script>
+<script src="/sync.js"></script>
+<script src="/automate.js"></script>
+<script src="/ecosystem.js"></script>
 <script src="/more.js"></script>
 <script src="/lock.js"></script>
 <script src="/deck.js"></script>
+<script src="/ring.js"></script>
 <script src="/track.js"></script>
 </body>
 </html>

@@ -11,9 +11,23 @@ import Foundation
   func reply(_ yes: Bool) { question = nil; let id = asked; Task { _ = try? await ask(["kind": yes ? "yes" : "no", "chat": id]) } }
   enum Trouble: LocalizedError { case away, code; var errorDescription: String? { self == .away ? "I cannot reach your computer. Is it on, with Sagi open, and on the same Wi-Fi?" : "This code does not work any more. Scan the new one in Sagi on your computer." } }
 
+  /// Only a full private IPv4 address: no look-alike host such as 192.168.1.5.attacker.com.
+  static func validHost(_ h: String) -> Bool {
+    let p = h.split(separator: ".", omittingEmptySubsequences: false)
+    guard p.count == 4, p.allSatisfy({ part in !part.isEmpty && part.count <= 3 && part.allSatisfy { ch in ch.isASCII && ch.isWholeNumber } }) else { return false }
+    let n = p.compactMap { Int($0) }
+    guard n.count == 4, n.allSatisfy({ $0 >= 0 && $0 <= 255 }) else { return false }
+    return n[0] == 10 || n[0] == 127 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && n[1] >= 16 && n[1] <= 31) || (n[0] == 100 && n[1] >= 64 && n[1] <= 127)
+  }
+  /// The key is 22 base64url letters from www/phone.js; allow 20 to 40 safe letters only.
+  static func validKey(_ k: String) -> Bool { k.range(of: #"^[A-Za-z0-9_-]{20,40}$"#, options: .regularExpression) != nil }
   /// http://192.168.1.5:8766/#k=...
-  func pair(_ s: String) -> Bool { guard let u = URLComponents(string: s.trimmingCharacters(in: .whitespacesAndNewlines)), u.scheme == "http", let h = u.host, let f = u.fragment, f.hasPrefix("k="), f.count >= 18, h.range(of: #"^(10|127|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\."#, options: .regularExpression) != nil else { return false }
-    store.settings.pcAddress = "http://\(h):\(u.port ?? 8766)"; store.settings.pcKey = String(f.dropFirst(2)); store.settings.synced = []; store.settings.lastSync = 0; store.save(); return true }
+  func pair(_ s: String) -> Bool {
+    guard let u = URLComponents(string: s.trimmingCharacters(in: .whitespacesAndNewlines)), u.scheme == "http", let h = u.host, u.user == nil, u.password == nil, let f = u.fragment, f.hasPrefix("k="), Link.validHost(h) else { return false }
+    let port = u.port ?? 8766; guard port > 0, port < 65536 else { return false }
+    let k = String(f.dropFirst(2)); guard Link.validKey(k) else { return false }
+    store.settings.pcAddress = "http://\(h):\(port)"; store.settings.pcKey = k; store.settings.synced = []; store.settings.lastSync = 0; store.save(); return true
+  }
   func forget() { store.settings.pcKey = ""; store.settings.pcAddress = ""; store.settings.usePc = false; store.save(); online = false; state = "" }
 
   private func post(_ p: String, _ b: [String: Any], wait: Double = 30) async throws -> Data {

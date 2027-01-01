@@ -41,7 +41,8 @@ public static class SagiPilot {
   [DllImport("user32", SetLastError = true)] static extern uint SendInput(uint n, Input[] l, int size);
 
   // Programs Sagi never drives: shells, system tools, password managers, the sign-in and safety windows of Windows.
-  static readonly HashSet<string> Never = new HashSet<string>("cmd powershell pwsh powershell_ise windowsterminal wt conhost openconsole regedit mmc taskmgr putty mintty bash wsl ubuntu consent credentialuibroker lockapp logonui keepass keepassxc 1password bitwarden lastpass dashlane nordpass enpass roboform proton-pass securityhealthsystray sechealthui sagi".Split(' '), StringComparer.OrdinalIgnoreCase);
+  // Keep this list exactly equal to Shells in act/Act.cs: shells, system tools, password managers, sign-in windows and Sagi itself.
+  static readonly HashSet<string> Never = new HashSet<string>("cmd powershell pwsh powershell_ise windowsterminal wt conhost openconsole regedit mmc taskmgr putty mintty bash wsl ubuntu consent credentialuibroker lockapp logonui keepass keepassxc 1password bitwarden lastpass dashlane nordpass enpass roboform proton-pass protonpass securityhealthsystray sechealthui sagi".Split(' '), StringComparer.OrdinalIgnoreCase);
   // Windows whose title shows money or passwords: banks, payments, sign-in pages.
   static readonly Regex Money = new Regex(@"\b(?:bank|banking|net ?banking|paypal|venmo|zelle|cash ?app|wise|revolut|stripe|coinbase|binance|kraken|metamask|wallet|crypto|brokerage|robinhood|fidelity|vanguard|schwab|etrade|zerodha|groww|upi|paytm|phonepe|gpay|google pay|checkout|payment|pay now|sign in|sign-in|signin|log in|login|password|passwort|contraseña|mot de passe|2fa|two-factor|verification code)\b", RegexOptions.IgnoreCase);
   // A press that sends, buys, pays, deletes, posts or cannot be undone needs the owner's Yes.
@@ -49,6 +50,23 @@ public static class SagiPilot {
 
   static string Title(IntPtr h) { StringBuilder s = new StringBuilder(400); GetWindowText(h, s, 400); return s.ToString(); }
   static string Program(IntPtr h) { try { uint id; GetWindowThreadProcessId(h, out id); using (Process p = Process.GetProcessById((int)id)) return p.ProcessName; } catch { return ""; } }
+
+  // A control, its dialog, the window title or the program name can all show that a step changes or sends something.
+  static bool Risk(string text) { return !string.IsNullOrEmpty(text) && (Risky.IsMatch(text) || Money.IsMatch(text)); }
+  static bool RiskyAt(string name, AutomationElement e) {
+    if (Risk(name)) return true;
+    if (win != IntPtr.Zero && (Risk(Title(win)) || Risk(Program(win)))) return true;
+    try {
+      AutomationElement x = e;
+      for (int k = 0; k < 8 && x != null; k++) {
+        if (Risk(x.Current.Name ?? "")) return true;
+        AutomationElement p = TreeWalker.ControlViewWalker.GetParent(x);
+        if (p == null || Automation.Compare(p, AutomationElement.RootElement)) break;
+        x = p;
+      }
+    } catch { }
+    return false;
+  }
 
   // One request of the owner is one "turn". Esc twice stops that turn; the next request starts fresh.
   static IntPtr win = IntPtr.Zero; static List<AutomationElement> seen = new List<AutomationElement>(); static string turn = "", stopped = ""; static int steps;
@@ -176,18 +194,31 @@ public static class SagiPilot {
   // What a number is, so the page can ask the owner before a risky press.
   static byte[] What(int n) {
     AutomationElement e = Get(n); AutomationElement.AutomationElementInformation i = e.Current;
-    return Out(new { ok = true, name = i.Name, kind = Kind(i.ControlType), window = Title(win), program = Program(win), risky = Risky.IsMatch(i.Name ?? ""), password = i.IsPassword });
+    return Out(new { ok = true, name = i.Name, kind = Kind(i.ControlType), window = Title(win), program = Program(win), risky = RiskyAt(i.Name, e), password = i.IsPassword });
   }
 
   static byte[] Act(int n, string kind, string text, bool yes) {
     if (++steps > 60) throw new Exception("That is many steps for one request, so Sagi stopped. Tell the owner what is done and what is left.");
-    if (kind == "key") return Press(text);
+    if (kind == "key") {
+      AutomationElement f = null; try { f = AutomationElement.FocusedElement; } catch { }
+      bool risk = Risk(Title(win)) || Risk(Program(win));
+      if (f != null) {
+        if (f.Current.IsPassword) throw new Exception("That is a password box. Sagi never types passwords: the owner types it.");
+        if (Risk(f.Current.Name ?? "")) risk = true;
+        try {
+          AutomationElement up = f;
+          for (int k = 0; k < 8 && up != null; k++) { if (Risk(up.Current.Name ?? "")) { risk = true; break; } AutomationElement p = TreeWalker.ControlViewWalker.GetParent(up); if (p == null || Automation.Compare(p, AutomationElement.RootElement)) break; up = p; }
+        } catch { }
+      }
+      if (risk && !yes) throw new Exception("NEEDS_YES: pressing " + text + (win != IntPtr.Zero ? " in \"" + Title(win) + "\"" : ""));
+      return Press(text);
+    }
     if (kind == "scroll") return Scroll(n, text);
     AutomationElement e = Get(n); AutomationElement.AutomationElementInformation i = e.Current;
     if (!i.IsEnabled) throw new Exception("\"" + i.Name + "\" cannot be used right now.");
     Front(win);
     if (kind == "click") {
-      if (Risky.IsMatch(i.Name ?? "") && !yes) throw new Exception("NEEDS_YES: \"" + i.Name + "\"");
+      if (RiskyAt(i.Name, e) && !yes) throw new Exception("NEEDS_YES: \"" + (i.Name == "" ? Kind(i.ControlType) : i.Name) + "\" in \"" + Title(win) + "\"");
       object p;
       // A menu opens with Expand. In new Windows apps, Invoke on a menu name does nothing.
       if (i.ControlType == ControlType.MenuItem && e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState != ExpandCollapseState.LeafNode) { ExpandCollapsePattern x = (ExpandCollapsePattern)p; if (x.Current.ExpandCollapseState == ExpandCollapseState.Expanded) x.Collapse(); else x.Expand(); }
@@ -200,6 +231,7 @@ public static class SagiPilot {
     }
     if (kind == "type" || kind == "replace") {
       if (i.IsPassword) throw new Exception("That is a password box. Sagi never types passwords: the owner types it.");
+      if (RiskyAt(i.Name, e) && !yes) throw new Exception("NEEDS_YES: typing into \"" + (i.Name == "" ? Kind(i.ControlType) : i.Name) + "\" in \"" + Title(win) + "\"");
       if (text.Length > 5000) throw new Exception("That is too long to type.");
       object vp;
       if (kind == "replace" && e.TryGetCurrentPattern(ValuePattern.Pattern, out vp) && !((ValuePattern)vp).Current.IsReadOnly) { ((ValuePattern)vp).SetValue(text); }

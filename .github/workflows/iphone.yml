@@ -1,6 +1,8 @@
 name: iPhone app
 on:
-  push: { branches: [iphone] }
+  push: { branches: [iphone, main], paths: ["ios/**", "tests/iphone.sh", ".github/workflows/iphone.yml"] }
+  pull_request:
+    paths: ["ios/**", "tests/iphone.sh", ".github/workflows/iphone.yml"]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -21,12 +23,13 @@ jobs:
       - run: tests/iphone.sh ipa
       - uses: actions/upload-artifact@v4
         with: { name: 'Sagi-iPhone-${{ matrix.os }}', path: /tmp/ipa/Sagi-iPhone.ipa }
-      - if: ${{ !contains(github.event.head_commit.message, 'quick') }}
+      - if: ${{ !contains(github.event.head_commit.message || '', 'quick') }}
         run: tests/iphone.sh
   # A test version: anyone can download it, but Sagi on the computer does not see it as an update.
   publish:
     needs: iphone
-    if: ${{ !cancelled() }}
+    # Test versions come from the iphone branch or a manual run. A pull request never publishes.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/iphone' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
     env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}' }

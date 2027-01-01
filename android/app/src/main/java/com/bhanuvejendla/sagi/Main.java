@@ -111,7 +111,13 @@ public final class Main extends Activity {
     @Override protected void onDestroy() { if (ear != null) ear.destroy(); mouth.shutdown(); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
 
     private static final java.util.Set<String> SITES = new java.util.HashSet<>(java.util.Arrays.asList("news.google.com", "en.wikipedia.org", "api.open-meteo.com", "geocoding-api.open-meteo.com"));
-    private static final String AT_HOME = "http://(10|127|192\\.168|172\\.(1[6-9]|2\\d|3[01])|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))(\\.\\d{1,3}){1,3}:\\d{2,5}/p/(send|read)";
+    /** Only a private or home-network IPv4 address, with four checked numbers of 0 to 255. */
+    private static boolean homeHost(String h) {
+        String[] p = h.split("\\.", -1); if (p.length != 4) return false;
+        int[] n = new int[4];
+        for (int i = 0; i < 4; i++) { if (!p[i].matches("\\d{1,3}")) return false; n[i] = Integer.parseInt(p[i]); if (n[i] > 255) return false; }
+        return n[0] == 10 || n[0] == 127 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && n[1] >= 16 && n[1] <= 31) || (n[0] == 100 && n[1] >= 64 && n[1] <= 127);
+    }
     private static String read(HttpURLConnection c) throws java.io.IOException { try (InputStream in = c.getInputStream()) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 8_000_000) throw new java.io.IOException("too long"); } return o.toString("UTF-8"); } }
 
     /** What the pages can ask for. Only the pages inside the app are ever shown, so nobody else can call this. */
@@ -140,8 +146,19 @@ public final class Main extends Activity {
         }
 
         @JavascriptInterface public void get(int id, String u) { net.execute(() -> { try { URL l = new URL(u); if (!"https".equals(l.getProtocol()) || !SITES.contains(l.getHost())) throw new java.io.IOException("no"); HttpURLConnection c = (HttpURLConnection) l.openConnection(); c.setConnectTimeout(12000); c.setReadTimeout(15000); c.setRequestProperty("User-Agent", "SagiAI/1.0 (https://github.com/Bhanu047/sagi-ai)"); if (c.getResponseCode() != 200) throw new java.io.IOException("" + c.getResponseCode()); nat("ok", id, read(c)); } catch (Exception e) { nat("no", id, "net"); } }); }
-        /** Only Sagi on the owner's computer: an address at home or in the owner's private network. */
-        @JavascriptInterface public void post(int id, String u, String body, String head, int wait) { net.execute(() -> { try { if (!u.matches(AT_HOME)) throw new java.io.IOException("no"); HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection(); c.setInstanceFollowRedirects(false); c.setConnectTimeout(Math.min(wait, 6000)); c.setReadTimeout(wait); c.setRequestMethod("POST"); c.setDoOutput(true); JSONObject h = new JSONObject(head); for (java.util.Iterator<String> i = h.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, h.getString(k)); } byte[] b = Brain.b(body); c.setFixedLengthStreamingMode(b.length); try (OutputStream o = c.getOutputStream()) { o.write(b); } int code = c.getResponseCode(); if (code != 200) nat("no", id, "" + code); else nat("ok", id, read(c)); } catch (Exception e) { nat("no", id, "0"); } }); }
+        /** Only Sagi on the owner's computer: a private address, the two phone paths, and the two allowed headers. */
+        @JavascriptInterface public void post(int id, String u, String body, String head, int wait) { net.execute(() -> { try {
+            URL l = new URL(u); String host = l.getHost(); int port = l.getPort(); String path = l.getPath();
+            if (!"http".equals(l.getProtocol()) || l.getUserInfo() != null || !homeHost(host) || port < 1024 || port > 65535 || (!"/p/send".equals(path) && !"/p/read".equals(path))) throw new java.io.IOException("no");
+            JSONObject h = new JSONObject(head); String origin = h.optString("Origin", ""), key = h.optString("X-Sagi-Key", "");
+            if (!origin.equals("http://" + host + ":" + port) || !key.matches("[A-Za-z0-9_-]{20,40}")) throw new java.io.IOException("no");
+            byte[] b = Brain.b(body); if (b.length > 2_000_000) throw new java.io.IOException("no");
+            int ms = Math.max(1000, Math.min(wait, 60000));
+            HttpURLConnection c = (HttpURLConnection) l.openConnection(); c.setInstanceFollowRedirects(false); c.setConnectTimeout(Math.min(ms, 6000)); c.setReadTimeout(ms); c.setRequestMethod("POST"); c.setDoOutput(true);
+            c.setRequestProperty("Origin", origin); c.setRequestProperty("X-Sagi-Key", key);
+            c.setFixedLengthStreamingMode(b.length); try (OutputStream o = c.getOutputStream()) { o.write(b); }
+            int code = c.getResponseCode(); if (code != 200) nat("no", id, "" + code); else nat("ok", id, read(c));
+        } catch (Exception e) { nat("no", id, "0"); } }); }
 
         @JavascriptInterface public void ring(String l) { Bell.set(Main.this, l); }
         @JavascriptInterface public void mayNotify() { if (Build.VERSION.SDK_INT >= 33) ui.post(() -> need(Manifest.permission.POST_NOTIFICATIONS, () -> { })); }

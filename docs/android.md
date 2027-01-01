@@ -1,25 +1,9 @@
 # Sagi on your Android phone
 
-> **The Android app moved to [Sagi Phone](https://github.com/Bhanu047/sagi-phone).** The newest app and guide are there. This page is about the older version.
+> **The old Android app in this repository is retired.** It is no longer signed or published. CI only builds it to check that the old sources still work. Use [Sagi Phone](https://github.com/Bhanu047/sagi-phone) for the Android app and its guide.
 
-Sagi's AI (Qwen) runs **inside your phone**. It works without your computer, and without internet too, except for news, weather and other fresh facts.
+Sagi Phone runs Sagi's AI (Qwen) **inside your phone**. It works without your computer, and without internet too, except for news, weather and other fresh facts.
 
-You need Android 9 or newer, a 64-bit phone with 6 GB of memory or more, and 3 GB of free space.
+You need Android 9 or newer, a 64-bit phone with 6 GB of memory or more, and 3 GB of free space. These numbers are for the Android app on the phone. Sagi desktop is a different app and needs 8 GB or more on the computer.
 
-## Put it on your phone (free, no computer needed)
-
-1. On the phone, open the [Android release](https://github.com/Bhanu047/sagi-ai/releases/tag/android-1.00) and tap **Sagi-Android.apk**.
-2. Open the downloaded file. Android asks if this source may install apps: allow it for your browser.
-3. Tap **Install**. If Play Protect warns that it does not know the app, tap **More details**, then **Install anyway**.
-4. Open Sagi and press **Download Sagi's AI**. It is 1.3 GB, so use Wi-Fi.
-
-The app does not stop after 7 days. To get a newer version, install the new file over the old one. Your chats stay.
-
-## The same chats on your computer
-
-1. On the computer, open Sagi, then **Sagi on my phone**, and press **Turn on**.
-2. On the phone, open Sagi's settings and press **Scan the code on my computer**.
-
-## Talk without touching
-
-Press and hold the Sagi icon and choose **Talk to Sagi**. You can drag it to the home screen.
+The old app source stays in the `android/` folder for reference only. If you have the old app installed, install Sagi Phone from its repository and remove the old Sagi app. The old download links and the old update workflow are closed.

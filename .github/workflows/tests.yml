@@ -59,36 +59,7 @@ jobs:
           cp install.sh setup/setup.sh "Install Sagi.app/Contents/Resources/"; chmod +x "Install Sagi.app/Contents/Resources/"*.sh
           cp mac/sagi.icns "Install Sagi.app/Contents/Resources/applet.icns"
           codesign --force --deep -s - "Install Sagi.app"; codesign --verify --deep --strict "Install Sagi.app"
-      - name: Sign and notarize the Mac setup app, when a certificate is configured
-        env:
-          MAC_CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
-          MAC_CERT_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
-          MAC_TEAM_ID: ${{ secrets.MAC_TEAM_ID }}
-          MAC_NOTARY_USER: ${{ secrets.MAC_NOTARY_APPLE_ID }}
-          MAC_NOTARY_PASS: ${{ secrets.MAC_NOTARY_PASSWORD }}
-        run: |
-          if [ -n "$MAC_CERT" ]; then
-            echo "$MAC_CERT" | base64 -d > cert.p12
-            security create-keychain -p "$MAC_CERT_PASS" sagi.keychain
-            security unlock-keychain -p "$MAC_CERT_PASS" sagi.keychain
-            security import cert.p12 -k sagi.keychain -P "$MAC_CERT_PASS" -T /usr/bin/codesign
-            security set-key-partition-list -S apple-tool:,apple: -s -k "$MAC_CERT_PASS" sagi.keychain
-            ID=$(security find-identity -v -p codesigning sagi.keychain | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')
-            if [ -z "$ID" ]; then echo 'No Developer ID Application identity in the certificate'; exit 1; fi
-            codesign --force --deep --options runtime --timestamp --sign "$ID" "Install Sagi.app"
-            codesign --verify --deep --strict "Install Sagi.app"
-            ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip
-            xcrun notarytool submit Sagi-Mac-Setup.zip --apple-id "$MAC_NOTARY_USER" --password "$MAC_NOTARY_PASS" --team-id "$MAC_TEAM_ID" --wait
-            xcrun stapler staple "Install Sagi.app"
-            rm -f cert.p12
-          else
-            echo 'No signing certificate; the Mac setup app stays ad-hoc signed.'
-          fi
-          ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip; ls -l Sagi-Mac-Setup.zip
-      - uses: actions/upload-artifact@v4
-        with: { name: Sagi-Mac-Setup, path: Sagi-Mac-Setup.zip, retention-days: 7 }
-      - uses: actions/upload-artifact@v4
-        with: { name: SagiWindow, path: mac/SagiWindow, retention-days: 7 }
+
 
   # Computers with Apple chips are sometimes not free, so a release does not wait for this one.
   mac-apple:
@@ -142,23 +113,7 @@ jobs:
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           & $csc /nologo /target:winexe /optimize /out:Sagi-Setup.exe /win32icon:sagi.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll setup\Setup.cs
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path Sagi-Setup.exe)) { throw 'the setup program was not built' }
-      - name: Sign the setup program, when a certificate is configured
-        shell: powershell
-        env:
-          WIN_CERT: ${{ secrets.WIN_CERT_PFX_BASE64 }}
-          WIN_CERT_PASS: ${{ secrets.WIN_CERT_PASSWORD }}
-        run: |
-          if (-not $env:WIN_CERT) { Write-Host 'No signing certificate; Sagi-Setup.exe stays unsigned.'; exit 0 }
-          $pfx = Join-Path $env:RUNNER_TEMP 'sagi-cert.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT))
-          $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $tool) { throw 'signtool.exe was not found' }
-          & $tool.FullName sign /fd SHA256 /f $pfx /p $env:WIN_CERT_PASS /tr http://timestamp.digicert.com /td SHA256 Sagi-Setup.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Signing Sagi-Setup.exe failed' }
-          & $tool.FullName verify /pa Sagi-Setup.exe
-          Remove-Item $pfx -Force
-      - uses: actions/upload-artifact@v4
-        with: { name: Sagi-Setup, path: Sagi-Setup.exe, retention-days: 7 }
+
       - name: Install Sagi the way a person would
         shell: powershell
         run: |
@@ -220,9 +175,89 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: sagi-helper-linux, path: linux/sagi-helper, retention-days: 7 }
 
+  # Signing secrets are used here only. These jobs never run for a pull request.
+  mac-sign:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Build Sagi's own window
+        run: |
+          for a in x86_64 arm64; do swiftc -O -target $a-apple-macos13.0 window/Sagi.swift -o w-$a; done
+          lipo -create w-x86_64 w-arm64 -output mac/SagiWindow; rm w-x86_64 w-arm64
+      - name: Build the Mac setup app, for people who do not want Terminal
+        run: |
+          osacompile -o "Install Sagi.app" "setup/Install Sagi.applescript"
+          cp install.sh setup/setup.sh "Install Sagi.app/Contents/Resources/"; chmod +x "Install Sagi.app/Contents/Resources/"*.sh
+          cp mac/sagi.icns "Install Sagi.app/Contents/Resources/applet.icns"
+          codesign --force --deep -s - "Install Sagi.app"; codesign --verify --deep --strict "Install Sagi.app"
+      - name: Sign and notarize the Mac setup app, when a certificate is configured
+        env:
+          MAC_CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_TEAM_ID: ${{ secrets.MAC_TEAM_ID }}
+          MAC_NOTARY_USER: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+          MAC_NOTARY_PASS: ${{ secrets.MAC_NOTARY_PASSWORD }}
+        run: |
+          if [ -n "$MAC_CERT" ]; then
+            echo "$MAC_CERT" | base64 -d > cert.p12
+            security create-keychain -p "$MAC_CERT_PASS" sagi.keychain
+            security unlock-keychain -p "$MAC_CERT_PASS" sagi.keychain
+            security import cert.p12 -k sagi.keychain -P "$MAC_CERT_PASS" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$MAC_CERT_PASS" sagi.keychain
+            ID=$(security find-identity -v -p codesigning sagi.keychain | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')
+            if [ -z "$ID" ]; then echo 'No Developer ID Application identity in the certificate'; exit 1; fi
+            codesign --force --deep --options runtime --timestamp --sign "$ID" "Install Sagi.app"
+            codesign --verify --deep --strict "Install Sagi.app"
+            ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip
+            xcrun notarytool submit Sagi-Mac-Setup.zip --apple-id "$MAC_NOTARY_USER" --password "$MAC_NOTARY_PASS" --team-id "$MAC_TEAM_ID" --wait
+            xcrun stapler staple "Install Sagi.app"
+            rm -f cert.p12
+          else
+            echo 'No signing certificate; the Mac setup app stays ad-hoc signed.'
+          fi
+          ditto -c -k --keepParent "Install Sagi.app" Sagi-Mac-Setup.zip; ls -l Sagi-Mac-Setup.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: Sagi-Mac-Setup, path: Sagi-Mac-Setup.zip, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        with: { name: SagiWindow, path: mac/SagiWindow, retention-days: 7 }
+
+  windows-sign:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: Build the setup program, for people who do not want PowerShell
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize /out:Sagi-Setup.exe /win32icon:sagi.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll setup\Setup.cs
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path Sagi-Setup.exe)) { throw 'the setup program was not built' }
+      - name: Sign the setup program, when a certificate is configured
+        shell: powershell
+        env:
+          WIN_CERT: ${{ secrets.WIN_CERT_PFX_BASE64 }}
+          WIN_CERT_PASS: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          if (-not $env:WIN_CERT) { Write-Host 'No signing certificate; Sagi-Setup.exe stays unsigned.'; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP 'sagi-cert.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT))
+          $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $tool) { throw 'signtool.exe was not found' }
+          & $tool.FullName sign /fd SHA256 /f $pfx /p $env:WIN_CERT_PASS /tr http://timestamp.digicert.com /td SHA256 Sagi-Setup.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Signing Sagi-Setup.exe failed' }
+          & $tool.FullName verify /pa Sagi-Setup.exe
+          Remove-Item $pfx -Force
+      - uses: actions/upload-artifact@v4
+        with: { name: Sagi-Setup, path: Sagi-Setup.exe, retention-days: 7 }
+
   release:
     # The newer Mac is checked too, but GitHub often has no free one for a long time, so it does not hold back a release.
-    needs: [rules, mac, windows, linux]
+    needs: [rules, mac, windows, linux, mac-sign, windows-sign]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions: { contents: write }

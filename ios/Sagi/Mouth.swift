@@ -18,10 +18,12 @@ import Foundation
   }
   nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten n: Int64, totalBytesExpectedToWrite: Int64) { Task { @MainActor in self.part = Double(self.done + n) / 142_403_953 } }
   nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo l: URL) {
-    guard let f = Self.files.first(where: { $0.name == t.taskDescription }), let d = try? Data(contentsOf: l, options: .mappedIfSafe) else { return }
+    guard let f = Self.files.first(where: { $0.name == t.taskDescription }) else { Task { @MainActor in self.busy = false; self.state = "The voice download failed. Please try again." }; return }
+    guard let d = try? Data(contentsOf: l, options: .mappedIfSafe) else { Task { @MainActor in self.busy = false; self.state = "Sagi could not read the voice file. Please try again." }; return }
     let good = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() == f.sum
-    if good { var u = Self.path(f.name); try? FileManager.default.removeItem(at: u); try? FileManager.default.moveItem(at: l, to: u); var v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) }
-    Task { @MainActor in if good, FileManager.default.fileExists(atPath: Self.path(f.name).path) { self.next() } else { self.busy = false; self.state = "The download was damaged. Please try again." } }
+    var saved = false
+    if good { let u = Self.path(f.name); try? FileManager.default.removeItem(at: u); do { try FileManager.default.moveItem(at: l, to: u); saved = true } catch { saved = false }; if saved { var v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) } }
+    Task { @MainActor in if good, saved || FileManager.default.fileExists(atPath: Self.path(f.name).path) { self.next() } else { self.busy = false; self.state = good ? "Sagi could not save the voice file. Check free space and try again." : "The download was damaged. Please try again." } }
   }
   nonisolated func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) { if e != nil { Task { @MainActor in self.busy = false; self.state = "The download stopped. Check your internet and try again." } } }
 }

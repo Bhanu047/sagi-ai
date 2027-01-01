@@ -199,7 +199,7 @@ struct Prefs: View {
   func foot(_ t: String) -> some View { Text(t).font(.body(15.5)).foregroundStyle(Color.mute).padding(.horizontal, 6).padding(.top, 9) }
   func box<C: View>(@ViewBuilder _ c: () -> C) -> some View { VStack(spacing: 0) { c() }.padding(.horizontal, 14).modifier(Boxed()) }
   var body: some View {
-    Sheet(title: "Settings") { you; notes; speech; look; computer; ai }.sheet(isPresented: $scan) { Scanner { s in scan = false; got(s) }.ignoresSafeArea() }.onDisappear { store.save() }
+    Sheet(title: "Settings") { if !store.lastError.isEmpty { Text(store.lastError).font(.body(15.5)).foregroundStyle(Color.bad).padding(.horizontal, 6).padding(.top, 9) }; you; notes; speech; look; computer; ai }.sheet(isPresented: $scan) { Scanner { s in scan = false; got(s) }.ignoresSafeArea() }.onDisappear { store.save() }
   }
   @ViewBuilder var you: some View { head("You").padding(.top, -20); box { Row(icon: "person") { field("What should Sagi call you?", $store.settings.name) }; Cut(); Row(icon: "mappin.and.ellipse") { field("Your town, for the weather", $store.settings.town) } } }
   func keep() { let n = note.trimmingCharacters(in: .whitespaces); if !n.isEmpty, !store.settings.notes.contains(n) { store.settings.notes.append(n) }; note = ""; store.save() }

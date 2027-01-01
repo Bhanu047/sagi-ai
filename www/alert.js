@@ -6,6 +6,7 @@ const Alert = (() => {
   const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1), cap = s => s.replace(/(^|[\s-])\p{L}/gu, c => c.toUpperCase());
   const ROBOT = /no-?reply|do-?not-?reply|newsletter|notif|marketing|mailer|promo|offers?@|deals?@|news@|info@|updates?@|alerts?@|digest|unsubscribe|support@|hello@|team@|billing@/i;
   const URGENT = /\b(?:urgent|asap|important|interview|offer letter|deadline|today|tomorrow|emergency|action (?:required|needed)|final notice|overdue|appointment)\b/i;
+  const locked = () => { try { return typeof Lock !== 'undefined' && Lock.on && Lock.on(); } catch { return false; } };
   const online = p => !p || /https?:|zoom|meet\.google|teams|webex|online|phone|call/i.test(p);
   // Which meetings need a word now? One with a real place needs time for the way there.
   function meetings(events, a = get(), now = Date.now()) {
@@ -31,13 +32,22 @@ const Alert = (() => {
     return null;
   }
   // Shown on the desktop, and said aloud when nobody is talking. At night only shown.
-  function tell(l) { const t = l.join(' '); More.notify(t); toast(t); const h = new Date().getHours(); if (!conv && !job && !rec && !Meeting.on && h >= 7 && h < 22) say(t); }
+  function tell(l) { if (locked()) return; const t = l.join(' '); More.notify(t); toast(t); const h = new Date().getHours(); if (!conv && !job && !rec && !Meeting.on && h >= 7 && h < 22) say(t); }
   let last = 0, busy1 = false;
   async function tick() {
-    if (busy1) return; busy1 = true; const a = get();
+    if (busy1 || locked()) return; busy1 = true; const a = get();
     try {
-      const l = Life.on && a.before ? meetings(await Life.today().catch(() => null)) : []; for (const [k] of l) a.told.push(k); a.told = a.told.slice(-60); const o = l.map(x => x[1]);
-      if ((a.people.length || a.all) && Date.now() - last > 29e4) { last = Date.now(); for (const b of Act.readable()) try { const r = mails(await Act.unread(b), a.top[b.email]); a.top[b.email] = r.top || 1; o.push(...r.say); } catch { } }
+      const l = Life.on && a.before ? meetings(await Life.today().catch(() => null)) : [], o = l.map(x => x[1]);
+      let tops = null, checked = false;
+      if ((a.people.length || a.all) && Date.now() - last > 29e4) {
+        tops = {};
+        for (const b of Act.readable()) try { const r = mails(await Act.unread(b), a.top[b.email]); tops[b.email] = r.top || 1; o.push(...r.say); } catch { }
+        checked = true;
+      }
+      // The app can lock while this waits for email or calendar. Do not mark anything as told then.
+      if (locked()) return;
+      if (checked) { last = Date.now(); Object.assign(a.top, tops); }
+      for (const [k] of l) a.told.push(k); a.told = a.told.slice(-60);
       if (l.length || o.length) { saveSet(); } if (o.length) tell(o);
     } catch { } finally { busy1 = false; }
   }

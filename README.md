@@ -1,16 +1,18 @@
 # Sagi AI
 
+**SAGI — Smart Adaptive Generative Intelligence.**
+
 **A free, private AI assistant that runs entirely on your own computer.**
 
 Talk to it. Let it control your Windows, Mac or Linux PC. Find files, handle email, set reminders, practice interviews, and more — without sending your data to the cloud.
 
 Created by [Bhanu Vejendla](https://bhanuvejendla.com).
 
-![Sagi's home: this computer on the left, her living core in the middle, your day on the right](docs/home.png)
+![Sagi's home: your plan, sleep, meals, mood and Sagi on one dashboard](docs/home.png)
 
 ## Quick start
 
-You need ~10 GB free disk space. 16 GB RAM is best (it still works with 8 GB using a smaller model).
+You need about 10 GB of free disk space and 8 GB of memory or more. 16 GB or more is best. Each platform has its own needs: see [Hardware and system requirements](#hardware-and-system-requirements).
 
 | Platform | Download | Then |
 |---|---|---|
@@ -29,21 +31,35 @@ One-line install options and more details are in the [Install](#install) section
 - **Files & email** — read, search, write and send (Gmail/Yahoo). Always asks before changing or deleting anything.
 - **Your day** — calendar, reminders, to-do list, morning briefing, meeting notes.
 - **Phone companion** — use it from your phone over Wi-Fi (or with [Sagi Phone](https://github.com/Bhanu047/sagi-phone) for a full Android desk companion).
-- **Privacy first** — chats, files and voice stay on your machine. Only search queries (or town name for weather) leave your computer.
+- **Privacy first** — chats, files and voice stay on your machine with local Ollama. Only search queries (or town name for weather) leave your computer. If you choose a remote AI engine, your messages go to that engine.
+- **Sagi Core** — one brain for models, memory and safety. It picks the right model for each task, keeps what you ask it to remember in one place, and asks your Yes before actions that change things. It works offline with local Ollama.
+- **Your AI engine** — use local Ollama by default, or connect any OpenAI-compatible engine, such as LM Studio, vLLM, OmniRoute or a cloud service. Add next engines too: if one is busy, out of tokens or fails, Sagi uses the next engine in the list. OmniRoute works as an engine with base address `http://127.0.0.1:20128/v1` and model `auto`. Sagi streams answers, sends tools and pictures, and supports JSON mode. Engine keys stay on this computer and are never synced or put in backups.
+- **Custom instructions** — set standing rules for every chat in Settings, and pick from 13 built-in skills, including deep research, compare options, study plan, trip plan, meeting brief, explain code and Wikipedia summary.
+- **Projects** — keep one topic together with a local project, standing instructions and its own chats. Export any chat as a Markdown file from Tools.
+- **Even R1 ring** — import the health export from the Even Realities app (a ZIP with CSV files) to keep your sleep, heart rate, HRV, blood oxygen, skin temperature, steps and calories in Sagi. Ring sleep fills the Sleep tracker, and you can ask Sagi about the numbers. Sagi can also pick up a new export from your Downloads folder by itself. Open **Even R1** in the sidebar.
+- **Ecosystem** — connect other apps with Sagi Link and its SDK, install skills, add MCP connectors (the desktop helper removes the CORS limit), sync your computers with a locked file, and let automations start tasks while Sagi is open or from a paired app. Open it from **Ecosystem** in the sidebar. On Windows, Skills and Automations work; Sagi Link, MCP connectors and file Sync need the Mac or Linux app.
 
 See the full list further down.
 
-![Talk happens inside your design: Orbit, Terminal, Daylight and Command centre](docs/conversation.png)
+![Talk with Sagi inside a project: clear answers, with the project instructions kept](docs/chat.png)
 
-![Sagi shows the list and waits for a Yes before she closes programs](docs/asks-first.png)
+![Sagi shows each email and waits for your Yes before she sends it](docs/yes.png)
 
-![Look: pick one of 11 living cores](docs/look.png)
+![Ask about your Even R1 ring: sleep, heart rate, HRV, oxygen and steps](docs/ring-chat.png)
 
-![Nine home designs to choose from in Look](docs/designs.jpg)
+![Even R1: import the Even Realities health export and keep each day on this computer](docs/ring.png)
 
-![The chat screen takes the look of your design](docs/chat-designs.jpg)
+![Projects keep one topic, its instructions and its chats together](docs/projects.png)
 
-![The All tools panel, drawn by each design in its own style](docs/all-tools.jpg)
+![Ecosystem: install skills, connect apps, sync computers and set automations](docs/ecosystem.png)
+
+![Automations: let Sagi start a task at a set time](docs/automations.png)
+
+![Choose a local or OpenAI-compatible AI engine, and add next engines if one fails](docs/engines.png)
+
+![Sagi Core: one brain for models, memory and safety](docs/core.png)
+
+![Appearance: light, dark or automatic theme, four accent colors and bigger text](docs/appearance.png)
 
 *The answers in these pictures are sample text.*
 
@@ -53,10 +69,11 @@ This is an early but usable version. Core features (chat, voice, computer contro
 
 ### Known limitations
 
-- Needs ~10 GB free disk space and works best with 16 GB RAM (falls back to a smaller model on 8 GB).
+- Needs a 64-bit computer with 8 GB of memory or more and about 10 GB of free disk space. 16 GB or more is best; on 8 GB, Sagi uses the smaller AI model.
 - The app is not yet code-signed, so Windows and Mac show a security warning on first run.
 - Web search requires a free Ollama account.
 - Phone companion requires your computer to be on (or use the separate [Sagi Phone](https://github.com/Bhanu047/sagi-phone) app for on-device AI).
+- On Windows, the Ecosystem hub has Skills and Automations. Sagi Link, MCP connectors and the Sync file need the Mac or Linux app.
 - Glasses support and some multi-language voices are still experimental.
 - Sagi can make mistakes — always check important facts, especially health, legal or money topics.
 
@@ -70,13 +87,16 @@ This is an early but usable version. Core features (chat, voice, computer contro
   - Change the volume of one program: "Turn Spotify down", "Mute Chrome"
   - Windows by name: "Maximize Chrome", "Put Word on the left", "Move Chrome to the other screen"
   - Sagi never presses keys, clicks or closes anything in a terminal or a password manager
-- Pick your home design in Look: Command centre, Orbit, Bento, HUD, Spatial, Daylight, Terminal, Holo Table or Timeline. Each one shows your real day, this computer and Sagi's AI, and you can type or talk right there. Talk, the chat screen and the All tools panel take the look of the design you pick
-- Ask Sagi about her own app: "open Look", "open Phone" or "change the design to Terminal"
-- Pick one of 11 living cores in Look, Night or Day, and four colors
+- Pick a light, dark or automatic theme, one of four accent colors, and bigger text in Appearance
+- Ask Sagi about her own app: "open Settings", "open Look" or "open Phone"
 - "Undo that" takes back a file Sagi moved, renamed or made, or a reminder she set
 - Lock Sagi with a PIN
 - Save a backup by itself: once a day and when Sagi starts. The last 7 stay in Sagi's folder on your computer
 - Chat, with saved and searchable chats
+- Set custom instructions for every chat, and save standing instructions for each project in Projects
+- Choose your AI engine: local Ollama by default, or any OpenAI-compatible engine such as LM Studio, vLLM, OmniRoute or a cloud service. Add next engines so Sagi moves to the next token or model when one runs out or fails. A remote engine receives your messages; the keys stay on this computer
+- Pick from 13 built-in skills: explain simply, polish an email, study notes, deep research brief, compare options, study plan, trip plan, meeting brief, explain code, GitHub repo look-up, public holidays, book search and Wikipedia summary
+- Group chats in Projects with standing instructions, and export any chat as Markdown
 - Say "Hey Sagi" to start talking (turn it on in settings). On Windows, Sagi can stay ready near the clock after you close the window
 - Talk: hands-free conversation, with speech recognition and a natural voice on your PC
 - Understand many accents and many languages. Sagi finds out by herself which language you speak, and answers in it
@@ -88,6 +108,7 @@ This is an early but usable version. Core features (chat, voice, computer contro
 - Type into other programs
 - Give you a morning call: weather, calendar, reminders and new email, at your time
 - Remember your bills, spending and important dates (passport, visa, insurance), and warn you in time
+- Even R1 ring health data: import the Even Realities app export (ZIP or CSV) and keep sleep, heart rate, HRV, blood oxygen, skin temperature, steps and calories. Auto import checks a folder for new exports while Sagi is open
 - Translate live between two people, by voice
 - Speak up by herself: before a meeting, and when somebody you wait for sends an email
 - Control lights, TV, AC and more at home, through the free Home Assistant
@@ -103,7 +124,7 @@ This is an early but usable version. Core features (chat, voice, computer contro
 - Read, search, write and send email with Gmail or Yahoo. For Outlook, Sagi prepares the email and you press Send
 - Connect other email too: use the IMAP and SMTP server addresses from your email provider
 - Find, read, open, make, move and delete files, and open apps and websites, in the browser you name
-- Save answers as Word or PDF
+- Save answers as Word or PDF, or export a whole chat as Markdown
 - Answer questions from your own documents: choose a folder, then ask "when does my lease end?"
 - Do daily jobs by itself: "Every morning at 8, read me the news"
 - Keep a list of your job applications, with reminders to follow up
@@ -112,9 +133,23 @@ This is an early but usable version. Core features (chat, voice, computer contro
 - Change the volume, control music and lock the computer
 - Work on your phone, with the same chats: scan a code once. Your computer must be on
 
+## Hardware and system requirements
+
+| App | Platform | Minimum memory | Best memory | Operating system | Free disk |
+|---|---|---|---|---|---|
+| Sagi desktop | Windows PC | 8 GB | 16 GB or more | 64-bit Windows 10 or 11 | ~10 GB |
+| Sagi desktop | Mac | 8 GB | 16 GB or more | Intel or Apple chip; macOS 13 or newer for Sagi's own window (older macOS opens in the browser) | ~10 GB |
+| Sagi desktop | Linux | 8 GB | 16 GB or more | Linux Mint or Ubuntu on a normal x86-64 PC, with the X11 desktop | ~10 GB |
+| Sagi Phone | Android phone | 6 GB, 64-bit | — | Android 9 or newer | 3 GB free |
+| Sagi on iPhone | iPhone | 6 GB | — | iOS 17 or newer (iPhone 12 Pro or 13 Pro, and iPhone 14 or newer) | 3 GB free |
+
+- **The AI model depends on memory.** On a computer with less than 12 GB of memory (for example 8 GB), the desktop setup installs the smaller AI model (about 4 GB) instead of the main model (about 7 GB). It downloads and answers faster, but it makes more mistakes. A computer with 16 GB or more gets the main model.
+- **Desktop and phone numbers are different apps.** Sagi desktop runs the AI on the computer and needs 8 GB or more. Sagi Phone and Sagi on iPhone run the AI inside the phone and need 6 GB. The two numbers are not in conflict.
+- **Phone guides.** See [Sagi Phone](https://github.com/Bhanu047/sagi-phone) for Android and [docs/iphone.md](docs/iphone.md) for iPhone.
+
 ## Install
 
-You need about 10 GB of free disk space. 16 GB of memory or more is best. With 8 GB, Sagi sets up a smaller AI by herself (about 4 GB): it is quicker to download, but it makes more mistakes. The setup also installs [Ollama](https://ollama.com), the free AI engine, when it is missing. No admin password is needed.
+You need about 10 GB of free disk space and 8 GB of memory or more. 16 GB or more is best. With 8 GB, Sagi sets up a smaller AI by herself (about 4 GB): it is quicker to download, but it makes more mistakes. The setup also installs [Ollama](https://ollama.com), the free AI engine, when it is missing. No admin password is needed.
 
 ### The easy way: download and open
 

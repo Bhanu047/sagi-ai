@@ -2,7 +2,7 @@
 
 Sagi's AI (Qwen) runs **inside your iPhone**. It works without your computer, and without internet too, except for news, weather and other fresh facts.
 
-You need an iPhone with iOS 17 or newer and 6 GB of memory: iPhone 14, 15, 16 or newer, or a 12 Pro or 13 Pro. Keep 3 GB of space free.
+You need an iPhone with iOS 17 or newer and 6 GB of memory: iPhone 14, 15, 16 or newer, or a 12 Pro or 13 Pro. Keep 3 GB of space free. This is the iPhone app that runs the AI on the phone. Sagi desktop is a different app and needs 8 GB or more on the computer.
 
 ## Put it on your iPhone from a Windows PC (free)
 
@@ -41,3 +41,5 @@ Press **Download the voice** on the first page or in the settings (142 MB, once)
 2. On the iPhone, open Sagi's settings and press **Scan the code on my computer**.
 
 Chats, the to-do list and reminders are then the same on both, whenever both are on and on the same Wi-Fi.
+
+The computer pairing key is kept in the iPhone Keychain, not in the plain settings file. The code that pairs the phone is accepted only from a private home-network address of the computer.
